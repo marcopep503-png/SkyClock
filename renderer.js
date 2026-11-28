@@ -2431,7 +2431,7 @@ function sndFilePlay(k, loud) {   // plays the file chosen for k and always make
       if (r === true) { const t0 = a ? a.currentTime : 0, ts = Date.now(); setTimeout(() => { const b = sndAud[k]; if (!a || b !== a) return; if (a.ended || (!a.paused && a.currentTime > t0 + .15)) { sndDiagSet(k, '"' + nm + '" played.'); return; } if ((sndStopT[k] || 0) >= ts) return; fb('would not start playing'); }, 1600); return; }
       if (r === null) { fb('was not loaded'); return; }
       if (++n > 24) { pendingSounds.push(() => sndPlayFile(k, loud) === true); fb('was blocked by the audio engine'); return; }
-      setTimeout(go, 250);
+      try { if (AC && AC.state !== 'running') AC.resume(); } catch (e) {} setTimeout(go, n < 6 ? 50 : 250);   // the audio engine is woken and asked again almost at once
     }; go();
   };
   if (sndLoadedId[k] === id && sndAud[k]) { start(); return true; }
@@ -2460,7 +2460,7 @@ function sndDrop(k) {   // forget a loaded file (before replacing or removing it
   delete sndAud[k]; delete sndGain[k]; delete sndNode[k]; delete sndUrl[k]; delete sndMeta[k]; delete sndLoadedId[k];
 }
 function sndBufPlayer(buf) {   // stand-in for an audio element that plays a fully decoded file (used when the page may not stream files, e.g. a strict security policy)
-  const o = { paused: true, ended: false, duration: buf.duration, _ct: 0, _s: null, _t0: 0, _w: 0, _out: null, onplay: null, onpause: null, onended: null,
+  const o = { paused: true, ended: false, duration: buf.duration, _buf: buf, _ct: 0, _s: null, _t0: 0, _w: 0, _out: null, onplay: null, onpause: null, onended: null,
     get currentTime() { return o._s ? Math.max(0, Math.min(buf.duration, AC.currentTime - o._t0)) : o._ct; },   // live while it plays
     set currentTime(v) { o._ct = +v || 0; },
     play() { o._w = Date.now(); const s = AC.createBufferSource(), from = o.currentTime > 0 && o.currentTime < buf.duration ? o.currentTime : 0; s.buffer = buf; s.connect(o._out || AC.destination); s.onended = () => { if (o._s === s) { o._s = null; o.paused = true; o.ended = true; o.currentTime = 0; if (o.onended) o.onended(); } }; o._s = s; o._t0 = AC.currentTime - from; o.paused = false; o.ended = false; s.start(0, from); if (o.onplay) o.onplay(); return Promise.resolve(); },
@@ -2795,12 +2795,12 @@ async function sndCycUpload(k, seg, i, file, row) {
   let r; try { r = await sndMakeAud(file, sndDec(file)); } catch (e) { row.msg.textContent = 'Could not read that audio file. Try an mp3, wav, flac, ogg, opus, m4a or aac.'; return; }
   if (isFinite(r.a.duration) && r.a.duration > SND_MAX_SEC) { try { URL.revokeObjectURL(r.url); } catch (e) {} row.msg.textContent = 'That clip is longer than 7 minutes 30 seconds. Pick a shorter one.'; return; }
   try { URL.revokeObjectURL(r.url); } catch (e) {}
-  sndHasUp[key] = file.name; sndCycPropagate(k, seg, i); sndSave(); sndCycUiSync();
+  sndDecCache.delete(key); sndHasUp[key] = file.name; sndCycPropagate(k, seg, i); sndSave(); sndCycUiSync();
   try { await sndIdb('readwrite', s => s.put({ name: file.name, blob: file }, key)); row.msg.textContent = 'Saved on this device.'; } catch (e) { row.msg.textContent = 'Loaded, but this browser would not save it, so it will be gone after a reload.'; }
   sndTodSync();   // only now (the file is saved) is the next sound made ready
 }
 function sndCycRemove(k, seg, i, row) {
-  const key = k + '@cu' + i + '@' + seg; (async () => { try { await sndIdb('readwrite', s => s.delete(key)); } catch (e) {} })(); delete sndHasUp[key]; sndLoadedId[k] === 'cu:' + seg + ':' + i && sndDrop(k);
+  const key = k + '@cu' + i + '@' + seg; (async () => { try { await sndIdb('readwrite', s => s.delete(key)); } catch (e) {} })(); delete sndHasUp[key]; sndDecCache.delete(key); sndLoadedId[k] === 'cu:' + seg + ':' + i && sndDrop(k);
   const cd = sndCfg.cyc[k]; if (cd.l[seg][i] === 'cup' && !sndCuSrc(k, seg, i)) cd.l[seg][i] = '';
   SND_CSEGS.forEach(q => { if (cd.l[q][i] === 'cup' && !sndCuSrc(k, q, i)) cd.l[q][i] = ''; });
   sndSave(); row.msg.textContent = 'Removed.'; sndTodSync(); sndCycUiSync();
@@ -2837,6 +2837,20 @@ function sndTodDay(n) {   // today's four period starts (null where the sun has 
   return { st, tom: nb ? Math.floor(nb.s / 6e4) * 6e4 : null };
 }
 const sndLoadQ = {}, sndFailT = {};
+const sndDecCache = new Map(), sndWarming = {};   // decoded sounds kept ready (oldest dropped first), so playing one never waits for the file to be read and decoded
+const SND_CACHE_MAX = 130e6;   // bytes of decoded audio kept ready
+const sndBufBytes = b => b.length * b.numberOfChannels * 4;
+function sndCachePut(key, buf, name) {
+  sndDecCache.delete(key); sndDecCache.set(key, { buf, name });
+  let tot = 0; sndDecCache.forEach(v => { tot += sndBufBytes(v.buf); });
+  for (const key2 of sndDecCache.keys()) { if (tot <= SND_CACHE_MAX || sndDecCache.size <= 1) break; if (key2 === key) continue; tot -= sndBufBytes(sndDecCache.get(key2).buf); sndDecCache.delete(key2); }
+}
+function sndWarm(k, id) {   // decodes a file ahead of its turn (the next sound in the cycle, or the first of the next time of day) without touching what is loaded
+  const key = /^cu:/.test(id) ? sndCuKey(k, id) : /^up:/.test(id) ? k + '@' + id.slice(3) : ''; if (!key || !AC || sndWarming[key]) return;
+  const hit = sndDecCache.get(key); if (hit) { sndDecCache.delete(key); sndDecCache.set(key, hit); return; }
+  if (!sndHasUp[key]) return; sndWarming[key] = true;
+  (async () => { try { const rec = await sndIdb('readonly', s => s.get(key)); if (rec && rec.blob && rec.blob.size <= SND_DECODE_MAX) { const buf = await AC.decodeAudioData(await rec.blob.arrayBuffer()); sndCachePut(key, buf, rec.name); } } catch (e) {} sndWarming[key] = false; })();
+}
 const sndTok = {}, sndCtx = {}, sndInfl = {};   // sndTok: counts the plays/previews asked for a sound; sndCtx: the load now running for it; sndInfl: background loads already under way
 const sndFilePlaying = k => { const a = sndAud[k]; return !!(a && !a.ended && (!a.paused || a.currentTime > 0)); };
 function sndSetFor(k, id, bg) {   // bg: a background get-ready (the next sound in the cycle): it never replaces a file that is playing, or one that was asked for after it started loading   // makes k's audio hold the file behind a sound id ('custom' = your upload, 'smp:...' = a sample); resolves true when it is ready. Loads run one after another
@@ -2858,6 +2872,7 @@ function sndSetFor(k, id, bg) {   // bg: a background get-ready (the next sound 
 function sndTodSync() {   // keeps each sound's file ready for the period it is in: files swap in when a blue or golden hour begins (never while one is playing)
   ['alarm', 'test', 'pomo', 'until'].forEach(k => {
     const id = sndEffId(k, Date.now(), true), a = sndAud[k];   // the sound that plays at the next finish is made ready ahead of time
+    { const id2 = sndEffId(k, Date.now() + 5 * 6e4, true); if (id2 !== id && sndFileId(id2)) sndWarm(k, id2); }   // the sound after the next time of day begins is made ready too
     if (sndFileId(id) && sndLoadedId[k] !== id && !(a && !a.ended && (!a.paused || a.currentTime > 0)) && Date.now() - (sndFailT[k + '|' + id] || 0) > 6e4) sndSetFor(k, id, true).then(() => sndUiSync());
   });
 }
@@ -2888,7 +2903,7 @@ const sndTodFill = sel => {
     up.type = 'button'; up.title = 'Use your own audio file for this time of day (mp3, wav, flac, ogg, opus, m4a or aac)'; rm.type = 'button'; fin.type = 'file'; fin.accept = 'audio/*,.mp3,.wav,.flac,.ogg,.oga,.opus,.m4a,.aac,.weba,.webm'; fin.style.display = 'none'; fin.setAttribute('aria-label', 'Upload a ' + f.label + ' sound for the ' + p.name.toLowerCase());
     up.onclick = () => fin.click(); fin.onchange = () => { const file = fin.files && fin.files[0]; fin.value = ''; sndUploadSlot(f, p, file, { msg }); };
     rm.onclick = async () => {
-      const key = k + '@' + p.id; try { await sndIdb('readwrite', s => s.delete(key)); } catch (e) {} delete sndHasUp[key]; if (sndLoadedId[k] === 'up:' + p.id) sndDrop(k);
+      const key = k + '@' + p.id; sndDecCache.delete(key); try { await sndIdb('readwrite', s => s.delete(key)); } catch (e) {} delete sndHasUp[key]; if (sndLoadedId[k] === 'up:' + p.id) sndDrop(k);
       SND_PERIODS.forEach(q => { if (sndCfg.tod[k][q.id] === 'up:' + p.id) sndCfg.tod[k][q.id] = ''; });   // any time of day that used this file goes back to the main sound
       sndSave(); msg.textContent = 'Removed.'; sndUiSync(); sndTodSync();
     };
@@ -2922,7 +2937,7 @@ const sndTodFill = sel => {
 // Per-time-of-day uploads: every segment of the day can have its own uploaded file, saved under the key "<sound>@<period>" (e.g. alarm@mb). The sound id for such a file is 'up:<period>',
 // and any segment can pick any file uploaded for that sound type (so one file can serve several segments).
 const sndDec = blob => (typeof SND_DECODE_MAX !== 'undefined' ? blob.size <= SND_DECODE_MAX : undefined);   // the website decodes uploads into memory (exact pause and resume); the desktop app streams them
-async function sndReloadSlot(k, key) { try { const rec = await sndIdb('readonly', s => s.get(key)); if (rec && rec.blob) { const r = await sndMakeAud(rec.blob, sndDec(rec.blob)); sndAttach(k, r.a, r.url, rec.name); return true; } sndLastErr = 'the saved file was not found on this device'; } catch (e) { sndLastErr = (e && (e.name || e.message)) ? String(e.name || '') + ' ' + String(e.message || '') : 'the browser could not decode it'; } return false; }
+async function sndReloadSlot(k, key) { try { const hit = sndDecCache.get(key); if (hit) { sndDecCache.delete(key); sndDecCache.set(key, hit); sndAttach(k, sndBufPlayer(hit.buf), '', hit.name); return true; } const rec = await sndIdb('readonly', s => s.get(key)); if (rec && rec.blob) { const r = await sndMakeAud(rec.blob, sndDec(rec.blob)); if (r.a._buf) sndCachePut(key, r.a._buf, rec.name); sndAttach(k, r.a, r.url, rec.name); return true; } sndLastErr = 'the saved file was not found on this device'; } catch (e) { sndLastErr = (e && (e.name || e.message)) ? String(e.name || '') + ' ' + String(e.message || '') : 'the browser could not decode it'; } return false; }
 async function sndSlotNames(tries = 0) {   // at start-up: which segments already have an uploaded file (names only; the file itself loads when its time of day comes). A read that fails is tried again
   let bad = false;
   for (const k of ['alarm', 'test', 'pomo', 'until']) for (const p of SND_PERIODS) { try { const rec = await sndIdb('readonly', s => s.get(k + '@' + p.id)); if (rec && rec.blob) sndHasUp[k + '@' + p.id] = rec.name; } catch (e) { bad = true; } }
@@ -2930,7 +2945,7 @@ async function sndSlotNames(tries = 0) {   // at start-up: which segments alread
   sndUiSync(); sndTodSync(); if (bad && tries < 5) setTimeout(() => sndSlotNames(tries + 1), 10000);
 }
 async function sndUploadSlot(f, p, file, row) {
-  const k = f.k, key = k + '@' + p.id; if (!file) return;
+  const k = f.k, key = k + '@' + p.id; if (!file) return; sndDecCache.delete(key);
   if (file.size > SND_MAX_BYTES) { row.msg.textContent = 'That file is over 100 MB. Pick a smaller one.'; return; }
   let r; try { r = await sndMakeAud(file, sndDec(file)); } catch (e) { row.msg.textContent = 'Could not read that audio file. Try an mp3, wav, flac, ogg, opus, m4a or aac.'; return; }
   if (isFinite(r.a.duration) && r.a.duration > SND_MAX_SEC) { try { URL.revokeObjectURL(r.url); } catch (e) {} row.msg.textContent = 'That clip is longer than 7 minutes 30 seconds. Pick a shorter one.'; return; }
