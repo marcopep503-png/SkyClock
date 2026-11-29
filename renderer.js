@@ -2597,9 +2597,10 @@ const pmLen = ms => { const m = Math.round(ms / 6e4), H = Math.floor(m / 60), M 
 
 // click the session heading in full screen / the small window to add or take away the running pomodoro's allotted time (a tally of time worked); only that heading shows the tally, the normal-size card is unchanged
 const pmTlHooks = [];   // the full-screen / small-window headings that show the tally (they play the floating note)
+const pmTlOk = s => (s.full || 0) >= 1;   // time can only be added once the session's first pomodoro has been completed
 function pmTlChange(sign) {   // adds the running pomodoro's allotted time to its tally once (sign > 0), or takes that back (sign < 0); the buttons and the shortcuts both come here
   const s = pm.session; if (!s || !s.cur) return false; const d = s.cur.dur, on = s.cur.tl != null && s.cur.tl > d; let ch = false;
-  if (sign > 0 && !on) { s.cur.tl = d * 2; ch = true; } else if (sign < 0 && on) { delete s.cur.tl; ch = true; }
+  if (sign > 0 && !on && pmTlOk(s)) { s.cur.tl = d * 2; ch = true; } else if (sign < 0 && on) { delete s.cur.tl; ch = true; }
   if (!ch) return false; savePm();
   try { pmRender(); pmTick(Date.now()); } catch (e) {}   // (this may rebuild the full-screen / small-window layout, so the note is played after it)
   for (let i = pmTlHooks.length - 1; i >= 0; i--) { const k = pmTlHooks[i]; if (!k.head.isConnected) { pmTlHooks.splice(i, 1); continue; } try { k.float(sign, d); k.tick(); } catch (e) {} }
@@ -2613,7 +2614,7 @@ function pmTlHook(head, host, onOpen, tickFn, leftAlign) {
   host.append(box); head.classList.add('pmtlh'); head.setAttribute('role', 'button'); head.setAttribute('aria-label', 'Add or remove this pomodoro’s time from the tally');
   let tm = 0; const close = () => { clearTimeout(tm); box.style.display = 'none'; };
   const rel = el => { const a = el.getBoundingClientRect(), b = host.getBoundingClientRect(); let w = a.width; if (leftAlign) { try { const r = document.createRange(); r.selectNodeContents(el); w = Math.min(w, r.getBoundingClientRect().width); } catch (e) {} } return { l: a.left - b.left + host.scrollLeft, t: a.top - b.top + host.scrollTop, w, h: a.height }; };   // the small window's heading is a wide strip with short text at its left: the pop-up and the floating note line up with the text
-  const open = () => { const s = pm.session; if (!s || !s.cur) return; const d = pmLen(s.cur.dur); minus.textContent = '− ' + d; plus.textContent = '+ ' + d; minus.setAttribute('aria-label', 'Remove ' + d); plus.setAttribute('aria-label', 'Add ' + d); const on = s.cur.tl != null && s.cur.tl > s.cur.dur; plus.style.display = on ? 'none' : ''; minus.style.display = on ? '' : 'none';   // one allotment can be added per pomodoro; the minus only shows to undo it
+  const open = () => { const s = pm.session; if (!s || !s.cur) return; const d = pmLen(s.cur.dur); minus.textContent = '− ' + d; plus.textContent = '+ ' + d; minus.setAttribute('aria-label', 'Remove ' + d); plus.setAttribute('aria-label', 'Add ' + d); const on = s.cur.tl != null && s.cur.tl > s.cur.dur; plus.style.display = on ? 'none' : ''; minus.style.display = on ? '' : 'none'; if (!on && !pmTlOk(s)) { plus.textContent = '\uD83D\uDD12 After your 1st pomodoro'; plus.disabled = true; plus.style.opacity = '.6'; plus.style.cursor = 'default'; } else { plus.disabled = false; plus.style.opacity = ''; plus.style.cursor = ''; }   // one allotment can be added per pomodoro; the minus only shows to undo it
     box.style.display = 'flex'; const p = rel(head), bw = box.offsetWidth; box.style.left = Math.max(2, Math.min(host.clientWidth - bw - 2, p.l + p.w / 2 - bw / 2)) + 'px'; box.style.top = (p.t + p.h + 3) + 'px'; if (onOpen) onOpen(); clearTimeout(tm); tm = setTimeout(close, 4500); };
   head.onclick = () => { if (box.style.display === 'none') open(); else close(); };
   const float = (sign, d) => { const f = h('span', 'pmtlf' + (sign < 0 ? ' neg' : ''), (sign < 0 ? '- ' : '+ ') + pmLen(d)), p = rel(head); f.style.left = (p.l + p.w / 2) + 'px'; f.style.top = (p.t - 2) + 'px'; host.append(f); setTimeout(() => { try { f.remove(); } catch (e) {} }, 2600); };
