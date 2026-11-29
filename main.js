@@ -12,6 +12,7 @@ let win = null, tray = null, quitting = false, cfg = {}, saveTimer = null;
 let miniOn = false, fullBounds = null, miniSz = { w: 0, h: 0 };               // mini timer mode: the window is one card, and the full-size bounds are kept to restore
 const cfgPath = () => path.join(app.getPath('userData'), 'window.json');
 const loadCfg = () => { try { return JSON.parse(fs.readFileSync(cfgPath(), 'utf8')); } catch (e) { return {}; } };
+const dbg = m => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'mini-debug.log'), new Date().toISOString() + '  ' + m + '\n'); } catch (e) {} };   // a short trace of every mini enter / exit, next to window.json
 const saveCfg = () => { try { fs.writeFileSync(cfgPath(), JSON.stringify(cfg)); } catch (e) {} };
 
 const onScreen = b => b && [b.x, b.y, b.width, b.height].every(Number.isFinite) && screen.getAllDisplays().some(d => {
@@ -20,9 +21,9 @@ const onScreen = b => b && [b.x, b.y, b.width, b.height].every(Number.isFinite) 
 });
 
 // ---------- keyboard shortcuts (work from anywhere, even while the window is hidden) ----------
-const DEFAULT_KEYS = { toggle: 'Alt+Shift+K', theme: 'Alt+Shift+B', flip: 'Alt+Shift+F', ind: 'Alt+Shift+I', mil: 'Alt+Shift+M', mini: 'Alt+Shift+T', mview: 'Alt+Shift+V', worked: 'Alt+Shift+W', pause: 'Alt+Shift+P', stop: 'Alt+Shift+S', quit: 'Alt+Shift+Q' };
+const DEFAULT_KEYS = { toggle: 'Alt+Shift+K', theme: 'Alt+Shift+B', flip: 'Alt+Shift+F', ind: 'Alt+Shift+I', mil: 'Alt+Shift+M', mini: 'Alt+Shift+T', mview: 'Alt+Shift+V', worked: 'Alt+Shift+W', pause: 'Alt+Shift+P', stop: 'Alt+Shift+S', tadd: 'Alt+Shift+A', tsub: 'Alt+Shift+R', quit: 'Alt+Shift+Q' };
 let shortcuts = { ...DEFAULT_KEYS };
-const scOk = { toggle: false, theme: false, flip: false, ind: false, mil: false, mini: false, mview: false, worked: false, pause: false, stop: false, quit: false };          // did Windows let us have that key combination?
+const scOk = { toggle: false, theme: false, flip: false, ind: false, mil: false, mini: false, mview: false, worked: false, pause: false, stop: false, tadd: false, tsub: false, quit: false };          // did Windows let us have that key combination?
 const quitApp = () => { quitting = true; app.quit(); };
 const toggleTheme = () => { if (win) win.webContents.send('theme:toggle'); };   // the page switches Sky <-> Black
 const flipBoard = () => { if (win) win.webContents.send('flip:toggle'); };   // the page flips Time until <-> Kanban
@@ -33,7 +34,8 @@ const miniView = () => { if (win) win.webContents.send('mview:toggle'); };   // 
 const toggleWorked = () => { if (win) win.webContents.send('worked:toggle'); };   // the page shows or hides the pomodoro's "time worked" line (full window and mini window)
 const togglePause = () => { if (win) win.webContents.send('pause:toggle'); };   // the page pauses or resumes the running pomodoro (full window and mini window)
 const toggleStop = () => { if (win) win.webContents.send('stop:toggle'); };   // the page stops (freezes) or un-stops the running pomodoro and its session clock (full window and mini window)
-const actions = { toggle: () => toggle(), theme: toggleTheme, flip: flipBoard, ind: toggleInd, mil: toggleMil, mini: toggleMini, mview: miniView, worked: toggleWorked, pause: togglePause, stop: toggleStop, quit: quitApp };
+const sendTally = n => { if (win) win.webContents.executeJavaScript('window.dispatchEvent(new CustomEvent("pm-tally",{detail:' + n + '}))').catch(() => {}); };   // add / take back the running pomodoro's allotted time (tally)
+const actions = { toggle: () => toggle(), theme: toggleTheme, flip: flipBoard, ind: toggleInd, mil: toggleMil, mini: toggleMini, mview: miniView, worked: toggleWorked, pause: togglePause, stop: toggleStop, tadd: () => sendTally(1), tsub: () => sendTally(-1), quit: quitApp };
 const MODS = ['Ctrl', 'Control', 'CommandOrControl', 'CmdOrCtrl', 'Alt', 'Option', 'AltGr', 'Shift', 'Super', 'Meta', 'Command', 'Cmd'];
 const BLOCKED = ['ctrl+c', 'ctrl+v', 'ctrl+x', 'ctrl+z', 'ctrl+y', 'ctrl+a', 'ctrl+s', 'alt+f4', 'alt+tab'];
 function validAccel(a) {                               // '' means "off"
@@ -63,6 +65,8 @@ const scSnapshot = () => ({
   worked: { accel: shortcuts.worked, ok: scOk.worked },
   pause: { accel: shortcuts.pause, ok: scOk.pause },
   stop: { accel: shortcuts.stop, ok: scOk.stop },
+  tadd: { accel: shortcuts.tadd, ok: scOk.tadd },
+  tsub: { accel: shortcuts.tsub, ok: scOk.tsub },
   quit: { accel: shortcuts.quit, ok: scOk.quit },
 });
 
@@ -93,6 +97,8 @@ function rebuildMenu() {
     { label: 'Pomodoro: show / hide time worked' + hint('worked'), click: toggleWorked },
     { label: 'Pomodoro: pause / resume (session keeps running)' + hint('pause'), click: togglePause },
     { label: 'Pomodoro: stop / un-stop (everything freezes)' + hint('stop'), click: toggleStop },
+    { label: 'Pomodoro: add allotted time to the tally' + hint('tadd'), click: () => sendTally(1) },
+    { label: 'Pomodoro: take the added time back' + hint('tsub'), click: () => sendTally(-1) },
     { label: 'Always on top', type: 'checkbox', checked: win.isAlwaysOnTop(), click: i => setPin(i.checked) },
     { label: 'Start with Windows', type: 'checkbox', checked: app.getLoginItemSettings(loginOpts()).openAtLogin, click: i => setAutostart(i.checked) },
     { type: 'separator' },
@@ -100,17 +106,26 @@ function rebuildMenu() {
   ]));
 }
 
+let leavePin = null;
 function leaveMini() {                                 // back to the full-size window, exactly where it was
   if (!miniOn || !win) return;
   const target = fullBounds; miniOn = false; fullBounds = null;
-  win.setMaximumSize(0, 0); win.setMinimumSize(280, 360);   // the size lock comes off (setResizable is never touched: flipping it changes the Windows frame, and that is what made the window creep upwards)
+  win.setMaximumSize(0, 0); win.setMinimumSize(280, 360);   // the size lock comes off (setResizable is never touched)
   if (!target) return;
-  const put = () => {                                  // Windows can nudge a frameless window by a few pixels when it becomes resizable again (it crept upwards): put it back exactly, and check again once the change has settled
+  if (leavePin) { win.removeListener('move', leavePin); win.removeListener('resize', leavePin); leavePin = null; }
+  const same = b => b.x === target.x && b.y === target.y && b.width === target.width && b.height === target.height;
+  const until = Date.now() + 2500; let fixes = 0;
+  const fix = why => {                                 // Windows can nudge the window after it grows back (it crept upwards): every move or resize for the next 2.5 seconds is checked and the window is put straight back to where it was
     if (!win || win.isDestroyed() || miniOn || win.isMaximized() || win.isMinimized()) return;
     const b = win.getBounds();
-    if (b.x !== target.x || b.y !== target.y || b.width !== target.width || b.height !== target.height) win.setBounds(target);
+    if (!same(b) && fixes < 60) { fixes++; dbg('leave/' + why + ': window at ' + JSON.stringify(b) + ', putting it back to ' + JSON.stringify(target) + ' (scale ' + screen.getDisplayMatching(target).scaleFactor + ')'); win.setBounds(target); }
   };
-  win.setBounds(target); put(); setTimeout(put, 60); setTimeout(put, 250); setTimeout(put, 700);
+  dbg('leave: restoring ' + JSON.stringify(target) + ', window is now ' + JSON.stringify(win.getBounds()));
+  const pin = () => { if (Date.now() < until) fix('event'); };
+  leavePin = pin; win.on('move', pin); win.on('resize', pin);
+  win.setBounds(target); fix('now');
+  [30, 60, 120, 250, 500, 1000, 1800].forEach(ms => setTimeout(() => fix('t' + ms), ms));
+  setTimeout(() => { if (leavePin === pin && win && !win.isDestroyed()) { win.removeListener('move', pin); win.removeListener('resize', pin); leavePin = null; dbg('leave: settled at ' + JSON.stringify(win.getBounds()) + ', after ' + fixes + ' corrections'); } }, 2600);
 }
 
 function createWindow() {
@@ -202,7 +217,7 @@ if (gotLock) {
     if (!Number.isFinite(w) || !Number.isFinite(h)) return;
     w = Math.round(Math.max(200, Math.min(w, 900))); h = Math.round(Math.max(40, Math.min(h, 900))); miniSz = { w, h };
     if (!miniOn) {
-      miniOn = true; fullBounds = win.getBounds();
+      miniOn = true; fullBounds = win.getBounds(); dbg('enter: full window was ' + JSON.stringify(fullBounds));
       const cur = fullBounds, p = cfg.miniPos && onScreen({ x: cfg.miniPos.x, y: cfg.miniPos.y, width: w, height: h }) ? cfg.miniPos : { x: cur.x, y: cur.y };
       win.setMinimumSize(1, 1); win.setMaximumSize(0, 0);   // the small window is kept from being resized with size limits, not setResizable: changing the resizable flag changes the Windows frame, which nudged the window when it grew back
       win.setBounds({ x: Math.round(p.x), y: Math.round(p.y), width: w, height: h });
