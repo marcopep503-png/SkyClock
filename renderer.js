@@ -904,7 +904,7 @@ function cmpHdr(title, key) {   // a title row with a button that collapses the 
   b.onclick = () => { cmpState[key] = !cmpState[key]; try { GM_setValue('compact', { ...cmpState }); } catch (e) {} hd.apply(); };
   cmpHeads.push(hd); return hd;
 }
-const alNextC = { sig: '', nx: [] };
+const alNextC = { sig: '', nx: [], fk: '', fz: null };
 const alNext = h('div', 'aln'), alNextH = h('div', 'alh'), alNextR = [0, 1, 2].map(() => { const n = h('span', 'alrn'), t = h('span', 'alrt'), r = h('div', 'alr', null, n, t); return { r, n, t }; }); alNext.style.display = 'none'; alNext.append(alNextH, ...alNextR.map(x => x.r));
 const alBox = h('div', null, null, alTime, alEnd, alNext, alLap, h('div', 'bar sm', null, alFill), alCap, alBtns); alBox.style.display = 'none';
 const alarmCard = h('section', 'g', null, cmpHdr('Alarm timer', 'alarm'), h('div', 'ctl', null, alH, h('span', 'unit', 'h'), alM, h('span', 'unit', 'min'), alGo), alChips, alElSw.lab, alNextSw.lab, alBox, alTestRow);
@@ -2308,9 +2308,13 @@ function alarmTick(n) {
       alNextC.sig = sig; alNextC.nx = cand.sort((a, b) => a.at - b.at).slice(0, 3);
     }
     const nx = alNextC.nx;
+    if (fin && alNextC.fk !== alarm.end + '|' + tracked.length) {   // the figures as they stood when the alarm began (its end was fixed then), kept to sit beside the live ones after the alarm ends
+      alNextC.fk = alarm.end + '|' + tracked.length; alNextC.fz = new Map(); const Rs = Math.round(alarm.end / 1000) * 1000, n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);
+      tracked.forEach(t => { if (!t || !isFinite(t.v)) return; let dn = t.v * 60 - s0; if (dn <= 0) dn += 86400; const at0 = n0 + dn * 1000; if (at0 > Rs) alNextC.fz.set(t, { at: at0, d: Math.round((at0 - Rs) / 1000) }); });
+    }
     alNext.style.display = nx.length ? '' : 'none';
     if (nx.length) { alNextH.textContent = fin ? 'Next countdowns from the Time until list (time left, counting live)' : 'Next countdowns from the Time until list (elapsed or time left as of ' + (ymd.format(R) === ymd.format(n) ? clk.format(R) : wkf.format(R)) + ', when this alarm ends)';
-      alNextR.forEach((x, i) => { const q = nx[i]; x.r.style.display = q ? '' : 'none'; if (!q) return; const nm = tLabel(q.t).trim(), at = ymd.format(q.at) === ymd.format(n) ? clk.format(q.at) : wkf.format(q.at), isL = q.lap != null, tx = (q.at <= n ? 'Ended ' : 'Ends ') + at + ' · ' + (isL ? '+' + clockFmt(q.lap) + ' elapsed' : clockFmt(q.d) + ' left'); if (x.n.textContent !== nm) x.n.textContent = nm; if (x.t.textContent !== tx) x.t.textContent = tx; x.t.classList.toggle('bd', isL); }); }
+      alNextR.forEach((x, i) => { const q = nx[i]; x.r.style.display = q ? '' : 'none'; if (!q) return; const nm = tLabel(q.t).trim(), at = ymd.format(q.at) === ymd.format(n) ? clk.format(q.at) : wkf.format(q.at), isL = q.lap != null, fzv = fin && alNextC.fz ? alNextC.fz.get(q.t) : null, was = fzv && fzv.at === q.at ? clockFmt(fzv.d) + ' was left · ' : '', tx = was + (q.at <= n ? 'Ended ' : 'Ends ') + at + ' · ' + (isL ? '+' + clockFmt(q.lap) + ' elapsed' : clockFmt(q.d) + ' left'); if (x.n.textContent !== nm) x.n.textContent = nm; if (x.t.textContent !== tx) x.t.textContent = tx; x.t.classList.toggle('bd', isL); }); }
     else alNextH.textContent = '';
   }
   alFill.style.width = (fin ? 100 : Math.max(0, Math.min(100, (1 - left / alarm.dur) * 100))) + '%';
