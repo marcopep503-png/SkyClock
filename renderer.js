@@ -904,6 +904,7 @@ function cmpHdr(title, key) {   // a title row with a button that collapses the 
   b.onclick = () => { cmpState[key] = !cmpState[key]; try { GM_setValue('compact', { ...cmpState }); } catch (e) {} hd.apply(); };
   cmpHeads.push(hd); return hd;
 }
+const alNextC = { sig: '', nx: [] };
 const alNext = h('div', 'aln'), alNextH = h('div', 'alh'), alNextR = [0, 1, 2].map(() => { const n = h('span', 'alrn'), t = h('span', 'alrt'), r = h('div', 'alr', null, n, t); return { r, n, t }; }); alNext.style.display = 'none'; alNext.append(alNextH, ...alNextR.map(x => x.r));
 const alBox = h('div', null, null, alTime, alEnd, alNext, alLap, h('div', 'bar sm', null, alFill), alCap, alBtns); alBox.style.display = 'none';
 const alarmCard = h('section', 'g', null, cmpHdr('Alarm timer', 'alarm'), h('div', 'ctl', null, alH, h('span', 'unit', 'h'), alM, h('span', 'unit', 'min'), alGo), alChips, alElSw.lab, alNextSw.lab, alBox, alTestRow);
@@ -2298,14 +2299,17 @@ function alarmTick(n) {
   alTime.textContent = fin ? "Time's up" : clockFmt(Math.ceil(left / 1000));
   alEnd.textContent = (fin ? 'Ended at ' : 'Ends at ') + when;
   {   // the next 3 countdowns from the Time until list: their names, when they end, and how much time will be left on each once the alarm has ended. A countdown with Elapsed switched on that ends before or as the alarm ends shows its elapsed time (bold) as it will stand at that moment
-    const R = alarm.end, sR = sodOf(R), sn = sodOf(n), ns = Math.floor(n / 1000) * 1000, cand = [];   // always worked out for the moment the alarm ends, so the figures are fixed timestamps, not live counters
-    if (alNextOn) tracked.forEach(t => { if (!t || !isFinite(t.v) || (t.kan && t.frz)) return; let dn = t.v * 60 - sn; if (dn < 0) dn += 86400; const since = (86400 - dn) % 86400;
-      if (t.el && since > 0 && since <= sn && ns - since * 1000 <= R) { cand.push({ t, at: ns - since * 1000, lap: Math.round((R - (ns - since * 1000)) / 1000) }); return; }   // already went off today and is counting up
-      if (t.el && dn > 0 && ns + dn * 1000 <= R) { cand.push({ t, at: ns + dn * 1000, lap: Math.round((R - (ns + dn * 1000)) / 1000) }); return; }   // goes off before the alarm ends and will be counting up by then
-      let d = t.v * 60 - sR; if (d <= 0) d += 86400; cand.push({ t, at: R + d * 1000, d }); });
-    const nx = cand.sort((a, b) => a.at - b.at).slice(0, 3);
+    const R = fin ? Math.floor(n / 1000) * 1000 : Math.round(alarm.end / 1000) * 1000, sig = R + '|' + fin + '|' + alNextOn + '|' + ymd.format(n) + '|' + tracked.map(t => t ? [t.v, t.title || '', t.el ? 1 : 0, t.kan ? 1 : 0, t.frz || 0].join(',') : '').join(';');
+    if (alNextC.sig !== sig) {   // worked out ONCE when the alarm starts (or when the list changes) in whole seconds, then kept: the figures never move while the alarm runs
+      const sn = sodOf(n), ns = Math.floor(n / 1000) * 1000, cand = [];   // the next 3 countdowns still to go off, soonest first (one that already went off today counts from its next time round, so it comes last)
+      if (alNextOn) tracked.forEach(t => { if (!t || !isFinite(t.v) || (t.kan && t.frz)) return; let dn = t.v * 60 - sn; if (dn <= 0) dn += 86400; const at = ns + dn * 1000;
+        if (at <= R) cand.push({ t, at, lap: Math.round((R - at) / 1000) });   // goes off before the alarm ends: shows how long it will have been elapsing when the alarm ends
+        else cand.push({ t, at, d: Math.round((at - R) / 1000) }); });   // goes off after the alarm ends: shows how much time will be left
+      alNextC.sig = sig; alNextC.nx = cand.sort((a, b) => a.at - b.at).slice(0, 3);
+    }
+    const nx = alNextC.nx;
     alNext.style.display = nx.length ? '' : 'none';
-    if (nx.length) { alNextH.textContent = 'Next countdowns from the Time until list (elapsed or time left as of ' + (ymd.format(R) === ymd.format(n) ? clk.format(R) : wkf.format(R)) + ', when this alarm ' + (fin ? 'ended' : 'ends') + ')';
+    if (nx.length) { alNextH.textContent = fin ? 'Next countdowns from the Time until list (time left, counting live)' : 'Next countdowns from the Time until list (elapsed or time left as of ' + (ymd.format(R) === ymd.format(n) ? clk.format(R) : wkf.format(R)) + ', when this alarm ends)';
       alNextR.forEach((x, i) => { const q = nx[i]; x.r.style.display = q ? '' : 'none'; if (!q) return; const nm = tLabel(q.t).trim(), at = ymd.format(q.at) === ymd.format(n) ? clk.format(q.at) : wkf.format(q.at), isL = q.lap != null, tx = (q.at <= n ? 'Ended ' : 'Ends ') + at + ' · ' + (isL ? '+' + clockFmt(q.lap) + ' elapsed' : clockFmt(q.d) + ' left'); if (x.n.textContent !== nm) x.n.textContent = nm; if (x.t.textContent !== tx) x.t.textContent = tx; x.t.classList.toggle('bd', isL); }); }
     else alNextH.textContent = '';
   }
