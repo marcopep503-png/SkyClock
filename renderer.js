@@ -477,6 +477,13 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 @keyframes ring{from{text-shadow:0 0 0 rgba(255,210,122,0)}to{text-shadow:0 0 14px rgba(255,210,122,.95)}}
 .alc{margin-top:6px;font-size:11px;opacity:.75;text-align:center}
 .ale{text-align:center;font-size:13px;opacity:.9;margin-bottom:8px}
+.aln{margin:0 0 10px;padding:8px 10px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.04)}
+.aln .alh{font-size:11px;opacity:.7;margin-bottom:6px;text-align:center}
+.aln .alr{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;padding:4px 0;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
+.aln .alr:first-of-type{border-top:0}
+.aln .alrn{flex:1 1 140px;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.aln .alrt.bd{font-weight:800;opacity:1}
+.aln .alrt{flex:0 1 auto;text-align:right;font-size:12px;opacity:.9;font-variant-numeric:tabular-nums}
 .unit{align-self:center;font-size:12px;opacity:.8}
 .grip{display:none}
 .shell{border-radius:0;border:0;box-shadow:none}
@@ -880,6 +887,9 @@ const miniSwPrev = {};   // the small window is rebuilt when a switch flips, so 
 const miniSwSet = (key, i, v) => { v = !!v; const p = miniSwPrev[key]; miniSwPrev[key] = v; if (p === undefined || p === v) { setSw(i, v); return; } setSw(i, p); requestAnimationFrame(() => requestAnimationFrame(() => { if (i.isConnected) setSw(i, v); })); };
 const setSw = (i, v) => { i.checked = !!v; i.setAttribute('aria-checked', String(!!v)); };
 const alElSw = mkSw('Show elapsed time after it rings'); setSw(alElSw.i, alEl);
+let alNextOn = true; try { alNextOn = GM_getValue('alNext', true) !== false; } catch (e) {}
+const alNextSw = mkSw('Show the next 3 countdowns'); setSw(alNextSw.i, alNextOn);
+alNextSw.i.onchange = () => { alNextOn = alNextSw.i.checked; alNextSw.i.setAttribute('aria-checked', String(alNextOn)); try { GM_setValue('alNext', alNextOn); } catch (e) {} tick(); };
 alElSw.i.onchange = () => { alEl = alElSw.i.checked; alElSw.i.setAttribute('aria-checked', String(alEl)); try { GM_setValue('alEl', alEl); } catch (e) {} tick(); };
 const hasMini = !!(window.skyclock && window.skyclock.miniSize);   // the mini timer window only exists in the desktop app
 const alMini = h('button', 'add sm2', '⌚ Mini'); alMini.title = 'Show only this alarm in a small window'; alMini.setAttribute('aria-label', 'Show only this alarm in a small window'); alMini.onclick = () => miniEnter('alarm'); if (!hasMini) alMini.style.display = 'none';
@@ -894,8 +904,9 @@ function cmpHdr(title, key) {   // a title row with a button that collapses the 
   b.onclick = () => { cmpState[key] = !cmpState[key]; try { GM_setValue('compact', { ...cmpState }); } catch (e) {} hd.apply(); };
   cmpHeads.push(hd); return hd;
 }
-const alBox = h('div', null, null, alTime, alEnd, alLap, h('div', 'bar sm', null, alFill), alCap, alBtns); alBox.style.display = 'none';
-const alarmCard = h('section', 'g', null, cmpHdr('Alarm timer', 'alarm'), h('div', 'ctl', null, alH, h('span', 'unit', 'h'), alM, h('span', 'unit', 'min'), alGo), alChips, alElSw.lab, alBox, alTestRow);
+const alNext = h('div', 'aln'), alNextH = h('div', 'alh'), alNextR = [0, 1, 2].map(() => { const n = h('span', 'alrn'), t = h('span', 'alrt'), r = h('div', 'alr', null, n, t); return { r, n, t }; }); alNext.style.display = 'none'; alNext.append(alNextH, ...alNextR.map(x => x.r));
+const alBox = h('div', null, null, alTime, alEnd, alNext, alLap, h('div', 'bar sm', null, alFill), alCap, alBtns); alBox.style.display = 'none';
+const alarmCard = h('section', 'g', null, cmpHdr('Alarm timer', 'alarm'), h('div', 'ctl', null, alH, h('span', 'unit', 'h'), alM, h('span', 'unit', 'min'), alGo), alChips, alElSw.lab, alNextSw.lab, alBox, alTestRow);
 const phName = h('span'), phLeft = h('span'), fill = h('div', 'fill');
 const inp = h('input'); inp.type = 'time'; inp.setAttribute('aria-label', 'Custom time');
 const addBtn = h('button', 'add', 'Add'), chipBox = h('div', 'chips'), tl = h('div'), undoBar = h('div', 'undo');
@@ -2286,6 +2297,18 @@ function alarmTick(n) {
   const fin = alarm.done, when = ymd.format(alarm.end) === ymd.format(n) ? clk.format(alarm.end) : wkf.format(alarm.end);
   alTime.textContent = fin ? "Time's up" : clockFmt(Math.ceil(left / 1000));
   alEnd.textContent = (fin ? 'Ended at ' : 'Ends at ') + when;
+  {   // the next 3 countdowns from the Time until list: their names, when they end, and how much time will be left on each once the alarm has ended. A countdown with Elapsed switched on that ends before or as the alarm ends shows its elapsed time (bold) as it will stand at that moment
+    const R = fin ? n : alarm.end, sR = sodOf(R), sn = sodOf(n), cand = [];
+    if (alNextOn) tracked.forEach(t => { if (!t || !isFinite(t.v) || (t.kan && t.frz)) return; let dn = t.v * 60 - sn; if (dn < 0) dn += 86400; const since = (86400 - dn) % 86400;
+      if (t.el && since > 0 && since <= sn) { cand.push({ t, at: n - since * 1000, lap: Math.max(0, Math.round((R - (n - since * 1000)) / 1000)) }); return; }   // already went off today and is counting up
+      if (t.el && dn > 0 && n + dn * 1000 <= R) { cand.push({ t, at: n + dn * 1000, lap: Math.round((R - (n + dn * 1000)) / 1000) }); return; }   // goes off before the alarm ends and will be counting up by then
+      let d = t.v * 60 - sR; if (d <= 0) d += 86400; cand.push({ t, at: R + d * 1000, d }); });
+    const nx = cand.sort((a, b) => a.at - b.at).slice(0, 3);
+    alNext.style.display = nx.length ? '' : 'none';
+    if (nx.length) { alNextH.textContent = fin ? 'Next countdowns from the Time until list (time left now)' : 'Next countdowns from the Time until list (time left once this alarm ends)';
+      alNextR.forEach((x, i) => { const q = nx[i]; x.r.style.display = q ? '' : 'none'; if (!q) return; const nm = tLabel(q.t).trim(), at = ymd.format(q.at) === ymd.format(n) ? clk.format(q.at) : wkf.format(q.at), isL = q.lap != null, tx = (q.at <= n ? 'Ended ' : 'Ends ') + at + ' · ' + (isL ? '+' + clockFmt(q.lap) + ' elapsed' : clockFmt(q.d) + ' left'); if (x.n.textContent !== nm) x.n.textContent = nm; if (x.t.textContent !== tx) x.t.textContent = tx; x.t.classList.toggle('bd', isL); }); }
+    else alNextH.textContent = '';
+  }
   alFill.style.width = (fin ? 100 : Math.max(0, Math.min(100, (1 - left / alarm.dur) * 100))) + '%';
   alCancel.style.display = fin ? 'none' : ''; alAgain.style.display = fin ? '' : 'none'; alDone.style.display = fin ? '' : 'none';
   alTime.classList.toggle('ring', fin);
@@ -2420,15 +2443,16 @@ function sndRetryFile(k, loud) {   // a few quick retries while the audio engine
   const go = () => { const r = sndPlayFile(k, loud); if (r === false && ++n < 12) setTimeout(go, 250); else sndRetrying[k] = false; };
   setTimeout(go, 250);
 }
-const sndDiag = {}, sndStopT = {}; let sndLastErr = '';
-function sndDiagSet(k, msg) { sndDiag[k] = new Date().toLocaleTimeString() + ': ' + msg; try { sndCycUiSync(); } catch (e) {} }
+const sndAn = {}, sndDiag = {}, sndStopT = {};
+function sndLevel(k) { try { const an = sndAn[k]; if (!an) return -1; const b = new Float32Array(an.fftSize); an.getFloatTimeDomainData(b); let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i]; return Math.sqrt(s / b.length); } catch (e) { return -1; } }   // how loud what is coming out of this sound's player is right now (0 = nothing) let sndLastErr = '';
+function sndDiagSet(k, msg) { sndDiag[k] = new Date().toLocaleTimeString() + ': ' + msg; try { [sndA, sndT, sndP, sndU].forEach(f => { if (f.k === k) f.msg.textContent = 'Last time: ' + sndDiag[k]; }); sndCycUiSync(); } catch (e) {} }
 function sndFilePlay(k, loud) {   // plays the file chosen for k and always makes sure something is heard: if it cannot be opened or will not start, the classic beeps play and the reason is noted in the cycle panel
   const id = sndEffId(k), nm = sndNameOf(k, id);
   const fb = why => { sndDiagSet(k, '"' + nm + '" ' + why + '. The classic beeps played instead.'); try { tones(SOUNDS.classic.list, Math.min(1, (loud ? .65 : .3) * sndCfg.vol / 100), SOUNDS.classic, k); } catch (e) {} };
   const start = () => {
     let n = 0; const go = () => {
       const a = sndAud[k], r = sndPlayFile(k, loud);
-      if (r === true) { const t0 = a ? a.currentTime : 0, ts = Date.now(); setTimeout(() => { const b = sndAud[k]; if (!a || b !== a) return; if (a.ended || (!a.paused && a.currentTime > t0 + .15)) { sndDiagSet(k, '"' + nm + '" played.'); return; } if ((sndStopT[k] || 0) >= ts) return; fb('would not start playing'); }, 1600); return; }
+      if (r === true) { const t0 = a ? a.currentTime : 0, ts = Date.now(); setTimeout(() => { const b = sndAud[k]; if (!a || b !== a) return; if (a.ended || (!a.paused && a.currentTime > t0 + .15)) { let top = sndLevel(k); const eng = AC ? AC.state : 'none'; let n = 0; const meter = () => { top = Math.max(top, sndLevel(k)); if (++n < 8 && sndAud[k] === a && !a.paused) { setTimeout(meter, 200); return; } sndDiagSet(k, '"' + nm + '" played' + (top === 0 || (top > 0 && top < 1e-4) ? ', but no sound level was detected coming out of it (audio engine: ' + eng + ')' : top < 0 ? '' : ' (level ok)') + '.'); }; meter(); return; } if ((sndStopT[k] || 0) >= ts) return; fb('would not start playing'); }, 1600); return; }
       if (r === null) { fb('was not loaded'); return; }
       if (++n > 24) { pendingSounds.push(() => sndPlayFile(k, loud) === true); fb('was blocked by the audio engine'); return; }
       try { if (AC && AC.state !== 'running') AC.resume(); } catch (e) {} setTimeout(go, n < 6 ? 50 : 250);   // the audio engine is woken and asked again almost at once
@@ -2468,9 +2492,10 @@ function sndBufPlayer(buf) {   // stand-in for an audio element that plays a ful
   return o;
 }
 const SND_DECODE_MAX = 6e7;
+function sndBufSilent(buf) { try { for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i += 3) if (d[i] > 1e-4 || d[i] < -1e-4) return false; } return true; } catch (e) { return false; } }   // a file that decodes to nothing but zeros
 function sndMakeAud(blob, decodeFirst) {
   if (decodeFirst === undefined) decodeFirst = blob.size <= SND_DECODE_MAX;   // the desktop app decodes files up to 60 MB right away too: its security policy does not allow streaming a file from memory, so trying that first only caused a wait and then a failure   // resolves once the file is ready to play; decodeFirst = decode it into memory right away (short clips), otherwise tries streaming first, then decoding it; rejects if it is not audio this browser can play
-  const decode = async () => { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); return { a: sndBufPlayer(await AC.decodeAudioData(await blob.arrayBuffer())), url: '' }; };
+  const decode = async () => { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); const buf = await AC.decodeAudioData(await blob.arrayBuffer()); if (sndBufSilent(buf)) { sndLastErr = 'this device decoded the file as complete silence'; throw new Error('silent'); } return { a: sndBufPlayer(buf), url: '' }; };
   return new Promise((res, rej) => {
     if (decodeFirst) { decode().then(res, () => sndMakeAud(blob, false).then(res, rej)); return; }
     const url = URL.createObjectURL(blob), a = new Audio(); a.preload = 'auto'; let done = false;
@@ -2486,7 +2511,7 @@ function sndMakeAud(blob, decodeFirst) {
 function sndAttach(k, a, url, name) {
   const cx = sndCtx[k]; if (cx && cx.bg && ((sndTok[k] || 0) !== cx.tok || sndFilePlaying(k))) { cx.skipped = true; try { if (url) URL.revokeObjectURL(url); } catch (e) {} return; }   // a background load must never cut off a sound that is playing
   sndDrop(k);
-  try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); const g = AC.createGain(); g.connect(AC.destination); sndGain[k] = g; if (typeof HTMLMediaElement !== 'undefined' && a instanceof HTMLMediaElement) { const n = AC.createMediaElementSource(a); n.connect(g); sndNode[k] = n; } else a._out = g; } catch (e) {}
+  try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); const g = AC.createGain(); g.connect(AC.destination); sndGain[k] = g; try { const an = AC.createAnalyser(); an.fftSize = 1024; g.connect(an); sndAn[k] = an; } catch (e) {} if (typeof HTMLMediaElement !== 'undefined' && a instanceof HTMLMediaElement) { const n = AC.createMediaElementSource(a); n.connect(g); sndNode[k] = n; } else a._out = g; } catch (e) {}
   a.onplay = a.onpause = a.onended = sndBarSync;
   sndAud[k] = a; sndUrl[k] = url; sndMeta[k] = name; { const sm = SND_SAMPLES.find(x => name === (x.by ? x.name + ' - by ' + x.by : x.name)); sndLoadedId[k] = sm ? 'smp:' + sm.id : 'custom'; }
 }
@@ -2518,9 +2543,9 @@ function sndMkSil(tag) {   // a Silence button that only shows while that sound 
   b.onclick = () => { sndSilence(tag); sndSilSync(); }; return b;
 }
 setInterval(sndSilSync, 400);
-async function sndLoad(k) {   // at start-up: bring the saved file back
-  try { const rec = await sndIdb('readonly', s => s.get(k)); if (rec && rec.blob) { sndHasUp[k] = rec.name; if (!sndSmpOk(sndCfg[k])) { const r = await sndMakeAud(rec.blob); sndAttach(k, r.a, r.url, rec.name); } } } catch (e) { sndDrop(k); }
-  if (sndSmpOk(sndCfg[k])) await sndLoadSample(k, sndCfg[k]);
+async function sndLoad(k) {   // at start-up: note the saved file's name. The file itself is brought in by the same one-at-a-time loader as every other sound (sndTodSync), so a late start-up load can never replace the file that belongs to the current time of day
+  try { const rec = await sndIdb('readonly', s => s.get(k)); if (rec && rec.blob) sndHasUp[k] = rec.name; } catch (e) {}
+  try { sndTodSync(); } catch (e) {}
   sndUiSync();
 }
 let ringTimer = 0, ringUntil = 0;
@@ -2734,10 +2759,10 @@ function pmRulePreview() { const g = pmRules.g, r = pmRules.r; pmRuleTxt.textCon
 function sndUiSync() { try { sndTodUiSync(); } catch (e) {} [sndA, sndT, sndP, sndU].forEach(f => { const k = f.k, up = !!sndHasUp[k], c = sndCfg[k]; if (f.cust) f.cust.disabled = !up; f.sel.value = c === 'custom' && !up ? 'classic' : c; f.nm.textContent = c === 'same' ? 'Plays your Alarm sound' : sndSmpOk(c) ? 'Sample: ' + (sndMeta[k] || '…') : up ? 'Your file: ' + sndHasUp[k] : 'No file yet (mp3, wav, flac, ogg, m4a...)'; f.rm.disabled = !up; }); }
 function sndB64Blob(b64, mime) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime }); }
 async function sndLoadSample(k, val) {   // brings a built-in sample in as this sound's file
-  const smp = SND_SAMPLES.find(x => 'smp:' + x.id === val); if (!smp) return false;
-  try { const r = await sndMakeAud(sndB64Blob(smp.b64, 'audio/mpeg')); sndAttach(k, r.a, r.url, smp.by ? smp.name + ' - by ' + smp.by : smp.name); return true; } catch (e) { sndDrop(k); return false; }
+  const g = sndGen[k]; const smp = SND_SAMPLES.find(x => 'smp:' + x.id === val); if (!smp) return false;
+  try { const r = await sndMakeAud(sndB64Blob(smp.b64, 'audio/mpeg')); if (g !== sndGen[k]) return false; sndAttach(k, r.a, r.url, smp.by ? smp.name + ' - by ' + smp.by : smp.name); return true; } catch (e) { sndDrop(k); return false; }
 }
-async function sndReloadUpload(k) { try { const rec = await sndIdb('readonly', s => s.get(k)); if (rec && rec.blob) { const r = await sndMakeAud(rec.blob); sndAttach(k, r.a, r.url, rec.name); return true; } } catch (e) {} return false; }
+async function sndReloadUpload(k) { const g = sndGen[k]; try { const rec = await sndIdb('readonly', s => s.get(k)); if (rec && rec.blob) { const r = await sndMakeAud(rec.blob); if (g !== sndGen[k]) { try { if (r.url) URL.revokeObjectURL(r.url); } catch (e) {} return false; } sndAttach(k, r.a, r.url, rec.name); return true; } } catch (e) {} return false; }
 async function sndUpload(f, file) {
   const k = f.k; if (!file) return;
   if (file.size > SND_MAX_BYTES) { f.msg.textContent = 'That file is over 100 MB. Pick a smaller one.'; return; }
@@ -2851,13 +2876,15 @@ function sndWarm(k, id) {   // decodes a file ahead of its turn (the next sound 
   if (!sndHasUp[key]) return; sndWarming[key] = true;
   (async () => { try { const rec = await sndIdb('readonly', s => s.get(key)); if (rec && rec.blob && rec.blob.size <= SND_DECODE_MAX) { const buf = await AC.decodeAudioData(await rec.blob.arrayBuffer()); sndCachePut(key, buf, rec.name); } } catch (e) {} sndWarming[key] = false; })();
 }
-const sndTok = {}, sndCtx = {}, sndInfl = {};   // sndTok: counts the plays/previews asked for a sound; sndCtx: the load now running for it; sndInfl: background loads already under way
+const sndGen = {}, sndTok = {}, sndCtx = {}, sndInfl = {};   // sndGen: bumped when a load starts or is given up on, so a load that finishes late throws its file away instead of swapping it in over the right one
+let sndNamesOk = false;   // true once the saved-file list is read at start-up (before that, which file belongs to a time of day is not known)
+const sndGenNote = 0;   // sndTok: counts the plays/previews asked for a sound; sndCtx: the load now running for it; sndInfl: background loads already under way
 const sndFilePlaying = k => { const a = sndAud[k]; return !!(a && !a.ended && (!a.paused || a.currentTime > 0)); };
 function sndSetFor(k, id, bg) {   // bg: a background get-ready (the next sound in the cycle): it never replaces a file that is playing, or one that was asked for after it started loading   // makes k's audio hold the file behind a sound id ('custom' = your upload, 'smp:...' = a sample); resolves true when it is ready. Loads run one after another
   const run = async () => {
     if (sndLoadedId[k] === id && sndAud[k]) return true;
-    sndCtx[k] = { bg: !!bg, tok: sndTok[k] || 0, skipped: false };
-    let ok = false; try { const load = sndSmpOk(id) ? sndLoadSample(k, id) : id === 'custom' ? sndReloadUpload(k) : /^up:/.test(id) ? sndReloadSlot(k, k + '@' + id.slice(3)) : /^cu:/.test(id) ? sndReloadSlot(k, sndCuKey(k, id)) : Promise.resolve(false); ok = await Promise.race([load, new Promise(r => setTimeout(() => r(false), 25000))]); } catch (e) {}   // a load that never finishes must not block the ones queued behind it
+    sndGen[k] = (sndGen[k] || 0) + 1; sndCtx[k] = { bg: !!bg, tok: sndTok[k] || 0, skipped: false };
+    let ok = false; try { const load = sndSmpOk(id) ? sndLoadSample(k, id) : id === 'custom' ? sndReloadUpload(k) : /^up:/.test(id) ? sndReloadSlot(k, k + '@' + id.slice(3)) : /^cu:/.test(id) ? sndReloadSlot(k, sndCuKey(k, id)) : Promise.resolve(false); ok = await Promise.race([load, new Promise(r => setTimeout(() => { sndGen[k] = (sndGen[k] || 0) + 1; r(false); }, 25000))]); } catch (e) {}   // a load that never finishes must not block the ones queued behind it
     const cx = sndCtx[k]; sndCtx[k] = null;
     if (cx && cx.skipped) return false;   // a newer request or a playing sound took priority; this one is simply tried again later
     if (ok) { sndLoadedId[k] = id; delete sndFailT[k + '|' + id]; }
@@ -2870,6 +2897,7 @@ function sndSetFor(k, id, bg) {   // bg: a background get-ready (the next sound 
   return p;
 }
 function sndTodSync() {   // keeps each sound's file ready for the period it is in: files swap in when a blue or golden hour begins (never while one is playing)
+  if (!sndNamesOk) return;
   ['alarm', 'test', 'pomo', 'until'].forEach(k => {
     const id = sndEffId(k, Date.now(), true), a = sndAud[k];   // the sound that plays at the next finish is made ready ahead of time
     { const id2 = sndEffId(k, Date.now() + 5 * 6e4, true); if (id2 !== id && sndFileId(id2)) sndWarm(k, id2); }   // the sound after the next time of day begins is made ready too
@@ -2937,12 +2965,13 @@ const sndTodFill = sel => {
 // Per-time-of-day uploads: every segment of the day can have its own uploaded file, saved under the key "<sound>@<period>" (e.g. alarm@mb). The sound id for such a file is 'up:<period>',
 // and any segment can pick any file uploaded for that sound type (so one file can serve several segments).
 const sndDec = blob => (typeof SND_DECODE_MAX !== 'undefined' ? blob.size <= SND_DECODE_MAX : undefined);   // the website decodes uploads into memory (exact pause and resume); the desktop app streams them
-async function sndReloadSlot(k, key) { try { const hit = sndDecCache.get(key); if (hit) { sndDecCache.delete(key); sndDecCache.set(key, hit); sndAttach(k, sndBufPlayer(hit.buf), '', hit.name); return true; } const rec = await sndIdb('readonly', s => s.get(key)); if (rec && rec.blob) { const r = await sndMakeAud(rec.blob, sndDec(rec.blob)); if (r.a._buf) sndCachePut(key, r.a._buf, rec.name); sndAttach(k, r.a, r.url, rec.name); return true; } sndLastErr = 'the saved file was not found on this device'; } catch (e) { sndLastErr = (e && (e.name || e.message)) ? String(e.name || '') + ' ' + String(e.message || '') : 'the browser could not decode it'; } return false; }
+async function sndReloadSlot(k, key) { const g = sndGen[k]; try { const hit = sndDecCache.get(key); if (hit) { sndDecCache.delete(key); sndDecCache.set(key, hit); sndAttach(k, sndBufPlayer(hit.buf), '', hit.name); return true; } const rec = await sndIdb('readonly', s => s.get(key)); if (rec && rec.blob) { const r = await sndMakeAud(rec.blob, sndDec(rec.blob)); if (r.a._buf) sndCachePut(key, r.a._buf, rec.name); if (g !== sndGen[k]) { try { if (r.url) URL.revokeObjectURL(r.url); } catch (e) {} return false; } sndAttach(k, r.a, r.url, rec.name); return true; } sndLastErr = 'the saved file was not found on this device'; } catch (e) { sndLastErr = (e && (e.name || e.message)) ? String(e.name || '') + ' ' + String(e.message || '') : 'the browser could not decode it'; } return false; }
 async function sndSlotNames(tries = 0) {   // at start-up: which segments already have an uploaded file (names only; the file itself loads when its time of day comes). A read that fails is tried again
   let bad = false;
+  for (const k of ['alarm', 'test', 'pomo', 'until']) { try { const rec = await sndIdb('readonly', s => s.get(k)); if (rec && rec.blob) sndHasUp[k] = rec.name; } catch (e) { bad = true; } }
   for (const k of ['alarm', 'test', 'pomo', 'until']) for (const p of SND_PERIODS) { try { const rec = await sndIdb('readonly', s => s.get(k + '@' + p.id)); if (rec && rec.blob) sndHasUp[k + '@' + p.id] = rec.name; } catch (e) { bad = true; } }
   for (const k of ['alarm', 'test', 'pomo', 'until']) for (const seg of ['main', ...SND_CSEGS]) for (let i = 0; i < 3; i++) { try { const rec = await sndIdb('readonly', s => s.get(k + '@cu' + i + '@' + seg)); if (rec && rec.blob) sndHasUp[k + '@cu' + i + '@' + seg] = rec.name; } catch (e) { bad = true; } }
-  sndUiSync(); sndTodSync(); if (bad && tries < 5) setTimeout(() => sndSlotNames(tries + 1), 10000);
+  sndNamesOk = true; sndUiSync(); sndTodSync(); if (bad && tries < 5) setTimeout(() => sndSlotNames(tries + 1), 10000);
 }
 async function sndUploadSlot(f, p, file, row) {
   const k = f.k, key = k + '@' + p.id; if (!file) return; sndDecCache.delete(key);
