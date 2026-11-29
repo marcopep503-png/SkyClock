@@ -780,6 +780,13 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .shell.mini>.mini{display:block}
 .shell.mini{box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
 .mnbody{padding:10px 12px 10px;cursor:pointer;position:relative}
+.pmtlh{cursor:pointer}
+.pmtlc{position:absolute;z-index:8;display:flex;gap:6px;padding:4px;border-radius:9px;background:rgba(8,10,30,.97);border:1px solid rgba(255,255,255,.28);box-shadow:0 4px 16px rgba(0,0,0,.5)}
+.pmtlb{font:700 12px/1.2 inherit;font-family:inherit;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:7px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+.pmtlb:hover{background:rgba(255,255,255,.24)}
+.pmtlf{position:absolute;z-index:9;pointer-events:none;font-size:13px;font-weight:800;color:#8cf5b1;text-shadow:0 1px 6px rgba(0,0,0,.7);white-space:nowrap;transform:translate(-50%,0);animation:pmtlf 2.4s ease-out forwards}
+.pmtlf.neg{color:#ff9b9b}
+@keyframes pmtlf{0%{opacity:0;transform:translate(-50%,8px)}12%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-30px)}}
 .mntip{position:absolute;left:6px;right:6px;top:42px;z-index:5;padding:6px 8px;border-radius:6px;background:rgba(8,10,30,.96);color:#fff;font-size:11px;line-height:1.35;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
 .mntop{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .mnl{min-width:0;flex:1}
@@ -2019,6 +2026,7 @@ function miniTimerRender(kind) {   // the alarm and the pomodoro share one small
   miniRefs.a = { al, endEl, cdM, cdS, cd, fill, lens, head, work, tip: null, tipOn: false };
   if (head) { const x = miniRefs.a, tip = x.tip = h('div', 'mntip'); tip.style.display = 'none'; head.onmouseenter = () => { x.tipOn = true; tip.textContent = x.tipTxt || ''; tip.style.display = x.tipTxt ? '' : 'none'; }; head.onmouseleave = () => { x.tipOn = false; tip.style.display = 'none'; }; }
   mnBody.replaceChildren(h('div', 'mntop', null, h('div', 'mnl', null, endEl, ...(head ? [head] : [])), cd), h('div', 'bar', null, fill), h('div', 'mnfoot', null, lens, sndMkSil(al ? 'alarm' : 'pomo'), es.lab), ...(miniRefs.a.tip ? [miniRefs.a.tip] : []));   // same layout and height as a Time until card; the pomodoro's heading sits under the end time like a title   // room for the Silence button even when it is not showing (pomodoro)
+  if (head) pmTlHook(head, mnBody, () => { const x = miniRefs.a; if (x && x.tip) { x.tipOn = false; x.tip.style.display = 'none'; } }, miniTick, true);
   miniTick();
 }
 function miniTick() {
@@ -2041,7 +2049,7 @@ function miniTick() {
       const s = pm.session; if (!s) return;
       const cls = pmTime.className;
       const otTxt = pmOt.style.display === 'none' ? '' : pmOt.textContent, post = !s.cur && !!otTxt;   // post: the countdown has finished and the penalty system has begun
-      const note = pmWorkedNote(s), headTxt = pmHeadTxt.textContent.endsWith(note) ? pmHeadTxt.textContent.slice(0, pmHeadTxt.textContent.length - note.length) : pmHeadTxt.textContent;   // the small window keeps its short heading (the full window shows the worked-so-far note)
+      const note = pmWorkedNote(s), headTxt = pmTlText(pmHeadTxt.textContent.endsWith(note) ? pmHeadTxt.textContent.slice(0, pmHeadTxt.textContent.length - note.length) : pmHeadTxt.textContent, s);   // the small window keeps its short heading (the full window shows the worked-so-far note)
       const ovrOn = pmHeadSup.style.display !== 'none', stopTxt = pmKeep && !s.cur && s.lastDur && s.endedAt ? (() => { const rw = pmRawC(s, Date.now()), cp = pmCap(s); return rw >= cp ? 'Counting stopped' : 'Stops: ' + clockFmt(Math.ceil(cp - rw)); })() : ''; x.head.textContent = stopTxt ? headTxt.replace(/ · [^·]*$/, '') + ' · ' + stopTxt : headTxt + (ovrOn ? ' ' + pmHeadSup.textContent : '');  x.endEl.textContent = pmEnd.textContent + (post ? ' ⚠' : '');   // all the small window shows of the penalty system is the caution symbol (the full text is its tooltip), so it never changes size
       x.cdM.textContent = pmTMain.textContent; const supOn = pmTSup.style.display !== 'none'; x.cdS.textContent = supOn ? pmTSup.textContent : '\u00a0'; x.cdS.style.display = ''; x.cdS.style.visibility = supOn ? '' : 'hidden';   // the small line under the countdown keeps its place even when empty, so the pomodoro card never changes height
       x.cd.className = 'mncd' + (cls.includes('lapc') ? ' lap' + (cls.includes('over') ? ' over' : '') : cls.includes('ring') ? ' ring' : '');
@@ -2585,6 +2593,23 @@ function savePm() {
   try { GM_setValue('pomo', JSON.stringify(pm)); } catch (e) {}
 }
 const pmLen = ms => { const m = Math.round(ms / 6e4), H = Math.floor(m / 60), M = m % 60; return H ? H + 'h' + (M ? ' ' + M + 'm' : '') : M + ' min'; };   // planned length of the running pomodoro, e.g. 25 min or 1h 30m (display only, never stored)
+
+// click the session heading in full screen / the small window to add or take away the running pomodoro's allotted time (a tally of time worked); only that heading shows the tally, the normal-size card is unchanged
+const pmTlText = (txt, s) => s && s.cur && s.cur.tl != null ? txt.replace(' · ' + pmLen(s.cur.dur), ' · ' + pmLen(s.cur.tl)) : txt;
+function pmTlHook(head, host, onOpen, tickFn, leftAlign) {
+  const box = h('div', 'pmtlc'), minus = h('button', 'pmtlb'), plus = h('button', 'pmtlb'); minus.type = plus.type = 'button'; box.append(minus, plus); box.style.display = 'none';
+  try { if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; } catch (e) {}
+  host.append(box); head.classList.add('pmtlh'); head.setAttribute('role', 'button'); head.setAttribute('aria-label', 'Add or remove this pomodoro’s time from the tally');
+  let tm = 0; const close = () => { clearTimeout(tm); box.style.display = 'none'; };
+  const rel = el => { const a = el.getBoundingClientRect(), b = host.getBoundingClientRect(); let w = a.width; if (leftAlign) { try { const r = document.createRange(); r.selectNodeContents(el); w = Math.min(w, r.getBoundingClientRect().width); } catch (e) {} } return { l: a.left - b.left + host.scrollLeft, t: a.top - b.top + host.scrollTop, w, h: a.height }; };   // the small window's heading is a wide strip with short text at its left: the pop-up and the floating note line up with the text
+  const open = () => { const s = pm.session; if (!s || !s.cur) return; const d = pmLen(s.cur.dur); minus.textContent = '− ' + d; plus.textContent = '+ ' + d; minus.setAttribute('aria-label', 'Remove ' + d); plus.setAttribute('aria-label', 'Add ' + d); const on = s.cur.tl != null && s.cur.tl > s.cur.dur; plus.style.display = on ? 'none' : ''; minus.style.display = on ? '' : 'none';   // one allotment can be added per pomodoro; the minus only shows to undo it
+    box.style.display = 'flex'; const p = rel(head), bw = box.offsetWidth; box.style.left = Math.max(2, Math.min(host.clientWidth - bw - 2, p.l + p.w / 2 - bw / 2)) + 'px'; box.style.top = (p.t + p.h + 3) + 'px'; if (onOpen) onOpen(); clearTimeout(tm); tm = setTimeout(close, 4500); };
+  head.onclick = () => { if (box.style.display === 'none') open(); else close(); };
+  const float = (sign, d) => { const f = h('span', 'pmtlf' + (sign < 0 ? ' neg' : ''), (sign < 0 ? '- ' : '+ ') + pmLen(d)), p = rel(head); f.style.left = (p.l + p.w / 2) + 'px'; f.style.top = (p.t - 2) + 'px'; host.append(f); setTimeout(() => { try { f.remove(); } catch (e) {} }, 2600); };
+  const apply = sign => { const s = pm.session; if (!s || !s.cur) { close(); return; } const d = s.cur.dur, on = s.cur.tl != null && s.cur.tl > d; if (sign > 0 && !on) { s.cur.tl = d * 2; savePm(); float(1, d); } else if (sign < 0 && on) { delete s.cur.tl; savePm(); float(-1, d); } close(); try { tickFn(); } catch (e) {} };   // the pop-up goes away at once
+  minus.onclick = e => { e.stopPropagation(); apply(-1); }; plus.onclick = e => { e.stopPropagation(); apply(1); };
+  const away = e => { if (!box.isConnected) { removeEventListener('pointerdown', away, true); return; } const p = e.composedPath ? e.composedPath() : []; if (!p.includes(box) && !p.includes(head)) close(); }; addEventListener('pointerdown', away, true);
+}
 const avgOf = (sum, cnt) => (cnt ? Math.round(sum / cnt) : null);
 const fmtOr = s => (s == null ? '—' : fmt(s));
 const dayOf = k => { const d = pm.days[k] || {}; return Object.assign(pmEmpty(), d); };   // days saved by older versions lack the newer fields
