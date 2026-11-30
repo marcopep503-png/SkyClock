@@ -785,6 +785,8 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .pmtlc{position:absolute;z-index:8;display:flex;gap:6px;padding:4px;border-radius:9px;background:rgba(8,10,30,.97);border:1px solid rgba(255,255,255,.28);box-shadow:0 4px 16px rgba(0,0,0,.5)}
 .pmtlb{font:700 12px/1.2 inherit;font-family:inherit;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:7px;padding:4px 10px;cursor:pointer;white-space:nowrap}
 .pmtlb:hover{background:rgba(255,255,255,.24)}
+.pmtlb:disabled{color:#fff;-webkit-text-fill-color:#fff;opacity:.7;cursor:default}   /* Safari greys a disabled button's text to near-invisible on a dark background */
+.pmtlb:disabled:hover{background:rgba(255,255,255,.12)}
 .pmtlf{position:absolute;z-index:9;pointer-events:none;font-size:13px;font-weight:800;color:#8cf5b1;text-shadow:0 1px 6px rgba(0,0,0,.7);white-space:nowrap;transform:translate(-50%,0);animation:pmtlf 2.4s ease-out forwards}
 .pmtlf.neg{color:#ff9b9b}
 @keyframes pmtlf{0%{opacity:0;transform:translate(-50%,8px)}12%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-30px)}}
@@ -2050,7 +2052,7 @@ function miniTick() {
       const s = pm.session; if (!s) return;
       const cls = pmTime.className;
       const otTxt = pmOt.style.display === 'none' ? '' : pmOt.textContent, post = !s.cur && !!otTxt;   // post: the countdown has finished and the penalty system has begun
-      const note = pmWorkedNote(s), headTxt = pmTlText(pmHeadTxt.textContent.endsWith(note) ? pmHeadTxt.textContent.slice(0, pmHeadTxt.textContent.length - note.length) : pmHeadTxt.textContent, s) + (s.cur && s.cur.tl != null && s.cur.tl > s.cur.dur ? ' (' + pmLen(s.cur.dur) + ' added)' : '');   // the small window also says how much was added, only while the pomodoro is still running   // the small window keeps its short heading (the full window shows the worked-so-far note)
+      const note = pmWorkedNote(s), headTxt = pmTlText(pmHeadTxt.textContent.endsWith(note) ? pmHeadTxt.textContent.slice(0, pmHeadTxt.textContent.length - note.length) : pmHeadTxt.textContent, s) + (s.cur && pmTlAdded(s) ? ' (' + pmLen(pmTlAdded(s)) + ' added)' : '');   // the small window also says how much was added, only while the pomodoro is still running   // the small window keeps its short heading (the full window shows the worked-so-far note)
       const ovrOn = pmHeadSup.style.display !== 'none', stopTxt = pmKeep && !s.cur && s.lastDur && s.endedAt ? (() => { const rw = pmRawC(s, Date.now()), cp = pmCap(s); return rw >= cp ? 'Counting stopped' : 'Stops: ' + clockFmt(Math.ceil(cp - rw)); })() : ''; x.head.textContent = stopTxt ? headTxt.replace(/ · [^·]*$/, '') + ' · ' + stopTxt : headTxt + (ovrOn ? ' ' + pmHeadSup.textContent : '');  x.endEl.textContent = pmEnd.textContent + (post ? ' ⚠' : '');   // all the small window shows of the penalty system is the caution symbol (the full text is its tooltip), so it never changes size
       x.cdM.textContent = pmTMain.textContent; const supOn = pmTSup.style.display !== 'none'; x.cdS.textContent = supOn ? pmTSup.textContent : '\u00a0'; x.cdS.style.display = ''; x.cdS.style.visibility = supOn ? '' : 'hidden';   // the small line under the countdown keeps its place even when empty, so the pomodoro card never changes height
       x.cd.className = 'mncd' + (cls.includes('lapc') ? ' lap' + (cls.includes('over') ? ' over' : '') : cls.includes('ring') ? ' ring' : '');
@@ -2597,24 +2599,26 @@ const pmLen = ms => { const m = Math.round(ms / 6e4), H = Math.floor(m / 60), M 
 
 // click the session heading in full screen / the small window to add or take away the running pomodoro's allotted time (a tally of time worked); only that heading shows the tally, the normal-size card is unchanged
 const pmTlHooks = [];   // the full-screen / small-window headings that show the tally (they play the floating note)
+const pmTlAdded = s => (s && s.tlAdd > 0 ? s.tlAdd : 0);   // everything added so far this session: it carries on through each next pomodoro
+const pmTlTally = s => (s && s.cur ? (s.tlT != null ? s.tlT : s.cur.dur) : 0);   // the session's tally: the first pomodoro's length, which only grows when you add time (an unchanged tally carries on to every next pomodoro)
 const pmTlOk = s => (s.full || 0) >= 1;   // time can only be added once the session's first pomodoro has been completed
 function pmTlChange(sign) {   // adds the running pomodoro's allotted time to its tally once (sign > 0), or takes that back (sign < 0); the buttons and the shortcuts both come here
-  const s = pm.session; if (!s || !s.cur) return false; const d = s.cur.dur, on = s.cur.tl != null && s.cur.tl > d; let ch = false;
-  if (sign > 0 && !on && pmTlOk(s)) { s.cur.tl = d * 2; ch = true; } else if (sign < 0 && on) { delete s.cur.tl; ch = true; }
+  const s = pm.session; if (!s || !s.cur) return false; const d = s.cur.dur, on = s.cur.tlA > 0; let ch = false;
+  if (sign > 0 && !on && pmTlOk(s)) { const base = pmTlTally(s); s.cur.tlA = d; s.tlAdd = pmTlAdded(s) + d; s.tlT = base + d; ch = true; } else if (sign < 0 && on) { s.tlT = Math.max(0, pmTlTally(s) - s.cur.tlA); s.tlAdd = Math.max(0, pmTlAdded(s) - s.cur.tlA); delete s.cur.tlA; ch = true; }   // the tally belongs to the session; only what was added in this pomodoro can be taken back
   if (!ch) return false; savePm();
   try { pmRender(); pmTick(Date.now()); } catch (e) {}   // (this may rebuild the full-screen / small-window layout, so the note is played after it)
   for (let i = pmTlHooks.length - 1; i >= 0; i--) { const k = pmTlHooks[i]; if (!k.head.isConnected) { pmTlHooks.splice(i, 1); continue; } try { k.float(sign, d); k.tick(); } catch (e) {} }
   return true;
 }
 addEventListener('pm-tally', e => pmTlChange(+(e.detail || 0)));   // the desktop app's shortcuts arrive as this event
-const pmTlText = (txt, s) => s && s.cur && s.cur.tl != null ? txt.replace(' · ' + pmLen(s.cur.dur), ' · ' + pmLen(s.cur.tl)) : txt;
+const pmTlText = (txt, s) => s && s.cur && pmTlTally(s) !== s.cur.dur ? txt.replace(' · ' + pmLen(s.cur.dur), ' · ' + pmLen(pmTlTally(s))) : txt;   // the length shown only grows when you add time in THIS pomodoro; nothing is added to a new one for you
 function pmTlHook(head, host, onOpen, tickFn, leftAlign) {
   const box = h('div', 'pmtlc'), minus = h('button', 'pmtlb'), plus = h('button', 'pmtlb'); minus.type = plus.type = 'button'; box.append(minus, plus); box.style.display = 'none';
   try { if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; } catch (e) {}
   host.append(box); head.classList.add('pmtlh'); head.setAttribute('role', 'button'); head.setAttribute('aria-label', 'Add or remove this pomodoro’s time from the tally');
   let tm = 0; const close = () => { clearTimeout(tm); box.style.display = 'none'; };
   const rel = el => { const a = el.getBoundingClientRect(), b = host.getBoundingClientRect(); let w = a.width; if (leftAlign) { try { const r = document.createRange(); r.selectNodeContents(el); w = Math.min(w, r.getBoundingClientRect().width); } catch (e) {} } return { l: a.left - b.left + host.scrollLeft, t: a.top - b.top + host.scrollTop, w, h: a.height }; };   // the small window's heading is a wide strip with short text at its left: the pop-up and the floating note line up with the text
-  const open = () => { const s = pm.session; if (!s || !s.cur) return; const d = pmLen(s.cur.dur); minus.textContent = '− ' + d; plus.textContent = '+ ' + d; minus.setAttribute('aria-label', 'Remove ' + d); plus.setAttribute('aria-label', 'Add ' + d); const on = s.cur.tl != null && s.cur.tl > s.cur.dur; plus.style.display = on ? 'none' : ''; minus.style.display = on ? '' : 'none'; if (!on && !pmTlOk(s)) { plus.textContent = '\uD83D\uDD12 After your 1st pomodoro'; plus.disabled = true; plus.style.opacity = '.6'; plus.style.cursor = 'default'; } else { plus.disabled = false; plus.style.opacity = ''; plus.style.cursor = ''; }   // one allotment can be added per pomodoro; the minus only shows to undo it
+  const open = () => { const s = pm.session; if (!s || !s.cur) return; const d = pmLen(s.cur.dur); minus.textContent = '− ' + d; plus.textContent = '+ ' + d; minus.setAttribute('aria-label', 'Remove ' + d); plus.setAttribute('aria-label', 'Add ' + d); const on = s.cur.tlA > 0; plus.style.display = on ? 'none' : ''; minus.style.display = on ? '' : 'none'; if (!on && !pmTlOk(s)) { plus.textContent = '\uD83D\uDD12 After your 1st pomodoro'; plus.disabled = true; } else { plus.disabled = false; }   // one allotment can be added per pomodoro; the minus only shows to undo it
     box.style.display = 'flex'; const p = rel(head), bw = box.offsetWidth; box.style.left = Math.max(2, Math.min(host.clientWidth - bw - 2, p.l + p.w / 2 - bw / 2)) + 'px'; box.style.top = (p.t + p.h + 3) + 'px'; if (onOpen) onOpen(); clearTimeout(tm); tm = setTimeout(close, 4500); };
   head.onclick = () => { if (box.style.display === 'none') open(); else close(); };
   const float = (sign, d) => { const f = h('span', 'pmtlf' + (sign < 0 ? ' neg' : ''), (sign < 0 ? '- ' : '+ ') + pmLen(d)), p = rel(head); f.style.left = (p.l + p.w / 2) + 'px'; f.style.top = (p.t - 2) + 'px'; host.append(f); setTimeout(() => { try { f.remove(); } catch (e) {} }, 2600); };
@@ -2725,7 +2729,7 @@ function pmStart(minutes) {
   if (s.n >= PM_MAX) return;
   if (s.pauseAt) { s.pausedTotal = (s.pausedTotal || 0) + (now - s.pauseAt); s.pauseAt = null; s.pk = 0; }   // starting the next one ends a pause
   sndStopFile('pomo'); s.worked += pmSettle(s, now); s.extra = 0; s.mark = null; s.endedAt = null;
-  pm.last = null; s.n++; s.cur = { start: now, dur: ms, day: pmDay(now), shift: 0 };
+  pm.last = null; s.n++; s.cur = { start: now, dur: ms, day: pmDay(now), shift: 0 }; if (s.tlT == null) s.tlT = ms;   // the first pomodoro sets the tally
   try { GM_setValue('pmLen', Math.round(ms / 6e4)); } catch (e) {}
   savePm(); pmRender(); pmTick(now);
 }
@@ -3247,7 +3251,7 @@ function pmRender() {                                  // layout: which parts ar
   pmRunBox.style.display = s ? 'block' : 'none';
   pmHeadTxt.textContent = !s ? '' : 'Pomodoro ' + s.n + ' of ' + PM_MAX + (running ? ' · ' + pmLen(s.cur.dur) : (s.lastKind === 'quit' ? ' stopped early' : s.lastKind === 'discard' ? ' · the last one was discarded' : ' complete') + (s.lastDur ? ' · ' + pmLen(s.lastDur) : '') + pmWorkedNote(s));   // the planned length shows while it runs and after it ends
   pmBar.style.display = running ? '' : 'none';
-  { const added = running && s.cur.tl != null && s.cur.tl > s.cur.dur; pmTlLine.style.display = running ? '' : 'none'; if (running) { pmTlLine.textContent = 'Time tally: ' + pmLen(added ? s.cur.tl : s.cur.dur) + (added ? ' (' + pmLen(s.cur.dur) + ' added)' : ''); pmTlLine.title = 'Add / take back: see Keyboard shortcuts (also by clicking the heading in the small window)'; } }   // only the normal card shows this line
+  { const added = running && pmTlAdded(s) > 0; pmTlLine.style.display = running ? '' : 'none'; if (running) { pmTlLine.textContent = 'Time tally: ' + pmLen(pmTlTally(s)) + (added ? ' (' + pmLen(s.tlAdd) + ' added in total)' : ''); pmTlLine.title = 'Add / take back: see Keyboard shortcuts (also by clicking the heading in the small window)'; } }   // only the normal card shows this line
   pmKeepBox.style.display = between ? '' : 'none';                       // only after a pomodoro has finished
   setSw(pmKeepSw.i, pmKeep);
   pmKeepTxt.textContent = pmKeep ? 'Counting: the time since it ended is added to your total. Overtime has a penalty (set it under ⚙ Overtime rules at the very bottom of the app). Press End session & see total to stop it.' : 'Not counting: your time stopped when the pomodoro ended.';
