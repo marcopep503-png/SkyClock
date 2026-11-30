@@ -2681,6 +2681,11 @@ function pmEndCur(kind, endMs) {
   const s = pm.session, c = s && s.cur; if (!c) return;
   const done = Math.max(0, Math.round(Math.min(pmEff(s, endMs) - c.start - (c.shift || 0), c.dur) / 1000)), plan = Math.round(c.dur / 1000);
   const secs = kind === 'full' ? plan : done;
+  if (c.tlA > 0) {   // time was added to the tally during this pomodoro
+    const base = pmTlTally(s), slip = kind === 'discard' || (kind !== 'full' && secs < PM_SLIP);
+    if (slip) { s.tlT = Math.max(0, base - c.tlA); s.tlAdd = Math.max(0, pmTlAdded(s) - c.tlA); }   // discarded: the time added to the tally is taken back
+    else if (kind === 'early') { const keep = Math.round(c.tlA * Math.min(1, done / plan)); s.tlT = Math.max(0, base - c.tlA + keep); s.tlAdd = Math.max(0, pmTlAdded(s) - c.tlA + keep); }   // done early: only the part of the added time you actually worked is kept
+  }
   if (s.pk && s.pauseAt) { pmPSettle(s, endMs); s.pk = 0; s.pauseAt = endMs; }   // ended during a keep-running pause: credit the pause so far; from here on it is an ordinary pause
   s.cur = null; s.lastKind = kind; s.endedAt = endMs; s.lastDur = c.dur; s.extra = 0; s.ot1 = 0; s.ot2 = 0; s.mark = pmKeep && !s.pauseAt ? endMs : null;
   if (kind === 'discard' || (kind !== 'full' && secs < PM_SLIP)) {                 // a slip or a discard: not recorded and it does not use up one of the 7
