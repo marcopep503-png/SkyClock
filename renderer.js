@@ -448,6 +448,9 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .undo{display:none;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.35);font-size:12px}
 .undo button{padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.2);font-weight:700;font-size:12px}
 .kundo{margin:8px 0 4px}
+.kdall{width:100%;margin:6px 0}
+.kdel2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;padding:8px 10px;border:1.5px dashed var(--kc);border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;text-shadow:none;color:#fff}
+.kdel2 button{flex:none;padding:3px 12px;border-radius:99px;background:var(--kc);color:#14173a;font-weight:700;font-size:11px;border:0}
 .kpan .kundo{background:#fff3dc;color:#14173a;border-left:3px solid #ffb347;text-shadow:none}
 .kpan .kundo button{background:#14173a;color:#fff}
 .kit .kconf{flex:1;margin:0}
@@ -482,7 +485,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .aln .alr{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;padding:4px 0;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
 @media (hover:hover) and (pointer:fine){.aln .alr:hover{background:rgba(255,255,255,.07)}}
 .aln .alr{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-.aln .alr:active{background:none}
+.aln .alr:active{background:rgba(255,255,255,.07)}   /* touch: the colour shows only while the finger is down */
 .aln .alr:focus-visible{outline:2px solid #ffd84d}
 .aln .alr:first-of-type{border-top:0}
 .aln .alrn{flex:1 1 140px;min-width:0;font-weight:600;overflow-wrap:anywhere}
@@ -922,7 +925,7 @@ function cmpHdr(title, key) {   // a title row with a button that collapses the 
   cmpHeads.push(hd); return hd;
 }
 const alNextC = { sig: '', nx: [], fk: '', fz: null };
-const alNext = h('div', 'aln'), alNextH = h('div', 'alh'), alNextR = [0, 1, 2].map(() => { const n = h('span', 'alrn'), t = h('span', 'alrt'), r = h('div', 'alr', null, n, t), o = { r, n, t, q: null }; r.tabIndex = 0; r.setAttribute('role', 'button'); r.style.cursor = 'pointer'; r.onclick = () => alGoto(o.q && o.q.t); r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alGoto(o.q && o.q.t); } }; return o; });
+const alNext = h('div', 'aln'), alNextH = h('div', 'alh'), alNextR = [0, 1, 2].map(() => { const n = h('span', 'alrn'), t = h('span', 'alrt'), r = h('div', 'alr', null, n, t), o = { r, n, t, q: null }; r.tabIndex = 0; r.addEventListener('touchstart', () => {}, { passive: true }); r.setAttribute('role', 'button'); r.style.cursor = 'pointer'; r.onclick = () => alGoto(o.q && o.q.t); r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alGoto(o.q && o.q.t); } }; return o; });
 function alGoto(t) {   /* a countdown named in the Alarm box: glide to it in the Time until list and highlight it */
   if (!t) return; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (t.kan && kan.side !== 'time') { /* stays visible on whichever side; the list itself is on the Time until side */ }
@@ -1587,9 +1590,19 @@ function kanGoto(id) {   // the 🗂 icon on a Time until row: flip to the Kanba
   };
   setTimeout(go, matchMedia('(prefers-reduced-motion: reduce)').matches ? 30 : 520);   // after the board has finished flipping over
 }
+const kDel = [];   // cards deleted since the app was opened: kept (with their Undo) until you quit the app
+const kdAll = h('button', 'add sm2 kdall', ''); kdAll.type = 'button'; kdAll.style.display = 'none';
+const kRestore = list => { list.forEach(d => { const i = kDel.indexOf(d); if (i >= 0) kDel.splice(i, 1); if (!kan.cards.includes(d.c)) kan.cards.push(d.c); }); saveKan(); kanRender(); build(); };
+function kDelRow(d) {   // a short note standing where the deleted card was
+  const u = h('button', null, 'Undo'); u.type = 'button'; u.setAttribute('aria-label', 'Undo deleting ' + d.c.title); u.onclick = () => kRestore([d]);
+  const r = h('div', 'kdel2', null, h('span', null, '🗑 Deleted “' + (d.c.title || 'Untitled').slice(0, 40) + '”'), u); r.setAttribute('role', 'status'); return r;
+}
+kdAll.onclick = () => kRestore(kDel.slice());
+const kSortD = id => kan.cards.filter(c => c.cat === id).sort((a, b) => (kdue(a) == null ? 9e15 : kdue(a)) - (kdue(b) == null ? 9e15 : kdue(b)));
 function kanRender() {
   kanRefs = []; kanDerived();   // the numbers are worked out first, so every card on the board shows its current #
-  kSecs.forEach(s => { const cards = kan.cards.filter(c => c.cat === s.cat.id).sort((a, b) => (kdue(a) == null ? 9e15 : kdue(a)) - (kdue(b) == null ? 9e15 : kdue(b))); s.cnt.textContent = cards.length; s.list.replaceChildren(...cards.map(kCard), s.tpl); });
+  kSecs.forEach(s => { const cards = kSortD(s.cat.id); s.cnt.textContent = cards.length; const nodes = cards.map(kCard); kDel.filter(d => d.cat === s.cat.id).sort((a, b) => a.idx - b.idx).forEach(d => nodes.splice(Math.min(d.idx, nodes.length), 0, kDelRow(d))); s.list.replaceChildren(...nodes, s.tpl); });
+  kdAll.style.display = kDel.length ? '' : 'none'; kdAll.textContent = '↶ Undo ' + (kDel.length === 1 ? 'the card deletion' : 'all ' + kDel.length + ' card deletions');
   if (miniOn) miniRender();
   kanTick(Date.now(), true);
 }
@@ -1856,7 +1869,7 @@ function openKan(id) {
   const del = h('button', 'add sm2', 'Delete card'), yes = h('button', 'cf yes', 'Delete'), no = h('button', 'cf', 'Keep');
   const conf = h('div', 'conf', null, h('span', null, 'Delete this card and its checklist?'), yes, no); conf.style.display = 'none'; del.style.marginTop = '12px';
   del.onclick = () => { del.style.display = 'none'; conf.style.display = 'flex'; }; no.onclick = () => { conf.style.display = 'none'; del.style.display = ''; };
-  yes.onclick = () => { kan.cards = kan.cards.filter(z => z !== c); closeKan(); sync(); };
+  yes.onclick = () => { kDel.push({ c, cat: c.cat, idx: Math.max(0, kSortD(c.cat).indexOf(c)) }); kan.cards = kan.cards.filter(z => z !== c); closeKan(); sync(); };
   pan.append(h('div', 'kphd', null, ti, xb), ci, h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), aoRow, qk, repSw.lab, repNote,
     tuSw.lab, remSw.lab, h('div', 'kchead', null, h('span', null, '🏷 Tags'), tagCnt), tagSel, tagDD, h('div', 'kchead', null, h('span', null, '☑ Checklist'), psub), h('div', 'kpr', null, ptxt, pbar), list, kundo, addWrap, del, conf);
   renderList(); renderTags(); showMode(); showAuto();
@@ -1874,7 +1887,7 @@ const indSw = mkSw('Show the dots & LIVE badges (Time until)', true), indRow = h
 function applyInd(v) { ind = !!v; setSw(indSw.i, ind); shell.classList.toggle('noind', !ind); try { GM_setValue('ind', ind); } catch (e) {} }
 indSw.i.onchange = () => applyInd(indSw.i.checked);
 const timeSec = h('section', 'g', null, h('div', 'tuh', null, h('div', 'ttl', 'Time until'), planSw.lab), sndMkSil('until'), flipBtn, indRow, planBar, h('div', 'ctl', null, inp, addBtn), tIn, chipBox, undoBar, tl);
-const kanSec = h('section', 'g kan', null, flipBack, kMonth, h('p', 'note', 'Tap a card to open its checklist.'), h('div', 'kopt', null, incSw.lab), ...kSecs.map(s => s.box)); kanSec.style.display = 'none';
+const kanSec = h('section', 'g kan', null, flipBack, kMonth, kdAll, h('p', 'note', 'Tap a card to open its checklist.'), h('div', 'kopt', null, incSw.lab), ...kSecs.map(s => s.box)); kanSec.style.display = 'none';
 const flipBox = h('div', 'flip', null, timeSec, kanSec);
 function flipTo(side, instant) {   // the box turns over like a card
   kan.side = side; saveKan();
