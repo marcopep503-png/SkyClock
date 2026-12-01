@@ -480,6 +480,10 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .aln{margin:0 0 10px;padding:8px 10px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.04)}
 .aln .alh{font-size:11px;opacity:.7;margin-bottom:6px;text-align:center}
 .aln .alr{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;padding:4px 0;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
+@media (hover:hover) and (pointer:fine){.aln .alr:hover{background:rgba(255,255,255,.07)}}
+.aln .alr{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.aln .alr:active{background:none}
+.aln .alr:focus-visible{outline:2px solid #ffd84d}
 .aln .alr:first-of-type{border-top:0}
 .aln .alrn{flex:1 1 140px;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .aln .alrt.bd{font-weight:800;opacity:1}
@@ -918,7 +922,14 @@ function cmpHdr(title, key) {   // a title row with a button that collapses the 
   cmpHeads.push(hd); return hd;
 }
 const alNextC = { sig: '', nx: [], fk: '', fz: null };
-const alNext = h('div', 'aln'), alNextH = h('div', 'alh'), alNextR = [0, 1, 2].map(() => { const n = h('span', 'alrn'), t = h('span', 'alrt'), r = h('div', 'alr', null, n, t); return { r, n, t }; }); alNext.style.display = 'none'; alNext.append(alNextH, ...alNextR.map(x => x.r));
+const alNext = h('div', 'aln'), alNextH = h('div', 'alh'), alNextR = [0, 1, 2].map(() => { const n = h('span', 'alrn'), t = h('span', 'alrt'), r = h('div', 'alr', null, n, t), o = { r, n, t, q: null }; r.tabIndex = 0; r.setAttribute('role', 'button'); r.style.cursor = 'pointer'; r.onclick = () => alGoto(o.q && o.q.t); r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alGoto(o.q && o.q.t); } }; return o; });
+function alGoto(t) {   /* a countdown named in the Alarm box: glide to it in the Time until list and highlight it */
+  if (!t) return; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (t.kan && kan.side !== 'time') { /* stays visible on whichever side; the list itself is on the Time until side */ }
+  const flip = kan.side !== 'time'; if (flip) flipTo('time');
+  const go = () => { const r = rows.find(z => z.t === t) || rows.find(z => z.t && String(z.t.id) === String(t.id)); if (!r) return; r.row.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); r.row.classList.remove('khl'); void r.row.offsetWidth; r.row.classList.add('khl'); setTimeout(() => r.row.classList.remove('khl'), 3200); };
+  setTimeout(go, flip && !calm ? 520 : 30);
+} alNext.style.display = 'none'; alNext.append(alNextH, ...alNextR.map(x => x.r));
 const alBox = h('div', null, null, alTime, alEnd, alNext, alLap, h('div', 'bar sm', null, alFill), alCap, alBtns); alBox.style.display = 'none';
 const alarmCard = h('section', 'g', null, cmpHdr('Alarm timer', 'alarm'), h('div', 'ctl', null, alH, h('span', 'unit', 'h'), alM, h('span', 'unit', 'min'), alGo), alChips, alElSw.lab, alNextSw.lab, alBox, alTestRow);
 const phName = h('span'), phLeft = h('span'), fill = h('div', 'fill');
@@ -1601,7 +1612,7 @@ function kReopen(c) {   // marked incomplete: back to the section it came from
 }
 function kSettle(c) {   // keeps the card and its checklist in step: every item checked sends it to Done, unchecking one brings it back
   const all = c.items.length > 0 && c.items.every(i => i.done);
-  if (all && c.cat !== 'done') { c.pcat = c.cat; c.auto = []; c.cat = 'done'; kMoved(c); return 'done'; }
+  /* a fully checked list no longer sends the card to Done by itself: only the card's own check mark does that */
   c.auto = (c.auto || []).filter(id => c.items.some(i => i.id === id && i.done));
   if (!all && c.cat === 'done' && c.items.length && !c.park) { c.cat = c.pcat && c.pcat !== 'done' ? c.pcat : 'backlog'; kMoved(c); return 'undone'; }
   return null;
@@ -1741,7 +1752,7 @@ function openKan(id) {
   const repNote = h('p', 'knote', 'A repeating card never shows the ⚠ warning. When it was made in an earlier month, you get a friendly reminder of when instead, and an interval starts over (the same length) each time it ends.');
   repSw.i.onchange = () => { c.rep = repSw.i.checked; if (!c.rep && c.ro) { c.start = c.ro.s; c.end = c.ro.e; c.cycle = c.ro.y; c.ro = null; si.value = c.start; ei.value = c.end; } repSw.i.setAttribute('aria-checked', String(c.rep)); sync(); };
   function showMode() { const m = kmode(c); tnote.style.display = (m === 'date' && !c.due) || m === 'none' || m === 'weekly' ? '' : 'none'; tnote.textContent = m === 'none' ? 'Optional: due every day at this time, beside the running timer' : m === 'weekly' ? 'Optional: due at this time on those days' : 'No due date: repeats every day'; fDue.style.display = m === 'date' ? '' : 'none'; fStart.style.display = fEnd.style.display = qk.style.display = m === 'interval' ? '' : 'none'; fDays.style.display = aoRow.style.display = m === 'weekly' ? '' : 'none'; if (m === 'weekly') renderDays(); fTime.style.display = ''; tlab.textContent = m === 'interval' ? 'Ends at (time)' : 'Due time'; mSel.value = m; }
-  mSel.onchange = () => { c.mode = mSel.value; if (c.mode === 'interval') { if (!c.start) c.start = kdayStr(Date.now()); if (!c.end) c.end = kaddDays(c.start, 6); si.value = c.start; ei.value = c.end; } if (c.mode !== 'weekly') { c.park = false; c.free = ''; } showMode(); if (c.mode === 'weekly') kPopSync(() => { c.free = ''; kOrganize(c, Date.now(), true); }, false); else sync(); };
+  mSel.onchange = () => { const pm0 = kmode(c); c.mode = mSel.value; if (c.mode === 'interval') { if (pm0 === 'date' && c.due) { c.end = c.due; if (!c.start || c.start > c.end) { const t = kdayStr(Date.now()); c.start = t <= c.end ? t : c.end; } c.ro = null; } if (!c.start) c.start = kdayStr(Date.now()); if (!c.end) c.end = kaddDays(c.start, 6); si.value = c.start; ei.value = c.end; } else if (c.mode === 'date' && pm0 === 'interval' && c.end) { c.due = c.end; di.value = c.due; }   /* the due date and the interval's end date follow each other when you switch between the two */ if (c.mode !== 'weekly') { c.park = false; c.free = ''; } showMode(); if (c.mode === 'weekly') kPopSync(() => { c.free = ''; kOrganize(c, Date.now(), true); }, false); else sync(); };
   // tags: a big bank grouped by area of life, with search; a card keeps up to 8
   const openG = new Set(), tagSel = h('div', 'ktags'), tagQ = h('input', 'kin'), tagList = h('div', 'ktaglist'), tagCnt = h('span', 'ksub');
   tagQ.type = 'search'; tagQ.placeholder = 'Search tags (e.g. dog, budget, garden)…'; tagQ.setAttribute('aria-label', 'Search tags');
@@ -2332,7 +2343,7 @@ function alarmTick(n) {
     }
     alNext.style.display = nx.length ? '' : 'none';
     if (nx.length) { alNextH.textContent = fin ? 'Next countdowns from the Time until list (time left, counting live)' : 'Next countdowns from the Time until list (elapsed or time left as of ' + (ymd.format(R) === ymd.format(n) ? clk.format(R) : wkf.format(R)) + ', when this alarm ends)';
-      alNextR.forEach((x, i) => { const q = nx[i]; x.r.style.display = q ? '' : 'none'; if (!q) return; const nm = tLabel(q.t).trim(), at = ymd.format(q.at) === ymd.format(n) ? clk.format(q.at) : wkf.format(q.at), isL = q.lap != null, fzv = fin && alNextC.fz ? alNextC.fz.get(q.t) : null, was = fzv && fzv.at === q.at ? clockFmt(fzv.d) + ' was left · ' : '', tx = was + (q.at <= n ? 'Ended ' : 'Ends ') + at + ' · ' + (isL ? '+' + clockFmt(q.lap) + ' elapsed' : clockFmt(q.d) + ' left'); if (x.n.textContent !== nm) x.n.textContent = nm; if (x.t.textContent !== tx) x.t.textContent = tx; x.t.classList.toggle('bd', isL); }); }
+      alNextR.forEach((x, i) => { const q = nx[i]; x.q = q || null; x.r.style.display = q ? '' : 'none'; if (!q) return; const nm = tLabel(q.t).trim(), at = ymd.format(q.at) === ymd.format(n) ? clk.format(q.at) : wkf.format(q.at), isL = q.lap != null, fzv = fin && alNextC.fz ? alNextC.fz.get(q.t) : null, was = fzv && fzv.at === q.at ? clockFmt(fzv.d) + ' was left · ' : '', tx = was + (q.at <= n ? 'Ended ' : 'Ends ') + at + ' · ' + (isL ? '+' + clockFmt(q.lap) + ' elapsed' : clockFmt(q.d) + ' left'); if (x.n.textContent !== nm) x.n.textContent = nm; if (x.t.textContent !== tx) x.t.textContent = tx; x.t.classList.toggle('bd', isL); }); }
     else alNextH.textContent = '';
   }
   alFill.style.width = (fin ? 100 : Math.max(0, Math.min(100, (1 - left / alarm.dur) * 100))) + '%';
