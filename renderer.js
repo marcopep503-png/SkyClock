@@ -2721,7 +2721,7 @@ function pmEndSession(endMs) {
   const span = Math.max(0, Math.round((pmSpanEnd(s, endMs) - s.startAt - (s.pausedTotal || 0)) / 1000));
   pm.last = { pomos: (s.pomos || []).slice(), day: s.day, startAt: s.startAt, endAt: endMs, span, n: s.n, full: s.full, part: s.part, worked: s.worked, lost: Math.round(s.lost || 0), plost: Math.round(s.pls || 0), ptime: Math.round(s.ptime || 0), empty: !recorded };
   if (recorded) { pm.log = pm.log || []; const sumF = f => Object.values(s.t || {}).reduce((a, x) => a + x[f], 0), whole = sumF('fc') === s.full && sumF('pc') === s.part; pm.log.push({ day: s.day, startAt: s.startAt, endAt: endMs, span, worked: Math.round(s.worked), n: s.n, full: s.full, part: s.part, sums: whole ? s.t : undefined, pomos: (s.pomos || []).slice() }); }   // one entry per finished session: when it started and how long it lasted
-  if (s.n >= PM_MAX && s.tlT != null) pm.carry = { tlT: s.tlT, ap: !!s.tlApprox, yes: null };   // all 7 done: the next session may take its time tally on
+  if (s.tlT != null && pmTlAdded(s) > 0) pm.carry = { tlT: s.tlT, ap: !!s.tlApprox, yes: null, all: s.n >= PM_MAX };   // the session is over (all 7 done, or you quit early): if you added time to the tally at least once, the next session may take it on
   pm.session = null;
 }
 function pmDeleteSession(e) {                         // take one session out of the log and out of the daily totals
@@ -3269,7 +3269,7 @@ function pmStatsRender() {
 function pmRender() {                                  // layout: which parts are visible right now
   const s = pm.session, running = !!(s && s.cur), between = !!(s && !s.cur), paused = !!(s && s.pauseAt);
   pmCtl.style.display = running ? 'none' : 'block';
-  { const c = pm.carry, show = !s && !!c; pmCarryBox.style.display = show ? '' : 'none'; if (show) { const t = (c.ap ? '~' : '') + pmLen(c.tlT); pmCarryTxt.textContent = c.yes ? 'Your time tally of ' + t + ' will carry into your next session (the first pomodoro can be added to as usual).' : 'You finished all ' + PM_MAX + ' pomodoros. Carry your time tally (' + t + ') over to the new session?'; pmCarryY.style.display = c.yes ? 'none' : ''; pmCarryN.textContent = c.yes ? 'Never mind' : 'No, start fresh'; } }
+  { const c = pm.carry, show = !s && !!c; pmCarryBox.style.display = show ? '' : 'none'; if (show) { const t = (c.ap ? '~' : '') + pmLen(c.tlT); pmCarryTxt.textContent = c.yes ? 'Your time tally of ' + t + ' will carry into your next session (the first pomodoro can be added to as usual).' : (c.all ? 'You finished all ' + PM_MAX + ' pomodoros. ' : 'Your session ended early. ') + 'Carry your time tally (' + t + ') over to the new session?'; pmCarryY.style.display = c.yes ? 'none' : ''; pmCarryN.textContent = c.yes ? 'Never mind' : 'No, start fresh'; } }
   pmLbl.textContent = between ? 'Start pomodoro ' + (s.n + 1) + ' of ' + PM_MAX : 'Start a pomodoro (a session is up to ' + PM_MAX + ')';
   pmRunBox.style.display = s ? 'block' : 'none';
   pmHeadTxt.textContent = !s ? '' : 'Pomodoro ' + s.n + ' of ' + PM_MAX + (running ? ' · ' + pmLen(s.cur.dur) : (s.lastKind === 'quit' ? ' stopped early' : s.lastKind === 'discard' ? ' · the last one was discarded' : ' complete') + (s.lastDur ? ' · ' + pmLen(s.lastDur) : '') + pmWorkedNote(s));   // the planned length shows while it runs and after it ends
