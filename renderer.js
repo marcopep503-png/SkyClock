@@ -543,7 +543,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .ev b.pmv{font-variant-numeric:tabular-nums}
 .ev.sess{padding-left:12px;font-size:12px;opacity:.8}
 .ev.sess .conf{flex:1 1 100%;margin:0}.ev.sess .x{flex:none}
-.ev.pent{padding-left:24px;font-size:11.5px;opacity:.85}.ev.pent.early b{color:#ffd84d}.pments{margin:6px 0 2px}.pments .ev:first-child{border-top:0}
+.ev.pent{padding-left:24px;font-size:11.5px;opacity:.85}.ev.pent.early b{color:#ffd84d}.ev.pent.early.top b{color:#4ade80}.pments{margin:6px 0 2px}.pments .ev:first-child{border-top:0}
 .zkey{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font-size:11px;padding:0 4px}
 .zk{padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);white-space:nowrap}
 .locbox summary{cursor:pointer;font-weight:600;font-size:12.8px;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -1018,7 +1018,7 @@ const pmShowSw = mkSw('Show time worked', true); setSw(pmShowSw.i, pmShow);
 const pmRulesBtn = h('button', 'add sm2', '⚙ Overtime rules'); pmRulesBtn.setAttribute('aria-expanded', 'false'); pmRulesBtn.title = 'Choose how long you get full credit, when counting stops by itself, and how overtime and paused time are credited';
 const pmOpts = h('div', 'pmopts', null, pmShowSw.lab);
 const pmMkRule = (label, unit) => { const i = h('input'); i.type = 'number'; i.min = '0'; i.step = 'any'; i.setAttribute('inputmode', 'decimal'); i.setAttribute('aria-label', label); return { i, row: h('label', 'pmr', null, h('span', null, label), i, h('span', 'unit', unit)) }; };
-const pmRuleG = pmMkRule('Full credit lasts for', 'min'), pmRuleW = pmMkRule('Then counting stops after', 'min'), pmRuleR = pmMkRule('Overtime is credited at', '%'), pmRuleP = pmMkRule('Paused time is credited at', '%'), pmRuleD = pmMkRule('Tally deadline (0 = off)', 'min');
+const pmRuleG = pmMkRule('Full credit lasts for', 'min'), pmRuleW = pmMkRule('Then counting stops after', 'min'), pmRuleR = pmMkRule('Overtime is credited at', '%'), pmRuleP = pmMkRule('Paused time is credited at', '%'), pmRuleDH = pmMkRule('Tally deadline hours (0 = off)', 'hr'), pmRuleDM = pmMkRule('Tally deadline minutes', 'min'); const pmRuleD = { row: h('label', 'pmr', null, h('span', null, 'Tally deadline (0 = off)'), pmRuleDH.i, h('span', 'unit', 'hr'), pmRuleDM.i, h('span', 'unit', 'min')) };
 const pmRuleTxt = h('div', 'note'), pmRulesBox = h('div', 'pmrules', null, pmRuleG.row, pmRuleW.row, pmRuleR.row, pmRuleP.row, pmRuleD.row, pmRuleTxt); pmRulesBox.style.display = 'none';
 const sndBtn = h('button', 'add sm2', '🔔 Sounds'); sndBtn.setAttribute('aria-expanded', 'false'); sndBtn.title = 'Choose the alarm, pomodoro and Time until sounds, and change them by time of day (blue and golden hours)';
 const sndMkRow = (label, k) => { const sel = h('select'), test = h('button', 'add sm2', '▶'), up = h('button', 'add sm2', '📁 Upload'), rm = h('button', 'add sm2', 'Remove'), fin = h('input'), nm = h('span', 'unit sndnm'), msg = h('div', 'note'); sel.setAttribute('aria-label', label + ' sound'); test.type = 'button'; test.title = 'Play it (pauses and resumes your uploaded file)'; test.setAttribute('aria-label', 'Play or pause the ' + label + ' sound'); up.type = 'button'; up.title = 'Use your own audio file (mp3, wav, flac, ogg, opus, m4a or aac)'; rm.type = 'button'; fin.type = 'file'; fin.accept = 'audio/*,.mp3,.wav,.flac,.ogg,.oga,.opus,.m4a,.aac,.weba,.webm'; fin.style.display = 'none'; fin.setAttribute('aria-label', 'Upload ' + label + ' sound'); return { k, label, sel, test, up, rm, fin, nm, msg, row: h('div', null, null, h('div', 'pmr', null, h('span', null, label), sel, test), h('div', 'pmr', null, nm, up, rm, fin), msg) }; };
@@ -2822,9 +2822,11 @@ pmClear.onclick = () => {
   if (pmClear.textContent === 'Clear history') { pmClear.textContent = 'Tap again to erase'; clearTimeout(pmClearT); pmClearT = setTimeout(() => { pmClear.textContent = 'Clear history'; }, 4000); return; }
   clearTimeout(pmClearT); pmClear.textContent = 'Clear history'; pm.days = {}; pm.last = null; pm.log = []; savePm(); pmRender();
 };
-const pmRuleShow = () => { pmRuleG.i.value = String(pmRules.g); pmRuleW.i.value = String(pmRules.w); pmRuleR.i.value = String(pmRules.r); pmRuleP.i.value = String(pmRules.p); pmRuleD.i.value = String(pmRules.d); pmRulePreview(); };
+const pmRuleShow = () => { pmRuleG.i.value = String(pmRules.g); pmRuleW.i.value = String(pmRules.w); pmRuleR.i.value = String(pmRules.r); pmRuleP.i.value = String(pmRules.p); pmRuleDH.i.value = String(Math.floor(pmRules.d / 60)); pmRuleDM.i.value = String(Math.round((pmRules.d % 60) * 100) / 100); pmRulePreview(); };
 function pmRulePreview() { const g = pmRules.g, r = pmRules.r; pmRuleTxt.textContent = 'Full credit lasts ' + g + ' min after a pomodoro ends' + (g === 0 ? ' (so the overtime warning comes right away)' : '') + ', then ' + (r === 0 ? 'no credit' : r + '% credit') + ', and counting stops by itself ' + (g + pmRules.w) + ' min after it ended (everything after that is ignored). A blank box means the default: 5 min, 12 min, 25%. When you press Pause (not Stop), the session keeps running and paused time is credited at ' + (pmRules.p === 0 ? '0% (no credit)' : pmRules.p + '%') + ' and never stops by itself (blank means 25%). ' + (pmRules.d > 0 ? 'Tally deadline: once your time tally reaches ' + pmLen(pmRules.d * 6e4) + ' it turns yellow, and anything you add past it is credited at the overtime rate (' + pmRules.r + '%).' : 'No tally deadline is set.'); }
-[[pmRuleG, 'g', 5], [pmRuleW, 'w', 12], [pmRuleR, 'r', 25], [pmRuleP, 'p', 25], [pmRuleD, 'd', 0]].forEach(([f, k, d]) => { f.i.oninput = () => { let v = Math.max(0, pmNum(f.i.value, d)); if (k === 'r' || k === 'p') v = Math.min(100, v); pmRules[k] = v; try { GM_setValue('pmOtRules', JSON.stringify(pmRules)); } catch (e) {} pmRulePreview(); pmTick(Date.now()); }; });
+[[pmRuleG, 'g', 5], [pmRuleW, 'w', 12], [pmRuleR, 'r', 25], [pmRuleP, 'p', 25]].forEach(([f, k, d]) => { f.i.oninput = () => { let v = Math.max(0, pmNum(f.i.value, d)); if (k === 'r' || k === 'p') v = Math.min(100, v); pmRules[k] = v; try { GM_setValue('pmOtRules', JSON.stringify(pmRules)); } catch (e) {} pmRulePreview(); pmTick(Date.now()); }; });
+const pmDlIn = () => { pmRules.d = Math.max(0, pmNum(pmRuleDH.i.value, 0)) * 60 + Math.max(0, pmNum(pmRuleDM.i.value, 0)); try { GM_setValue('pmOtRules', JSON.stringify(pmRules)); } catch (e) {} pmRulePreview(); pmTick(Date.now()); };   // the deadline is kept in minutes: hours x 60 + minutes
+pmRuleDH.i.oninput = pmRuleDM.i.oninput = pmDlIn;
 function sndUiSync() { try { sndTodUiSync(); } catch (e) {} [sndA, sndT, sndP, sndU].forEach(f => { const k = f.k, up = !!sndHasUp[k], c = sndCfg[k]; if (f.cust) f.cust.disabled = !up; f.sel.value = c === 'custom' && !up ? 'classic' : c; f.nm.textContent = c === 'same' ? 'Plays your Alarm sound' : sndSmpOk(c) ? 'Sample: ' + (sndMeta[k] || '…') : up ? 'Your file: ' + sndHasUp[k] : 'No file yet (mp3, wav, flac, ogg, m4a...)'; f.rm.disabled = !up; }); }
 function sndB64Blob(b64, mime) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime }); }
 async function sndLoadSample(k, val) {   // brings a built-in sample in as this sound's file
@@ -3257,7 +3259,7 @@ function pmStatsRender() {
           yes.onclick = () => { clearTimeout(timer); pmDeleteSession(e); };
           rowEl.replaceChildren(conf);
         };
-        showRow(); return [rowEl, ...pmRank(e.pomos).map(q => { const r = h('div', 'ev pent' + (q.kind === 'early' ? ' early' : '')); r.append(h('span', null, '#' + q.rank + ' · pomodoro ' + q.n + ' · ' + clk.format(q.start) + ' – ' + clk.format(q.end)), h('b', 'pmv', fmt(Math.round(q.worked)) + ' of ' + fmt(Math.round(q.plan)) + ' · ' + pmKindTxt(q.kind))); return r; })];
+        showRow(); return [rowEl, ...pmRank(e.pomos).map(q => { const r = h('div', 'ev pent' + (q.kind === 'early' ? ' early' + (q.rank === 1 ? ' top' : '') : '')); r.append(h('span', null, '#' + q.rank + ' · pomodoro ' + q.n + ' · ' + clk.format(q.start) + ' – ' + clk.format(q.end)), h('b', 'pmv', fmt(Math.round(q.worked)) + ' of ' + fmt(Math.round(q.plan)) + ' · ' + pmKindTxt(q.kind))); return r; })];
       });
       return [row, ...sess];
     }) : [h('p', 'note', 'No history yet.')]));
@@ -3286,7 +3288,7 @@ function pmRender() {                                  // layout: which parts ar
   pmConf.style.display = 'none'; pmBtns.style.display = '';
   pmWork.style.display = s && pmShow ? '' : 'none';
   const pl = s && s.pomos ? s.pomos : []; pmEntries.style.display = pl.length ? '' : 'none';
-  pmEntries.replaceChildren(...pmRank(pl).map(e => { const i = e.kind === 'full' ? e.worked / e.plan : 1, r = h('div', 'ev pent' + (e.kind === 'early' ? ' early' : '')); r.append(h('span', null, '#' + e.rank + ' · pomodoro ' + e.n + ' · ' + clk.format(e.start) + ' – ' + clk.format(e.end)), h('b', 'pmv', fmt(Math.round(e.worked)) + ' of ' + fmt(Math.round(e.plan)) + ' · ' + pmKindTxt(e.kind))); return r; }));   // every pomodoro of this session with the time you worked in it
+  pmEntries.replaceChildren(...pmRank(pl).map(e => { const i = e.kind === 'full' ? e.worked / e.plan : 1, r = h('div', 'ev pent' + (e.kind === 'early' ? ' early' + (e.rank === 1 ? ' top' : '') : '')); r.append(h('span', null, '#' + e.rank + ' · pomodoro ' + e.n + ' · ' + clk.format(e.start) + ' – ' + clk.format(e.end)), h('b', 'pmv', fmt(Math.round(e.worked)) + ' of ' + fmt(Math.round(e.plan)) + ' · ' + pmKindTxt(e.kind))); return r; }));   // every pomodoro of this session with the time you worked in it
   const l = pm.last;
   pmSum.style.display = !s && l ? 'block' : 'none';
   if (!s && l) {
