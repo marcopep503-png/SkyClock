@@ -1932,6 +1932,21 @@ minBtn.onclick = () => { if (sk) sk.minimize(); };
 xBtn.onclick = () => { if (sk) sk.hide(); };
 refreshPin(); addEventListener('focus', refreshPin);
 const grip = h('div', 'grip'); grip.title = 'Drag to resize';
+
+/* ---------- confetti: a short burst over the whole window ---------- */
+function skyConfetti() {
+  const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483000';
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, Hh = innerHeight; cv.width = W * dpr; cv.height = Hh * dpr; root.append(cv);
+  const g = cv.getContext('2d'); g.scale(dpr, dpr); const cols = ['#ffd84d', '#ff6b6b', '#4fc3ff', '#7cf29a', '#c58bff', '#ff9f43', '#ffffff'];
+  const ps = Array.from({ length: Math.round(Math.min(260, 110 + W / 4)) }, () => ({ x: Math.random() * W, y: -12 - Math.random() * Hh * 0.9, vx: (Math.random() - 0.5) * 2.2, vy: 2.2 + Math.random() * 3.2, w: 7 + Math.random() * 8, h: 4 + Math.random() * 6, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.35, c: cols[(Math.random() * cols.length) | 0], ph: Math.random() * 6.28 }));
+  const t0 = performance.now(), DUR = 7500;
+  (function frame(t) {
+    const e = t - t0; g.clearRect(0, 0, W, Hh);
+    ps.forEach(p => { p.x += p.vx + Math.sin(e / 350 + p.ph) * 0.9; p.y += p.vy; p.r += p.vr; g.save(); g.globalAlpha = Math.max(0, Math.min(1, (DUR - e) / 1200)); g.translate(p.x, p.y); g.rotate(p.r); g.scale(1, Math.cos(e / 140 + p.ph)); g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore(); });
+    if (e < DUR) requestAnimationFrame(frame); else cv.remove();
+  })(t0);
+}
+addEventListener('sky-confetti', () => skyConfetti());   /* the desktop app's Show Sky Clock shortcut arrives as this event */
 const shell = h('div', 'shell', null, hd, wrap, grip);
 const launch = h('button', 'launch', '🕰️');
 launch.onclick = () => { if (moved) { moved = false; return; } if (isYT && ytSlot()) { ytDocked = true; keepYT(); place(); return; } setOpen(true, true); };
