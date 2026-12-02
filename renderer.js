@@ -1967,7 +1967,8 @@ function skyConfetti() {
     if (e < DUR) requestAnimationFrame(frame); else cv.remove();
   })(t0);
 }
-addEventListener('sky-confetti', () => skyConfetti());   /* the desktop app's Show Sky Clock shortcut arrives as this event */
+addEventListener('sky-confetti', () => { try { kbanUpd(Date.now()); } catch (e) {} if (kbanBox.childElementCount) skyConfetti(); });   /* the Show Sky Clock shortcut opened the window: confetti only while a due-today bar is showing */
+addEventListener('sky-wake', () => { try { kbanUpd(Date.now()); } catch (e) {} if (kbanBox.childElementCount) skyConfetti(); });   /* the computer woke up / was unlocked: one burst while a due-today bar is showing */
 /* ---------- the due-today notification bars: one for every weekly Kanban card whose day is today (each can be closed, and has its own emoji and outline colours) ---------- */
 let kbanDef = '🔔'; try { const v = GM_getValue('kbanEmoji', '🔔'); if (typeof v === 'string' && v.trim()) kbanDef = v.trim().slice(0, 8); } catch (e) {}
 const kbanBox = h('div', 'kbanbox'); kbanBox.style.display = 'none';
@@ -1994,6 +1995,9 @@ function kbanUpd(n) {
   const sig = td + '|' + due.map(c => [c.id, c.title, c.time, c.emo || '', c.g1 || '', c.g2 || ''].join('~')).join('|') + '|' + kbanDef;
   if (kbanSig !== sig) { kbanSig = sig; kbanBox.replaceChildren(...due.map(kbanMake)); kbanBox.style.display = due.length ? '' : 'none'; }
 }
+setTimeout(() => {   // the app starting (e.g. at login) with a bar showing: one confetti burst, once per day
+  try { kbanUpd(Date.now()); if (!kbanBox.childElementCount) return; const td = kdayStr(Date.now()); let last = ''; try { last = GM_getValue('kbanConf', ''); } catch (e) {} if (last !== td) { try { GM_setValue('kbanConf', td); } catch (e) {} skyConfetti(); } } catch (e) {}
+}, 2500);
 const shell = h('div', 'shell', null, kbanBox, hd, wrap, grip);
 const launch = h('button', 'launch', '🕰️');
 launch.onclick = () => { if (moved) { moved = false; return; } if (isYT && ytSlot()) { ytDocked = true; keepYT(); place(); return; } setOpen(true, true); };

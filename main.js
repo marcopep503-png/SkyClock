@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, globalShortcut, nativeImage, screen, powerSaveBlocker, net, dialog, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, globalShortcut, nativeImage, screen, powerSaveBlocker, powerMonitor, net, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -35,7 +35,10 @@ const toggleWorked = () => { if (win) win.webContents.send('worked:toggle'); }; 
 const togglePause = () => { if (win) win.webContents.send('pause:toggle'); };   // the page pauses or resumes the running pomodoro (full window and mini window)
 const toggleStop = () => { if (win) win.webContents.send('stop:toggle'); };   // the page stops (freezes) or un-stops the running pomodoro and its session clock (full window and mini window)
 const sendTally = n => { if (win) win.webContents.executeJavaScript('window.dispatchEvent(new CustomEvent("pm-tally",{detail:' + n + '}))').catch(() => {}); };   // add / take back the running pomodoro's allotted time (tally)
-const actions = { toggle: () => toggle(), theme: toggleTheme, flip: flipBoard, ind: toggleInd, mil: toggleMil, mini: toggleMini, mview: miniView, worked: toggleWorked, pause: togglePause, stop: toggleStop, tadd: () => sendTally(1), tsub: () => sendTally(-1), quit: quitApp };
+const sendWake = () => { if (win) win.webContents.executeJavaScript('window.dispatchEvent(new CustomEvent("sky-wake"))').catch(() => {}); };   // the computer woke up / was unlocked: a showing due-today bar makes confetti fall until it is closed
+const sendConfetti = () => { if (win) win.webContents.executeJavaScript('window.dispatchEvent(new CustomEvent("sky-confetti"))').catch(() => {}); };   // confetti every time the Show Sky Clock shortcut brings the window up
+const showKey = () => { const was = !!win && win.isVisible() && !win.isMinimized(); toggle(); if (!was && win && win.isVisible()) setTimeout(sendConfetti, 250); };
+const actions = { toggle: showKey, theme: toggleTheme, flip: flipBoard, ind: toggleInd, mil: toggleMil, mini: toggleMini, mview: miniView, worked: toggleWorked, pause: togglePause, stop: toggleStop, tadd: () => sendTally(1), tsub: () => sendTally(-1), quit: quitApp };
 const MODS = ['Ctrl', 'Control', 'CommandOrControl', 'CmdOrCtrl', 'Alt', 'Option', 'AltGr', 'Shift', 'Super', 'Meta', 'Command', 'Cmd'];
 const BLOCKED = ['ctrl+c', 'ctrl+v', 'ctrl+x', 'ctrl+z', 'ctrl+y', 'ctrl+a', 'ctrl+s', 'alt+f4', 'alt+tab'];
 function validAccel(a) {                               // '' means "off"
@@ -284,6 +287,7 @@ if (gotLock) {
   ipcMain.handle('shortcuts:reset', () => { shortcuts = { ...DEFAULT_KEYS }; registerAll(); cfg.shortcuts = { ...shortcuts }; saveCfg(); return scSnapshot(); });
 
   app.whenReady().then(() => {
+    try { powerMonitor.on('resume', () => setTimeout(sendWake, 1500)); powerMonitor.on('unlock-screen', () => setTimeout(sendWake, 800)); } catch (e) {}
     Menu.setApplicationMenu(null);
     createWindow();
     createTray();
