@@ -448,6 +448,20 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .undo{display:none;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.35);font-size:12px}
 .undo button{padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.2);font-weight:700;font-size:12px}
 .kundo{margin:8px 0 4px}
+.kbanbox{flex:none;display:flex;flex-direction:column;gap:5px;padding:5px 6px 2px;background:rgba(0,0,0,.18)}
+.kban{display:flex;align-items:center;gap:8px;padding:6px 10px;font-weight:700;font-size:12.6px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);border:3px solid transparent;border-radius:12px;background:repeating-linear-gradient(45deg,rgba(255,255,255,.12) 0 1.5px,transparent 1.5px 7px) padding-box,repeating-linear-gradient(-45deg,rgba(255,255,255,.12) 0 1.5px,transparent 1.5px 7px) padding-box,linear-gradient(rgba(118,120,132,.92),rgba(98,100,112,.92)) padding-box,repeating-linear-gradient(135deg,var(--b1,#ffd84d) 0 9px,var(--b2,#ff7a3d) 9px 18px) border-box;background-size:auto,auto,auto,36px 36px;box-shadow:0 0 12px 2px var(--b1,#ffd84d);animation:kbanGlow 2.4s ease-in-out infinite,kbanMove 1.6s linear infinite}
+.kban .kbant{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kban .kbanl{flex:none;opacity:.85;font-weight:600}
+.kban .kbantm{opacity:.85;font-weight:600}
+.kbane{flex:none;background:transparent;border:0;padding:0 2px;font-size:19px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kbanx{flex:none;background:rgba(0,0,0,.28);color:#fff;border:0;border-radius:99px;width:22px;height:22px;font-size:12px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kbani{flex:none;width:3.4em;font-size:17px;text-align:center;padding:1px 3px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:rgba(0,0,0,.45);color:#fff}
+@keyframes kbanGlow{0%,100%{box-shadow:0 0 6px 1px var(--b1,#ffd84d)}50%{box-shadow:0 0 16px 4px var(--b1,#ffd84d)}}
+@keyframes kbanMove{to{background-position:0 0,0 0,0 0,36px 0}}
+@media (prefers-reduced-motion:reduce){.kban{animation:none}}
+.knfld{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.knfld input[type=color]{width:34px;height:28px;padding:0;border:1px solid rgba(20,23,58,.3);border-radius:6px;background:#fff}
+.knfld .knem{width:4em;text-align:center}
 .kdall{width:100%;margin:6px 0}
 .kdel2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;padding:8px 10px;border:1.5px dashed var(--kc);border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;text-shadow:none;color:#fff}
 .kdel2 button{flex:none;padding:3px 12px;border-radius:99px;background:var(--kc);color:#14173a;font-weight:700;font-size:11px;border:0}
@@ -1384,7 +1398,7 @@ const KTAGS = [["🏠 Home", ["🧹 Cleaning", "🧺 Laundry", "🍽️ Dishes",
 const KD = /^\d{4}-\d{2}-\d{2}$/, KT = /^\d{2}:\d{2}$/, kok = (s, re) => typeof s === 'string' && re.test(s);
 const kdayStr = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.find(x => x.type === t).value; return g('year') + '-' + p2(g('month')) + '-' + p2(g('day')); };
 const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || '').slice(0, 120), cap: String(c.cap || '').slice(0, 160), cat: KCATS.some(k => k.id === c.cat) ? c.cat : 'backlog', due: kok(c.due, KD) ? c.due : '', time: kok(c.time, KT) ? c.time : '', assigned: kok(c.assigned, KD) ? c.assigned : kdayStr(Date.now()),
-  mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
+  mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), emo: typeof c.emo === 'string' ? c.emo.trim().slice(0, 8) : '', g1: /^#[0-9a-f]{6}$/i.test(c.g1) ? c.g1 : '', g2: /^#[0-9a-f]{6}$/i.test(c.g2) ? c.g2 : '', ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
   items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0) })) });
 let kan = { cards: [], inc: false, rem: false, side: 'time', sp: {} };   // sp: the saved progress-bar spans of Kanban times on the Time until side, kept with the cards
 try { const v = JSON.parse(GM_getValue('kanban', 'null')); if (v && Array.isArray(v.cards)) kan = { cards: v.cards.filter(c => c && c.id).map(kclean), inc: !!v.inc, rem: !!v.rem, side: v.side === 'kanban' ? 'kanban' : 'time', sp: v.sp && typeof v.sp === 'object' && !Array.isArray(v.sp) ? v.sp : {} }; } catch (e) {}
@@ -1681,6 +1695,7 @@ function kOver(c, n, dd, tmr, ov) {   // no due date: it counts as overdue since
 }
 function kanTick(n, force) {   // the days-left counters and their small 24-hour cycle timers
   if (!force && n - kanLast < 1000) return; kanLast = n;
+  kbanUpd(n);
   const dk = kdayStr(n);
   if (dk !== kanDay) { kanDay = dk; kMonth.textContent = MONTH_ICON[+dk.slice(5, 7) - 1] + ' ' + new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'long', year: 'numeric' }).format(new Date(n)); if (!force) { kanRender(); return; } }
   let rolled = false, fzChanged = false, regroup = false; kanDirty = false;
@@ -1738,6 +1753,12 @@ function openKan(id) {
   autoBtn.onclick = () => kPopSync(() => kReverseAuto(c), false);
   const kPopSettle = () => kPopSync(() => kSettle(c), true);
   const aoSw = mkSw('Auto-organize by day (Proactive on its days, Done on the others)', true), aoRow = h('div', 'kq', null, aoSw.lab);   // weekly cards only
+  const nEm = h('input', 'kin knem'), nC1 = h('input'), nC2 = h('input'), nRs = h('button', 'cf', 'Reset'), nSv = () => { saveKan(); kbanSig = ''; kbanUpd(Date.now()); };   // the notification shown at the top on this card's due days
+  nEm.type = 'text'; nEm.maxLength = 8; nEm.value = c.emo || kbanDef; nEm.setAttribute('aria-label', 'Notification emoji'); nEm.oninput = () => { const v = nEm.value.trim().slice(0, 8); c.emo = v; nSv(); };
+  nC1.type = nC2.type = 'color'; nC1.value = kbanHex(c.g1) || '#ffd84d'; nC2.value = kbanHex(c.g2) || '#ff7a3d'; nC1.setAttribute('aria-label', 'Outline colour 1'); nC2.setAttribute('aria-label', 'Outline colour 2');
+  nC1.oninput = () => { c.g1 = nC1.value; nSv(); }; nC2.oninput = () => { c.g2 = nC2.value; nSv(); };
+  nRs.type = 'button'; nRs.onclick = () => { c.emo = ''; c.g1 = ''; c.g2 = ''; nEm.value = kbanDef; nC1.value = '#ffd84d'; nC2.value = '#ff7a3d'; nSv(); };
+  const fNote = h('div', 'kfld', null, h('span', null, 'Top notification on its due days (emoji and outline gradient)'), h('div', 'knfld', null, nEm, nC1, nC2, nRs)); fNote.style.gridColumn = '1 / -1';
   const daysRow = h('div', 'ktgb'), fDays = h('div', 'kfld', null, h('span', null, 'Due on these days'), daysRow); fDays.style.gridColumn = '1 / -1';
   function renderDays() {
     daysRow.replaceChildren(...KDOW.map((nm, d) => {
@@ -1764,7 +1785,7 @@ function openKan(id) {
   const repSw = mkSw('🔁 Repeating card', true); setSw(repSw.i, c.rep); kTip(repSw.lab, REP_TIP);
   const repNote = h('p', 'knote', 'A repeating card never shows the ⚠ warning. When it was made in an earlier month, you get a friendly reminder of when instead, and an interval starts over (the same length) each time it ends.');
   repSw.i.onchange = () => { c.rep = repSw.i.checked; if (!c.rep && c.ro) { c.start = c.ro.s; c.end = c.ro.e; c.cycle = c.ro.y; c.ro = null; si.value = c.start; ei.value = c.end; } repSw.i.setAttribute('aria-checked', String(c.rep)); sync(); };
-  function showMode() { const m = kmode(c); tnote.style.display = (m === 'date' && !c.due) || m === 'none' || m === 'weekly' ? '' : 'none'; tnote.textContent = m === 'none' ? 'Optional: due every day at this time, beside the running timer' : m === 'weekly' ? 'Optional: due at this time on those days' : 'No due date: repeats every day'; fDue.style.display = m === 'date' ? '' : 'none'; fStart.style.display = fEnd.style.display = qk.style.display = m === 'interval' ? '' : 'none'; fDays.style.display = aoRow.style.display = m === 'weekly' ? '' : 'none'; if (m === 'weekly') renderDays(); fTime.style.display = ''; tlab.textContent = m === 'interval' ? 'Ends at (time)' : 'Due time'; mSel.value = m; }
+  function showMode() { const m = kmode(c); tnote.style.display = (m === 'date' && !c.due) || m === 'none' || m === 'weekly' ? '' : 'none'; tnote.textContent = m === 'none' ? 'Optional: due every day at this time, beside the running timer' : m === 'weekly' ? 'Optional: due at this time on those days' : 'No due date: repeats every day'; fDue.style.display = m === 'date' ? '' : 'none'; fStart.style.display = fEnd.style.display = qk.style.display = m === 'interval' ? '' : 'none'; fDays.style.display = aoRow.style.display = fNote.style.display = m === 'weekly' ? '' : 'none'; if (m === 'weekly') renderDays(); fTime.style.display = ''; tlab.textContent = m === 'interval' ? 'Ends at (time)' : 'Due time'; mSel.value = m; }
   mSel.onchange = () => { const pm0 = kmode(c); c.mode = mSel.value; if (c.mode === 'interval') { if (pm0 === 'date' && c.due) { c.end = c.due; if (!c.start || c.start > c.end) { const t = kdayStr(Date.now()); c.start = t <= c.end ? t : c.end; } c.ro = null; } if (!c.start) c.start = kdayStr(Date.now()); if (!c.end) c.end = kaddDays(c.start, 6); si.value = c.start; ei.value = c.end; } else if (c.mode === 'date' && pm0 === 'interval' && c.end) { c.due = c.end; di.value = c.due; }   /* the due date and the interval's end date follow each other when you switch between the two */ if (c.mode !== 'weekly') { c.park = false; c.free = ''; } showMode(); if (c.mode === 'weekly') kPopSync(() => { c.free = ''; kOrganize(c, Date.now(), true); }, false); else sync(); };
   // tags: a big bank grouped by area of life, with search; a card keeps up to 8
   const openG = new Set(), tagSel = h('div', 'ktags'), tagQ = h('input', 'kin'), tagList = h('div', 'ktaglist'), tagCnt = h('span', 'ksub');
@@ -1870,7 +1891,7 @@ function openKan(id) {
   const conf = h('div', 'conf', null, h('span', null, 'Delete this card and its checklist?'), yes, no); conf.style.display = 'none'; del.style.marginTop = '12px';
   del.onclick = () => { del.style.display = 'none'; conf.style.display = 'flex'; }; no.onclick = () => { conf.style.display = 'none'; del.style.display = ''; };
   yes.onclick = () => { kDel.push({ c, cat: c.cat, idx: Math.max(0, kSortD(c.cat).indexOf(c)) }); kan.cards = kan.cards.filter(z => z !== c); closeKan(); sync(); };
-  pan.append(h('div', 'kphd', null, ti, xb), ci, h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), aoRow, qk, repSw.lab, repNote,
+  pan.append(h('div', 'kphd', null, ti, xb), ci, h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fNote, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), aoRow, qk, repSw.lab, repNote,
     tuSw.lab, remSw.lab, h('div', 'kchead', null, h('span', null, '🏷 Tags'), tagCnt), tagSel, tagDD, h('div', 'kchead', null, h('span', null, '☑ Checklist'), psub), h('div', 'kpr', null, ptxt, pbar), list, kundo, addWrap, del, conf);
   renderList(); renderTags(); showMode(); showAuto();
   m.addEventListener('keydown', e => { if (e.key === 'Escape') closeKan(); });
@@ -1947,7 +1968,33 @@ function skyConfetti() {
   })(t0);
 }
 addEventListener('sky-confetti', () => skyConfetti());   /* the desktop app's Show Sky Clock shortcut arrives as this event */
-const shell = h('div', 'shell', null, hd, wrap, grip);
+/* ---------- the due-today notification bars: one for every weekly Kanban card whose day is today (each can be closed, and has its own emoji and outline colours) ---------- */
+let kbanDef = '🔔'; try { const v = GM_getValue('kbanEmoji', '🔔'); if (typeof v === 'string' && v.trim()) kbanDef = v.trim().slice(0, 8); } catch (e) {}
+const kbanBox = h('div', 'kbanbox'); kbanBox.style.display = 'none';
+let kbanX = { d: '', ids: [] }; try { const v = GM_getValue('kbanX', null); if (v && typeof v.d === 'string' && Array.isArray(v.ids)) kbanX = v; } catch (e) {}
+const kbanXsave = () => { try { GM_setValue('kbanX', kbanX); } catch (e) {} };
+const kbanHex = v => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '');
+let kbanSig = '', kbanFirst = true;
+function kbanMake(c) {
+  const e = h('button', 'kbane', c.emo || kbanDef), t = h('span', 'kbant', null, (c.title || 'Untitled').trim().slice(0, 60), ...(c.time ? [h('span', 'kbantm', ' · ' + ktime(c.time))] : [])), x = h('button', 'kbanx', '✕'), bar = h('div', 'kban', null, e, h('span', 'kbanl', 'Due today:'), t, x);
+  t.style.cursor = 'pointer'; t.title = 'Tap for confetti'; t.onclick = () => skyConfetti();
+  bar.setAttribute('role', 'status'); bar.style.setProperty('--b1', kbanHex(c.g1) || '#ffd84d'); bar.style.setProperty('--b2', kbanHex(c.g2) || '#ff7a3d');
+  e.type = x.type = 'button'; e.title = 'Click to change this card\'s emoji'; e.setAttribute('aria-label', 'Change the emoji'); x.title = 'Close this notification for today'; x.setAttribute('aria-label', 'Close the notification for ' + (c.title || 'this card'));
+  x.onclick = () => { const td = kdayStr(Date.now()); if (kbanX.d !== td) kbanX = { d: td, ids: [] }; if (!kbanX.ids.includes(c.id)) kbanX.ids.push(c.id); kbanXsave(); kbanSig = ''; kbanUpd(Date.now()); };
+  e.onclick = () => {
+    const i = h('input', 'kbani'); i.type = 'text'; i.maxLength = 8; i.value = c.emo || kbanDef; i.setAttribute('aria-label', 'Emoji'); e.replaceWith(i); i.focus(); i.select();
+    let fin = false; const done = () => { if (fin) return; fin = true; const v = i.value.trim().slice(0, 8); if (v && v !== (c.emo || kbanDef)) { c.emo = v; saveKan(); } kbanSig = ''; kbanUpd(Date.now()); };
+    i.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); done(); } else if (ev.key === 'Escape') { i.value = c.emo || kbanDef; done(); } ev.stopPropagation(); }; i.onblur = done;
+  };
+  return bar;
+}
+function kbanUpd(n) {
+  const td = kdayStr(n), dow = kdow(td); if (kbanX.d !== td) kbanX = { d: td, ids: [] };
+  const due = kan.cards.filter(c => kmode(c) === 'weekly' && c.days && c.days.includes(dow) && c.cat !== 'done' && !kbanX.ids.includes(c.id));
+  const sig = td + '|' + due.map(c => [c.id, c.title, c.time, c.emo || '', c.g1 || '', c.g2 || ''].join('~')).join('|') + '|' + kbanDef;
+  if (kbanSig !== sig) { kbanSig = sig; kbanBox.replaceChildren(...due.map(kbanMake)); kbanBox.style.display = due.length ? '' : 'none'; }
+}
+const shell = h('div', 'shell', null, kbanBox, hd, wrap, grip);
 const launch = h('button', 'launch', '🕰️');
 launch.onclick = () => { if (moved) { moved = false; return; } if (isYT && ytSlot()) { ytDocked = true; keepYT(); place(); return; } setOpen(true, true); };
 shell.append(tip); root.append(shell, launch);
