@@ -1466,7 +1466,7 @@ function kitUpd(x, n, dk) {   // one checklist item: the day countdown (when it 
   else { x.f.style.width = (due > st ? Math.max(0, Math.min(100, 100 * (nn - st) / (due - st))) : 100) + '%'; tm.push(it.done ? h('span', 'kogood', fmt(Math.round((due - nn) / 1000)) + ' left when checked') : fmt(Math.round((due - nn) / 1000)) + ' left today'); }
   x.rem.replaceChildren(...(it.done ? ['✓ done · '] : []), ...day, ...(day.length ? [' · '] : []), ...tm);
 }
-const kFrozen = c => !c.park && (c.cat === 'done' || (c.items.length > 0 && c.items.every(i => i.done)));   // a weekly card parked in Done because today is not its day keeps counting down to its next day   // checked off as complete, or its checklist is 100%: the main countdown stands still
+const kFrozen = c => !c.park && c.cat === 'done';   /* only the card's own check mark freezes it: a fully checked list keeps running */   // a weekly card parked in Done because today is not its day keeps counting down to its next day   // checked off as complete, or its checklist is 100%: the main countdown stands still
 function kBoundary(c) {   // when a frozen card starts over by itself: only a card with no due date (each day) or a repeating interval card. Every other card stays frozen until you uncheck it.
   if (kmode(c) === 'weekly') return 0;   // a weekly card is handled by the auto-organizer
   if (kmode(c) === 'interval') return c.rep && c.start && c.end ? kdue(c) : 0;
