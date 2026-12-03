@@ -462,6 +462,8 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .knfld{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .knfld input[type=color]{width:34px;height:28px;padding:0;border:1px solid rgba(20,23,58,.3);border-radius:6px;background:#fff}
 .knfld .knem{width:4em;text-align:center}
+.mnps{color:var(--pmc,#ffb347);font-weight:800;animation:mnPulse 1.7s ease-in-out infinite}
+@keyframes mnPulse{0%,100%{text-shadow:0 0 2px var(--pmc,#ffb347),0 0 5px var(--pmc,#ffb347);opacity:.8}50%{text-shadow:0 0 6px var(--pmc,#ffb347),0 0 14px var(--pmc,#ffb347),0 0 22px var(--pmc,#ffb347);opacity:1}}
 .kdall{width:100%;margin:6px 0}
 .kdel2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;padding:8px 10px;border:1.5px dashed var(--kc);border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;text-shadow:none;color:#fff}
 .kdel2 button{flex:none;padding:3px 12px;border-radius:99px;background:var(--kc);color:#14173a;font-weight:700;font-size:11px;border:0}
@@ -1047,7 +1049,8 @@ const pmRulesBtn = h('button', 'add sm2', '⚙ Overtime rules'); pmRulesBtn.setA
 const pmOpts = h('div', 'pmopts', null, pmShowSw.lab);
 const pmMkRule = (label, unit) => { const i = h('input'); i.type = 'number'; i.min = '0'; i.step = 'any'; i.setAttribute('inputmode', 'decimal'); i.setAttribute('aria-label', label); return { i, row: h('label', 'pmr', null, h('span', null, label), i, h('span', 'unit', unit)) }; };
 const pmRuleG = pmMkRule('Full credit lasts for', 'min'), pmRuleW = pmMkRule('Then counting stops after', 'min'), pmRuleR = pmMkRule('Overtime is credited at', '%'), pmRuleP = pmMkRule('Paused time is credited at', '%'), pmRuleDH = pmMkRule('Tally deadline hours (0 = off)', 'hr'), pmRuleDM = pmMkRule('Tally deadline minutes', 'min'); const pmRuleD = { row: h('label', 'pmr', null, h('span', null, 'Tally deadline (0 = off)'), pmRuleDH.i, h('span', 'unit', 'hr'), pmRuleDM.i, h('span', 'unit', 'min')) };
-const pmRuleTxt = h('div', 'note'), pmRulesBox = h('div', 'pmrules', null, pmRuleG.row, pmRuleW.row, pmRuleR.row, pmRuleP.row, pmRuleD.row, pmRuleTxt); pmRulesBox.style.display = 'none';
+const pmRuleC = { i: h('input'), rs: h('button', 'add sm2', 'Reset') }; pmRuleC.i.type = 'color'; pmRuleC.i.setAttribute('aria-label', 'Colour of the stopped and paused text in the small window'); pmRuleC.rs.type = 'button'; pmRuleC.row = h('label', 'pmr', null, h('span', null, 'Stopped / paused text colour (small window, glows)'), pmRuleC.i, pmRuleC.rs);
+const pmRuleTxt = h('div', 'note'), pmRulesBox = h('div', 'pmrules', null, pmRuleG.row, pmRuleW.row, pmRuleR.row, pmRuleP.row, pmRuleD.row, pmRuleC.row, pmRuleTxt); pmRulesBox.style.display = 'none';
 const sndBtn = h('button', 'add sm2', '🔔 Sounds'); sndBtn.setAttribute('aria-expanded', 'false'); sndBtn.title = 'Choose the alarm, pomodoro and Time until sounds, and change them by time of day (blue and golden hours)';
 const sndMkRow = (label, k) => { const sel = h('select'), test = h('button', 'add sm2', '▶'), up = h('button', 'add sm2', '📁 Upload'), rm = h('button', 'add sm2', 'Remove'), fin = h('input'), nm = h('span', 'unit sndnm'), msg = h('div', 'note'); sel.setAttribute('aria-label', label + ' sound'); test.type = 'button'; test.title = 'Play it (pauses and resumes your uploaded file)'; test.setAttribute('aria-label', 'Play or pause the ' + label + ' sound'); up.type = 'button'; up.title = 'Use your own audio file (mp3, wav, flac, ogg, opus, m4a or aac)'; rm.type = 'button'; fin.type = 'file'; fin.accept = 'audio/*,.mp3,.wav,.flac,.ogg,.oga,.opus,.m4a,.aac,.weba,.webm'; fin.style.display = 'none'; fin.setAttribute('aria-label', 'Upload ' + label + ' sound'); return { k, label, sel, test, up, rm, fin, nm, msg, row: h('div', null, null, h('div', 'pmr', null, h('span', null, label), sel, test), h('div', 'pmr', null, nm, up, rm, fin), msg) }; };
 const sndA = sndMkRow('Alarm', 'alarm'), sndT = sndMkRow('Test alarm', 'test'), sndP = sndMkRow('Pomodoro', 'pomo'), sndU = sndMkRow('Time until', 'until');
@@ -2128,6 +2131,10 @@ function miniTimerRender(kind) {   // the alarm and the pomodoro share one small
   if (head) pmTlHook(head, mnBody, () => { const x = miniRefs.a; if (x && x.tip) { x.tipOn = false; x.tip.style.display = 'none'; } }, miniTick, true);
   miniTick();
 }
+function mnPsSet(el, txt) {   // the words 'stopped' / 'paused' in the small window's end line get the chosen colour and a pulsing glow
+  if (el._mt === txt) return; el._mt = txt; const m = /^(.*?)(Stopped(?= at)| · paused| · stopped)(.*)$/.exec(txt); if (!m) { el.textContent = txt; return; }
+  const sp = h('span', 'mnps', m[2]); el.replaceChildren(m[1], sp, m[3]);
+}
 function miniTick() {
   const m = miniRefs; if (!m) return; miniBackSync();
   mnPk.textContent = m.prev ? miniLine(m.prev, '▲') : ''; mnPkB.textContent = m.next ? miniLine(m.next, '▼') : '';
@@ -2149,9 +2156,9 @@ function miniTick() {
       const cls = pmTime.className;
       const otTxt = pmOt.style.display === 'none' ? '' : pmOt.textContent, post = !s.cur && !!otTxt;   // post: the countdown has finished and the penalty system has begun
       const note = pmWorkedNote(s), headTxt = pmTlText(pmHeadTxt.textContent.endsWith(note) ? pmHeadTxt.textContent.slice(0, pmHeadTxt.textContent.length - note.length) : pmHeadTxt.textContent, s) + pmTlAddedTxt(s);   // the small window also says how much was added, only while the pomodoro is still running   // the small window keeps its short heading (the full window shows the worked-so-far note)
-      const ovrOn = pmHeadSup.style.display !== 'none', stopTxt = pmKeep && !s.cur && s.lastDur && s.endedAt ? (() => { const rw = pmRawC(s, Date.now()), cp = pmCap(s); return rw >= cp ? 'Counting stopped' : 'Stops: ' + clockFmt(Math.ceil(cp - rw)); })() : ''; x.head.textContent = stopTxt ? headTxt.replace(/ · [^·]*$/, '') + ' · ' + stopTxt : headTxt + (ovrOn ? ' ' + pmHeadSup.textContent : '');  x.endEl.textContent = pmEnd.textContent + (post ? ' ⚠' : '');   // all the small window shows of the penalty system is the caution symbol (the full text is its tooltip), so it never changes size
+      const ovrOn = pmHeadSup.style.display !== 'none', stopTxt = pmKeep && !s.cur && s.lastDur && s.endedAt ? (() => { const rw = pmRawC(s, Date.now()), cp = pmCap(s); return rw >= cp ? 'Counting stopped' : 'Stops: ' + clockFmt(Math.ceil(cp - rw)); })() : ''; x.head.textContent = stopTxt ? headTxt.replace(/ · [^·]*$/, '') + ' · ' + stopTxt : headTxt + (ovrOn ? ' ' + pmHeadSup.textContent : '');  mnPsSet(x.endEl, pmEnd.textContent + (post ? ' ⚠' : ''));   // all the small window shows of the penalty system is the caution symbol (the full text is its tooltip), so it never changes size
       x.head.classList.toggle('pmtly', pmTlOver(s));
-      x.cdM.textContent = pmTMain.textContent; const supOn = pmTSup.style.display !== 'none'; x.cdS.textContent = supOn ? pmTSup.textContent : '\u00a0'; x.cdS.style.display = ''; x.cdS.style.visibility = supOn ? '' : 'hidden';   // the small line under the countdown keeps its place even when empty, so the pomodoro card never changes height
+      x.cdM.textContent = pmTMain.textContent; x.cdM.classList.toggle('mnps', pmTMain.textContent === 'Stopped'); const supOn = pmTSup.style.display !== 'none'; x.cdS.textContent = supOn ? pmTSup.textContent : '\u00a0'; x.cdS.style.display = ''; x.cdS.style.visibility = supOn ? '' : 'hidden';   // the small line under the countdown keeps its place even when empty, so the pomodoro card never changes height
       x.cd.className = 'mncd' + (cls.includes('lapc') ? ' lap' + (cls.includes('over') ? ' over' : '') : cls.includes('ring') ? ' ring' : '');
       x.fill.style.width = s.cur ? pmFill.style.width : '100%';
       x.lens.textContent = 'Lasts ' + lenWords(s.cur ? s.cur.dur : s.lastDur || 0);
@@ -2735,9 +2742,10 @@ const timePct = d => (d.fs + d.ps > 0 && d.pn === d.pc ? Math.round(100 * (d.fs 
 const eodOf = ms => ms + (86400 - sodOf(ms)) * 1000;                       // the next midnight (Eastern)
 const pmEff = (s, n) => s.pauseAt || n;                                    // while paused, time stands still
 const pmElapsed = (s, n) => Math.max(0, Math.min(s.cur.dur, pmEff(s, n) - s.cur.start - (s.cur.shift || 0)));   // ms of the running pomodoro, paused time left out
-let pmRules = { g: 5, w: 12, r: 25, p: 25, d: 0 };   // overtime rules (Overtime rules panel): g = minutes of full credit after a pomodoro ends, w = minutes of overtime before counting stops, r = percent credited in overtime, p = percent credited for paused time when "Pause keeps session running" is on
+let pmRules = { g: 5, w: 12, r: 25, p: 25, d: 0, c: '#ffb347' };   // overtime rules (Overtime rules panel): g = minutes of full credit after a pomodoro ends, w = minutes of overtime before counting stops, r = percent credited in overtime, p = percent credited for paused time when "Pause keeps session running" is on
 const pmNum = (x, d) => (x === null || x === '' || x === undefined || !Number.isFinite(+x)) ? d : +x;
-try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if (v) pmRules = { g: Math.max(0, pmNum(v.g, 5)), w: Math.max(0, pmNum(v.w, 12)), r: Math.min(100, Math.max(0, pmNum(v.r, 25))), p: Math.min(100, Math.max(0, pmNum(v.p, 25))), d: Math.max(0, pmNum(v.d, 0)) }; } catch (e) {}
+try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if (v) pmRules = { g: Math.max(0, pmNum(v.g, 5)), w: Math.max(0, pmNum(v.w, 12)), r: Math.min(100, Math.max(0, pmNum(v.r, 25))), p: Math.min(100, Math.max(0, pmNum(v.p, 25))), d: Math.max(0, pmNum(v.d, 0)), c: /^#[0-9a-f]{6}$/i.test(v.c) ? v.c : '#ffb347' }; } catch (e) {}
+const pmPsApply = () => shell.style.setProperty('--pmc', pmRules.c); pmPsApply();   /* the colour of the pulsing 'stopped' / 'paused' text in the small window */
 const pmRateTxt = () => pmRules.r === 0 ? 'no longer counts' : 'now counts at ' + pmRules.r + '%';
 const pmRaw = (s, n) => (s.extra || 0) + (s.mark ? Math.max(0, pmEff(s, n) - s.mark) / 1000 : 0);   // seconds really elapsed since the last pomodoro ended
 const pmGrace = s => pmRules.g * 60;   // seconds of full credit after a pomodoro ends
@@ -2913,11 +2921,13 @@ pmClear.onclick = () => {
   if (pmClear.textContent === 'Clear history') { pmClear.textContent = 'Tap again to erase'; clearTimeout(pmClearT); pmClearT = setTimeout(() => { pmClear.textContent = 'Clear history'; }, 4000); return; }
   clearTimeout(pmClearT); pmClear.textContent = 'Clear history'; pm.days = {}; pm.last = null; pm.log = []; savePm(); pmRender();
 };
-const pmRuleShow = () => { pmRuleG.i.value = String(pmRules.g); pmRuleW.i.value = String(pmRules.w); pmRuleR.i.value = String(pmRules.r); pmRuleP.i.value = String(pmRules.p); pmRuleDH.i.value = String(Math.floor(pmRules.d / 60)); pmRuleDM.i.value = String(Math.round((pmRules.d % 60) * 100) / 100); pmRulePreview(); };
+const pmRuleShow = () => { pmRuleG.i.value = String(pmRules.g); pmRuleW.i.value = String(pmRules.w); pmRuleR.i.value = String(pmRules.r); pmRuleP.i.value = String(pmRules.p); pmRuleC.i.value = pmRules.c; pmRuleDH.i.value = String(Math.floor(pmRules.d / 60)); pmRuleDM.i.value = String(Math.round((pmRules.d % 60) * 100) / 100); pmRulePreview(); };
 function pmRulePreview() { const g = pmRules.g, r = pmRules.r; pmRuleTxt.textContent = 'Full credit lasts ' + g + ' min after a pomodoro ends' + (g === 0 ? ' (so the overtime warning comes right away)' : '') + ', then ' + (r === 0 ? 'no credit' : r + '% credit') + ', and counting stops by itself ' + (g + pmRules.w) + ' min after it ended (everything after that is ignored). A blank box means the default: 5 min, 12 min, 25%. When you press Pause (not Stop), the session keeps running and paused time is credited at ' + (pmRules.p === 0 ? '0% (no credit)' : pmRules.p + '%') + ' and never stops by itself (blank means 25%). ' + (pmRules.d > 0 ? 'Tally deadline: once your time tally reaches ' + pmLen(pmRules.d * 6e4) + ' it turns yellow, and anything you add past it is credited at the overtime rate (' + pmRules.r + '%).' : 'No tally deadline is set.'); }
 [[pmRuleG, 'g', 5], [pmRuleW, 'w', 12], [pmRuleR, 'r', 25], [pmRuleP, 'p', 25]].forEach(([f, k, d]) => { f.i.oninput = () => { let v = Math.max(0, pmNum(f.i.value, d)); if (k === 'r' || k === 'p') v = Math.min(100, v); pmRules[k] = v; try { GM_setValue('pmOtRules', JSON.stringify(pmRules)); } catch (e) {} pmRulePreview(); pmTick(Date.now()); }; });
 const pmDlIn = () => { pmRules.d = Math.max(0, pmNum(pmRuleDH.i.value, 0)) * 60 + Math.max(0, pmNum(pmRuleDM.i.value, 0)); try { GM_setValue('pmOtRules', JSON.stringify(pmRules)); } catch (e) {} pmRulePreview(); pmTick(Date.now()); };   // the deadline is kept in minutes: hours x 60 + minutes
 pmRuleDH.i.oninput = pmRuleDM.i.oninput = pmDlIn;
+const pmPcIn = v => { pmRules.c = v; pmRuleC.i.value = v; try { GM_setValue('pmOtRules', JSON.stringify(pmRules)); } catch (e) {} pmPsApply(); };
+pmRuleC.i.oninput = () => pmPcIn(pmRuleC.i.value); pmRuleC.rs.onclick = () => pmPcIn('#ffb347');
 function sndUiSync() { try { sndTodUiSync(); } catch (e) {} [sndA, sndT, sndP, sndU].forEach(f => { const k = f.k, up = !!sndHasUp[k], c = sndCfg[k]; if (f.cust) f.cust.disabled = !up; f.sel.value = c === 'custom' && !up ? 'classic' : c; f.nm.textContent = c === 'same' ? 'Plays your Alarm sound' : sndSmpOk(c) ? 'Sample: ' + (sndMeta[k] || '…') : up ? 'Your file: ' + sndHasUp[k] : 'No file yet (mp3, wav, flac, ogg, m4a...)'; f.rm.disabled = !up; }); }
 function sndB64Blob(b64, mime) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime }); }
 async function sndLoadSample(k, val) {   // brings a built-in sample in as this sound's file
