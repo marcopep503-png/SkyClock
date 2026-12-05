@@ -773,6 +773,8 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .ktr input{flex:1 1 110px}
 .kmod{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(5,6,20,0);transition:background .22s ease}
 .kmod.open{background:rgba(5,6,20,.62)}
+.kmod,.kmod *{-webkit-app-region:no-drag}   /* the window's drag strip (the header, pushed down by a banner) must never swallow clicks meant for an open card, the archive, or their buttons */
+.shell:has(.kmod) .hd{-webkit-app-region:no-drag}
 .kpan{width:100%;max-width:460px;max-height:92%;overflow-y:auto;padding:12px;border-radius:14px;background:#f4f6ff;color:#14173a;text-shadow:none;border:2px solid var(--kc);box-shadow:0 14px 40px rgba(0,0,0,.55);opacity:0;transform:translateY(16px) scale(.92);transition:opacity .22s ease,transform .28s cubic-bezier(.3,1.4,.4,1),border-color .2s ease}
 .kmod.open .kpan{opacity:1;transform:none}
 .kphd{display:flex;align-items:center;gap:8px}
