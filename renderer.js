@@ -1549,7 +1549,7 @@ function kitUpd(x, n, dk) {   // one checklist item: the day countdown (when it 
   kGrad(x.g, it.done ? nn : 0);   // a checked item keeps the gradient of the moment it was checked
   const t = kitT(it), due = zonedMs(dd, t), st = zonedMs(dd, '00:00'), day = [], tm = [];
   if (it.date) {   // the day countdown stays plain until the due date has passed. Checked off in time it is green, checked off late it is orange, still open and late it is red
-    const dueMs = zonedMs(it.date, t), over = nn >= dueMs, late = Math.floor((nn - dueMs) / 864e5), left = kdiff(dd, it.date);
+    const dueMs = zonedMs(it.date, t), over = nn >= dueMs, late = Math.max(0, kdiff(it.date, dd))   /* whole calendar days past the due date */, left = kdiff(dd, it.date);
     const txt = over ? 'overdue' + (late > 0 ? ' −' + kdayWord(late) : '') : left <= 0 ? 'due today' : kdayWord(left) + ' left';
     const cls = it.done ? (over ? 'kodue kodone' : 'kogood') : over ? 'kodue' : '';
     day.push(cls ? h('span', cls, txt) : txt);
@@ -1879,7 +1879,7 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
       kOver(c, nF, dd, tmr, ov); return;
     }
     if (ms == null) { if (kmode(c) === 'date') kOver(c, nF, dd, tmr, ov); else { dd.textContent = ''; tmr.style.display = 'none'; ov.textContent = ''; } return; }
-    const rem = ms - nF, a = Math.abs(rem), days = Math.floor(a / 864e5), cyc = Math.floor(a % 864e5 / 1000);
+    const rem = ms - nF, a = Math.abs(rem), days = rem < 0 && kdd(c, nF) ? Math.max(0, kdiff(kdd(c, nF), dF)) : Math.floor(a / 864e5),   /* overdue: whole calendar days since the due date (due the 3rd, today the 4th = 1) */ cyc = Math.floor(a % 864e5 / 1000);
     dd.textContent = (rem < 0 && days ? '−' : '') + days + (days === 1 ? ' day' : ' days'); tmr.style.display = '';
     tmr.textContent = p2(Math.floor(cyc / 3600)) + ':' + p2(Math.floor(cyc % 3600 / 60)) + ':' + p2(cyc % 60);
     ov.textContent = rem < 0 ? 'overdue' : kdd(c) === dF ? 'due today' : !kdd(c) ? 'daily' : ''; ov.className = 'kov' + (rem < 0 ? ' bad' : '');
