@@ -544,8 +544,9 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kalb{margin:10px 0;padding:8px;border-radius:10px;border:1.5px solid rgba(20,23,58,.25);background:#fff}
 .kalnm{font-weight:700}
 .kalx.arm,.kacard .kdel.arm{background:#b3122a;color:#fff;font-size:12px}
-.kacard{display:flex;align-items:center;gap:8px;margin:6px 0;padding:6px 8px;border-radius:8px;border:1.5px solid var(--kc);background:#f4f6ff}
-.kacard .kacm{flex:1;min-width:0}
+.kacard{margin:8px 0}
+.kacard .kaact{justify-content:flex-end;margin:2px 0 0}
+.karcv,.karcv:hover{cursor:default;transform:none;box-shadow:none}
 .karch .add{color:#14173a;background:#fff;border:1px solid rgba(20,23,58,.35)}
 .kdall{width:100%;margin:6px 0}
 .kdel2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;padding:8px 10px;border:1.5px dashed var(--kc);border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;text-shadow:none;color:#fff}
@@ -1746,8 +1747,9 @@ function kArchRender() {
     a.cards.forEach(c => {
       const rs = h('button', 'add sm2', '↩ Restore'), rm = h('button', 'kdel', '×'); rs.type = rm.type = 'button'; rs.title = 'Put it back on the board'; rm.title = 'Delete this card for good'; rm.setAttribute('aria-label', 'Delete the card ' + c.title); rm.style.width = 'auto'; rm.style.padding = '0 8px';
       rs.onclick = () => kArchRestore(a, c); kTwoTap(rm, 'Delete?', () => { a.cards = a.cards.filter(z => z !== c); saveKan(); kArchRender(); });
-      const dd = kdd(c, Date.now()), row = h('div', 'kacard', null, h('div', 'kacm', null, h('div', 'kt md'), h('div', 'kdt', kcat(c.cat).label + (dd ? ' · due ' + kdatew(dd) : ''))), rs, rm); row.style.setProperty('--kc', kcat(c.cat).color);
-      row.firstChild.firstChild.replaceChildren(...mdParse(c.title || 'Untitled')); box.append(row);
+      const cv = kCard(c);   // the full card, exactly as it looks on the board, but view only
+      cv.querySelectorAll('.ktu,.kdone,.kautob').forEach(e => e.remove()); cv.onclick = null; cv.removeAttribute('role'); cv.tabIndex = -1; cv.setAttribute('aria-label', 'Archived card: ' + c.title); cv.classList.add('karcv');
+      const row = h('div', 'kacard', null, cv, h('div', 'karow kaact', null, rs, rm)); box.append(row);
     });
     kids.push(box);
   });
