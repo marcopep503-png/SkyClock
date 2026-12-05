@@ -21,9 +21,9 @@ const onScreen = b => b && [b.x, b.y, b.width, b.height].every(Number.isFinite) 
 });
 
 // ---------- keyboard shortcuts (work from anywhere, even while the window is hidden) ----------
-const DEFAULT_KEYS = { toggle: 'Alt+Shift+K', theme: 'Alt+Shift+B', flip: 'Alt+Shift+F', ind: 'Alt+Shift+I', mil: 'Alt+Shift+M', mini: 'Alt+Shift+T', mview: 'Alt+Shift+V', worked: 'Alt+Shift+W', pause: 'Alt+Shift+P', stop: 'Alt+Shift+S', tadd: 'Alt+Shift+A', tsub: 'Alt+Shift+R', quit: 'Alt+Shift+Q' };
+const DEFAULT_KEYS = { toggle: 'Alt+Shift+K', theme: 'Alt+Shift+B', flip: 'Alt+Shift+F', ind: 'Alt+Shift+I', mil: 'Alt+Shift+M', mini: 'Alt+Shift+T', mview: 'Alt+Shift+V', worked: 'Alt+Shift+W', pause: 'Alt+Shift+P', stop: 'Alt+Shift+S', tadd: 'Alt+Shift+A', tsub: 'Alt+Shift+R', hist: 'Alt+Shift+H', quit: 'Alt+Shift+Q' };
 let shortcuts = { ...DEFAULT_KEYS };
-const scOk = { toggle: false, theme: false, flip: false, ind: false, mil: false, mini: false, mview: false, worked: false, pause: false, stop: false, tadd: false, tsub: false, quit: false };          // did Windows let us have that key combination?
+const scOk = { toggle: false, theme: false, flip: false, ind: false, mil: false, mini: false, mview: false, worked: false, pause: false, stop: false, tadd: false, tsub: false, hist: false, quit: false };          // did Windows let us have that key combination?
 const quitApp = () => { quitting = true; app.quit(); };
 const toggleTheme = () => { if (win) win.webContents.send('theme:toggle'); };   // the page switches Sky <-> Black
 const flipBoard = () => { if (win) win.webContents.send('flip:toggle'); };   // the page flips Time until <-> Kanban
@@ -38,7 +38,8 @@ const sendTally = n => { if (win) win.webContents.executeJavaScript('window.disp
 const sendWake = () => { if (win) win.webContents.executeJavaScript('window.dispatchEvent(new CustomEvent("sky-wake"))').catch(() => {}); };   // the computer woke up / was unlocked: a showing due-today bar makes confetti fall until it is closed
 const sendConfetti = () => { if (win) win.webContents.executeJavaScript('window.dispatchEvent(new CustomEvent("sky-confetti"))').catch(() => {}); };   // confetti every time the Show Sky Clock shortcut brings the window up
 const showKey = () => { const was = !!win && win.isVisible() && !win.isMinimized(); toggle(); if (!was && win && win.isVisible()) setTimeout(sendConfetti, 250); };
-const actions = { toggle: showKey, theme: toggleTheme, flip: flipBoard, ind: toggleInd, mil: toggleMil, mini: toggleMini, mview: miniView, worked: toggleWorked, pause: togglePause, stop: toggleStop, tadd: () => sendTally(1), tsub: () => sendTally(-1), quit: quitApp };
+const toggleHist = () => { if (win) win.webContents.executeJavaScript('window.dispatchEvent(new CustomEvent("sky-hist"))').catch(() => {}); };   // the page shows or hides the pomodoro history
+const actions = { toggle: showKey, theme: toggleTheme, flip: flipBoard, ind: toggleInd, mil: toggleMil, mini: toggleMini, mview: miniView, worked: toggleWorked, pause: togglePause, stop: toggleStop, tadd: () => sendTally(1), tsub: () => sendTally(-1), hist: toggleHist, quit: quitApp };
 const MODS = ['Ctrl', 'Control', 'CommandOrControl', 'CmdOrCtrl', 'Alt', 'Option', 'AltGr', 'Shift', 'Super', 'Meta', 'Command', 'Cmd'];
 const BLOCKED = ['ctrl+c', 'ctrl+v', 'ctrl+x', 'ctrl+z', 'ctrl+y', 'ctrl+a', 'ctrl+s', 'alt+f4', 'alt+tab'];
 function validAccel(a) {                               // '' means "off"
@@ -70,6 +71,7 @@ const scSnapshot = () => ({
   stop: { accel: shortcuts.stop, ok: scOk.stop },
   tadd: { accel: shortcuts.tadd, ok: scOk.tadd },
   tsub: { accel: shortcuts.tsub, ok: scOk.tsub },
+  hist: { accel: shortcuts.hist, ok: scOk.hist },
   quit: { accel: shortcuts.quit, ok: scOk.quit },
 });
 
@@ -102,6 +104,7 @@ function rebuildMenu() {
     { label: 'Pomodoro: stop / un-stop (everything freezes)' + hint('stop'), click: toggleStop },
     { label: 'Pomodoro: add allotted time to the tally' + hint('tadd'), click: () => sendTally(1) },
     { label: 'Pomodoro: take the added time back' + hint('tsub'), click: () => sendTally(-1) },
+    { label: 'Pomodoro: show / hide the pomodoro history' + hint('hist'), click: toggleHist },
     { label: 'Always on top', type: 'checkbox', checked: win.isAlwaysOnTop(), click: i => setPin(i.checked) },
     { label: 'Start with Windows', type: 'checkbox', checked: app.getLoginItemSettings(loginOpts()).openAtLogin, click: i => setAutostart(i.checked) },
     { type: 'separator' },
