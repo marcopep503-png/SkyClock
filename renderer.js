@@ -200,6 +200,12 @@ function mdParse(s, depth = 0) {   // text -> a list of DOM nodes
   flush(); return out;
 }
 const mdSet = (el, s) => { el.replaceChildren(...mdParse(s)); return el; };
+const kWrapTa = el => {   /* a caption box that wraps its text onto more lines (instead of scrolling sideways) and grows to fit */
+  el.rows = 1; el.style.resize = 'none'; el.style.overflow = 'hidden'; el.style.overflowWrap = 'anywhere'; el.style.whiteSpace = 'pre-wrap'; el.style.font = 'inherit'; el.style.width = '100%'; el.style.boxSizing = 'border-box';
+  const fit = () => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; };
+  el.addEventListener('input', fit); el.addEventListener('focus', fit); el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+  requestAnimationFrame(fit); setTimeout(fit, 60); setTimeout(fit, 400); return el;
+};
 const mdArrow = el => { el.addEventListener('input', e => { if (e.isComposing) return; const v = el.value; if (!v.includes('->')) return; const f = x => x.replace(/(?<!\\)->/g, '→'), pos = el.selectionStart; el.value = f(v); if (pos != null) { const q = f(v.slice(0, pos)).length; try { el.setSelectionRange(q, q); } catch (e2) {} } }); return el; };   // typing -> turns it into an arrow right away (a backslash before it keeps the two characters)
 function mdPlain(s) {   // the same text without the symbols (notifications, tooltips, screen-reader labels); spoilers stay hidden
   const box = document.createElement('div'); mdParse(s).forEach(n => box.append(n));
@@ -222,30 +228,96 @@ try { if (planning) { planSnap = GM_getValue('planSnap', null); if (typeof planS
 
 // ---------- time zones: sunrise/sunset location + general work-culture notes (broad tendencies, not rules) ----------
 const ZONES = [
- { id: 'tokyo', flag: '🇯🇵', city: 'Tokyo', tz: 'Asia/Tokyo', lat: 35.6762, lon: 139.6503, tag: 'Dedication & harmony',
+ { id: 'tokyo', flag: '🇯🇵', city: 'Tokyo', tz: 'Asia/Tokyo', lat: 35.6762, lon: 139.6503, reg: 'East Asia', tag: 'Dedication & harmony',
    desc: 'Loyalty to the team and punctuality come first, and staying until colleagues leave has long signalled commitment. Decisions are built by consensus before the meeting (nemawashi). Overwork (karoshi) is now openly debated, and recent reforms cap overtime.' },
- { id: 'seoul', flag: '🇰🇷', city: 'Seoul', tz: 'Asia/Seoul', lat: 37.5665, lon: 126.978, tag: 'Speed & hierarchy',
+ { id: 'seoul', flag: '🇰🇷', city: 'Seoul', tz: 'Asia/Seoul', lat: 37.5665, lon: 126.978, reg: 'East Asia', tag: 'Speed & hierarchy',
    desc: 'Known for ppalli-ppalli ("hurry, hurry"): fast execution, high ambition and respect for seniority. Long hours and after-work dinners (hoesik) once built team bonds; a 52-hour weekly cap and younger workers are shifting the culture toward balance.' },
- { id: 'mumbai', flag: '🇮🇳', city: 'Mumbai', tz: 'Asia/Kolkata', lat: 19.076, lon: 72.8777, tag: 'Hustle & adaptability',
+ { id: 'mumbai', flag: '🇮🇳', city: 'Mumbai', tz: 'Asia/Kolkata', lat: 19.076, lon: 72.8777, reg: 'South Asia', tag: 'Hustle & adaptability',
    desc: 'Relationship-driven and hierarchical, with long days, quick improvisation (jugaad) and strong adaptability. Many teams run staggered or late shifts to serve clients in other time zones, so the day often starts later and runs well into the evening.' },
- { id: 'dubai', flag: '🇦🇪', city: 'Dubai', tz: 'Asia/Dubai', lat: 25.2048, lon: 55.2708, tag: 'Global crossroads',
+ { id: 'dubai', flag: '🇦🇪', city: 'Dubai', tz: 'Asia/Dubai', lat: 25.2048, lon: 55.2708, reg: 'Middle East', tag: 'Global crossroads',
    desc: 'A multicultural business hub where trust, hospitality and personal relationships drive deals, and seniority is respected. The federal government moved to a Monday-to-Friday week with a short Friday in 2022; hours shorten during Ramadan and summer heat shapes outdoor work.' },
- { id: 'berlin', flag: '🇩🇪', city: 'Berlin', tz: 'Europe/Berlin', lat: 52.52, lon: 13.405, tag: 'Efficiency & boundaries',
+ { id: 'berlin', flag: '🇩🇪', city: 'Berlin', tz: 'Europe/Berlin', lat: 52.52, lon: 13.405, reg: 'Europe', tag: 'Efficiency & boundaries',
    desc: 'Work stays at work: punctual, direct, well-structured meetings and a firm "Feierabend", the moment the working day ends. Strong labor protections, generous vacation and little expectation of after-hours replies.' },
- { id: 'stockholm', flag: '🇸🇪', city: 'Stockholm', tz: 'Europe/Stockholm', lat: 59.3293, lon: 18.0686, tag: 'Consensus & balance',
+ { id: 'stockholm', flag: '🇸🇪', city: 'Stockholm', tz: 'Europe/Stockholm', lat: 59.3293, lon: 18.0686, reg: 'Europe', tag: 'Consensus & balance',
    desc: 'Flat hierarchies, collaborative decisions and the idea of lagom ("just enough"). Daily fika coffee breaks, generous parental leave and an expectation to leave on time and be present with family.' },
- { id: 'madrid', flag: '🇪🇸', city: 'Madrid', tz: 'Europe/Madrid', lat: 40.4168, lon: -3.7038, tag: 'Late rhythm & relationships',
+ { id: 'madrid', flag: '🇪🇸', city: 'Madrid', tz: 'Europe/Madrid', lat: 40.4168, lon: -3.7038, reg: 'Europe', tag: 'Late rhythm & relationships',
    desc: 'Days run later: a long midday meal, work into the evening and dinner around 9 or 10 PM. Personal rapport comes before business and deadlines can be flexible, though many firms are moving to more compressed schedules.' },
- { id: 'reykjavik', flag: '🇮🇸', city: 'Reykjavik', tz: 'Atlantic/Reykjavik', lat: 64.1466, lon: -21.9426, tag: 'Trust & shorter weeks',
+ { id: 'reykjavik', flag: '🇮🇸', city: 'Reykjavik', tz: 'Atlantic/Reykjavik', lat: 64.1466, lon: -21.9426, reg: 'Europe', tag: 'Trust & shorter weeks',
    desc: 'Small, trust-based workplaces with flat hierarchies and huge daylight swings, from near-midnight sun in summer to only a few hours of light in winter. Large national trials of a shorter work week (2015-2019) were judged a success, and many workers moved to shorter hours.' },
- { id: 'sydney', flag: '🇦🇺', city: 'Sydney', tz: 'Australia/Sydney', lat: -33.8688, lon: 151.2093, tag: 'Work to live',
+ { id: 'sydney', flag: '🇦🇺', city: 'Sydney', tz: 'Australia/Sydney', lat: -33.8688, lon: 151.2093, reg: 'Oceania & Pacific', tag: 'Work to live',
    desc: 'Egalitarian and informal: first names with the boss, little patience for showing off, and a strong habit of leaving work to enjoy the outdoors. Standard weeks are around 38 hours with solid leave, and a relaxed "she’ll be right" attitude to pressure.' },
- { id: 'saopaulo', flag: '🇧🇷', city: 'São Paulo', tz: 'America/Sao_Paulo', lat: -23.5505, lon: -46.6333, tag: 'Warmth & flexibility',
+ { id: 'saopaulo', flag: '🇧🇷', city: 'São Paulo', tz: 'America/Sao_Paulo', lat: -23.5505, lon: -46.6333, reg: 'Latin America & Caribbean', tag: 'Warmth & flexibility',
    desc: 'Relationships come before contracts: meetings open with small talk, and plans bend through creative problem-solving ("jeitinho"). Long commutes shape the day, lunch is a real break, and hospitality is part of doing business.' },
- { id: 'lagos', flag: '🇳🇬', city: 'Lagos', tz: 'Africa/Lagos', lat: 6.5244, lon: 3.3792, tag: 'Hustle & resilience',
+ { id: 'lagos', flag: '🇳🇬', city: 'Lagos', tz: 'Africa/Lagos', lat: 6.5244, lon: 3.3792, reg: 'Africa', tag: 'Hustle & resilience',
    desc: 'An entrepreneurial, high-energy culture where side ventures are common and networks open doors. Heavy traffic pushes many people to leave home before dawn, and teams routinely work around power and connectivity gaps with real resourcefulness.' },
- { id: 'sf', flag: '🇺🇸', city: 'San Francisco', tz: 'America/Los_Angeles', lat: 37.7749, lon: -122.4194, tag: 'Move fast & equity',
+ { id: 'sf', flag: '🇺🇸', city: 'San Francisco', tz: 'America/Los_Angeles', lat: 37.7749, lon: -122.4194, reg: 'North America', tag: 'Move fast & equity',
    desc: 'Start-up energy: ambition, light hierarchy, equity-driven motivation and a "move fast" appetite for experiments. Remote and flexible hours are common, but so is an always-on expectation in fast-growing teams.' },
+  { id: 'kampala', flag: '🇺🇬', city: 'Kampala', tz: 'Africa/Kampala', lat: 0.3476, lon: 32.5825, reg: 'Africa', tag: 'Relationships first',
+   desc: 'Greetings and personal rapport come before business, and titles and seniority are respected. Start times are often flexible because Kampala traffic shapes the day, while many people balance a main job with side ventures. Family and community obligations are taken seriously, and mobile money runs everyday payments.' },
+  { id: 'monrovia', flag: '🇱🇷', city: 'Monrovia', tz: 'Africa/Monrovia', lat: 6.3005, lon: -10.7969, reg: 'Africa', tag: 'Community & resilience',
+   desc: 'Trust and personal relationships carry business, with courteous greetings and respect for elders and titles. Much of the economy is informal and entrepreneurial, and power and transport conditions mean schedules stay flexible. Faith and community events matter, and English is the common working language.' },
+  { id: 'nairobi', flag: '🇰🇪', city: 'Nairobi', tz: 'Africa/Nairobi', lat: -1.2921, lon: 36.8219, reg: 'Africa', tag: 'Hustle & harambee',
+   desc: 'A fast-moving hub nicknamed the Silicon Savannah, where mobile money (M-Pesa) and start-ups are part of daily life. Harambee, pulling together, shapes teamwork, and business dress and greetings lean formal. Traffic often decides meeting times, so building in buffer is normal.' },
+  { id: 'accra', flag: '🇬🇭', city: 'Accra', tz: 'Africa/Accra', lat: 5.6037, lon: -0.187, reg: 'Africa', tag: 'Warm & respectful',
+   desc: 'Long, warm greetings and respect for elders and titles open every interaction, and relationships come before transactions. Deadlines can be flexible, while formal meetings in larger firms run to time. Church and family weekends are central, and many offices encourage traditional wear on Fridays.' },
+  { id: 'cairo', flag: '🇪🇬', city: 'Cairo', tz: 'Africa/Cairo', lat: 30.0444, lon: 31.2357, reg: 'Africa', tag: 'Hospitality & hierarchy',
+   desc: 'Tea and conversation usually come before business, and trust is built through personal contact and clear seniority. The work week typically runs Sunday to Thursday, with Friday prayers at midday. Ramadan shortens hours and shifts the day later, and evenings and dinners start late.' },
+  { id: 'joburg', flag: '🇿🇦', city: 'Johannesburg', tz: 'Africa/Johannesburg', lat: -26.2041, lon: 28.0473, reg: 'Africa', tag: 'Ubuntu & drive',
+   desc: 'A diverse, ambitious business hub where the spirit of ubuntu ("I am because we are") sits beside corporate punctuality. Strong labour protections apply, and power-cut planning (load-shedding) has shaped many schedules. Meetings are fairly direct, and braai gatherings help teams bond.' },
+  { id: 'addis', flag: '🇪🇹', city: 'Addis Ababa', tz: 'Africa/Addis_Ababa', lat: 9.03, lon: 38.74, reg: 'Africa', tag: 'Coffee & calendar',
+   desc: 'Ethiopia keeps its own calendar and a traditional clock that starts at dawn, so 7 AM can be called "one o\'clock", and it is worth checking which clock a person means. Formal greetings, respect for seniority and coffee ceremonies shape relationships. Orthodox fasting days affect meals, and the work week runs Monday to Friday.' },
+  { id: 'casablanca', flag: '🇲🇦', city: 'Casablanca', tz: 'Africa/Casablanca', lat: 33.5731, lon: -7.5898, reg: 'Africa', tag: 'Bilingual & courteous',
+   desc: 'Business moves between Arabic and French, with courteous greetings, tea and relationship-building before decisions. Friday midday prayer, a long lunch and Ramadan hours reshape the day. Hierarchy matters, and the clocks stay fixed at UTC+1 except during Ramadan.' },
+  { id: 'manila', flag: '🇵🇭', city: 'Manila', tz: 'Asia/Manila', lat: 14.5995, lon: 120.9842, reg: 'Southeast Asia', tag: 'Bayanihan & pakikisama',
+   desc: 'Smooth relationships (pakikisama), community spirit (bayanihan) and saving face (hiya) steer workplace behaviour, with indirect disagreement and polite "po" and "opo" respect for seniors. A huge outsourcing and call-centre sector runs night shifts for other time zones, and long Metro Manila commutes shape schedules. Family obligations come first, and a warm, friendly tone is expected.' },
+  { id: 'hongkong', flag: '🇭🇰', city: 'Hong Kong', tz: 'Asia/Hong_Kong', lat: 22.3193, lon: 114.1694, reg: 'East Asia', tag: 'Fast, bilingual & global',
+   desc: 'A finance and trade hub where Cantonese and English mix, work moves quickly and long hours are common. Business relies on efficiency, networks and quick lunches, often over dim sum. A typhoon signal No. 8 or a black rainstorm warning can close workplaces, and red packets mark Lunar New Year.' },
+  { id: 'telaviv', flag: '🇮🇱', city: 'Tel Aviv', tz: 'Asia/Jerusalem', lat: 32.0853, lon: 34.7818, reg: 'Middle East', tag: 'Direct & informal',
+   desc: 'Straight talk, flat hierarchy and challenging ideas openly are normal, and first names are used from the top down. The "start-up nation" mindset prizes initiative and improvisation. Many workplaces run Sunday to Thursday, Shabbat closes much of the country from Friday afternoon, and military reserve duty can interrupt the calendar.' },
+  { id: 'helsinki', flag: '🇫🇮', city: 'Helsinki', tz: 'Europe/Helsinki', lat: 60.1699, lon: 24.9384, reg: 'Europe', tag: 'Trust & balance',
+   desc: 'Flat hierarchies, plain speaking and comfort with silence are the norm. Punctuality, an eight-hour day, coffee breaks and about five weeks of leave (often taken in July) protect work-life balance, and many people finish by 4 PM. Sisu, quiet grit, is admired, and sauna evenings can double as team time.' },
+  { id: 'shanghai', flag: '🇨🇳', city: 'Shanghai', tz: 'Asia/Shanghai', lat: 31.2304, lon: 121.4737, reg: 'East Asia', tag: 'Scale & speed',
+   desc: 'Fast growth, big ambition and a long-hours reputation, though the "996" schedule is now openly criticised and regulated. Personal networks (guanxi) and respect for seniority and face matter, and WeChat doubles as the workplace tool. Lunar New Year is the one great shared break of the year.' },
+  { id: 'singapore', flag: '🇸🇬', city: 'Singapore', tz: 'Asia/Singapore', lat: 1.3521, lon: 103.8198, reg: 'Southeast Asia', tag: 'Efficient & multicultural',
+   desc: 'A punctual, merit-focused business hub where English, Mandarin, Malay and Tamil mix. Short commutes, hawker-centre lunches and a "kiasu" fear of falling behind keep the pace high. Public holidays from many cultures are respected.' },
+  { id: 'bangkok', flag: '🇹🇭', city: 'Bangkok', tz: 'Asia/Bangkok', lat: 13.7563, lon: 100.5018, reg: 'Southeast Asia', tag: 'Kreng jai & sanuk',
+   desc: 'Consideration for others (kreng jai), avoiding open conflict and respecting seniority (shown with the wai greeting) guide workplaces. Work is expected to have some fun (sanuk) in it, and flexibility is common. Heat and heavy traffic shape the day, and the monarchy is treated with great respect.' },
+  { id: 'jakarta', flag: '🇮🇩', city: 'Jakarta', tz: 'Asia/Jakarta', lat: -6.2088, lon: 106.8456, reg: 'Southeast Asia', tag: 'Gotong royong',
+   desc: "Mutual cooperation (gotong royong), consensus building (musyawarah) and respect for seniority steer teamwork. Some of the world's heaviest traffic makes arrival times flexible, so planning a buffer helps. Friday prayers and Ramadan change working hours." },
+  { id: 'karachi', flag: '🇵🇰', city: 'Karachi', tz: 'Asia/Karachi', lat: 24.8607, lon: 67.0011, reg: 'South Asia', tag: 'Hospitality & hustle',
+   desc: 'A busy commercial city where tea, hospitality and personal trust come before deals, and seniority is respected. Prayer breaks, Friday midday prayers and shortened Ramadan hours are built into the day. Power cuts and traffic can reshuffle plans, so flexibility is valued.' },
+  { id: 'dhaka', flag: '🇧🇩', city: 'Dhaka', tz: 'Asia/Dhaka', lat: 23.8103, lon: 90.4125, reg: 'South Asia', tag: 'Resilient & industrious',
+   desc: 'A major garment-making and growing tech centre with a strong work ethic. The work week typically runs Sunday to Thursday, with Friday and Saturday off. Hierarchy and relationships matter, and notoriously heavy traffic means commutes are planned around.' },
+  { id: 'istanbul', flag: '🇹🇷', city: 'Istanbul', tz: 'Europe/Istanbul', lat: 41.0082, lon: 28.9784, reg: 'Europe & Central Asia', tag: 'Between two continents',
+   desc: 'Tea is offered at nearly every meeting, and trust and personal connection come before business. Hierarchy is clear, family firms are common, and decisions often come from the top. Meals and evenings run late, and Friday midday prayer shapes the week.' },
+  { id: 'moscow', flag: '🇷🇺', city: 'Moscow', tz: 'Europe/Moscow', lat: 55.7558, lon: 37.6173, reg: 'Europe & Central Asia', tag: 'Formal & punctual',
+   desc: 'Business is formal and hierarchical, with punctual meetings and trust that builds slowly. Communication is direct, and long paid holidays (about four weeks) and weekend dacha trips are cherished. Short winter days make the daylight hours precious.' },
+  { id: 'london', flag: '🇬🇧', city: 'London', tz: 'Europe/London', lat: 51.5074, lon: -0.1278, reg: 'Europe', tag: 'Polite & understated',
+   desc: 'Punctuality, politeness and understatement ("not bad" can mean very good) set the tone, and disagreement is softened. Hybrid work is widespread, 28 days of leave including bank holidays is standard, and after-work drinks are a team ritual.' },
+  { id: 'warsaw', flag: '🇵🇱', city: 'Warsaw', tz: 'Europe/Warsaw', lat: 52.2297, lon: 21.0122, reg: 'Europe & Central Asia', tag: 'Pragmatic & rising',
+   desc: 'A fast-growing outsourcing and tech centre with well-educated teams and a pragmatic, fairly formal style, including formal forms of address. The main meal is often mid-afternoon, name days are celebrated, and most shops close on Sundays.' },
+  { id: 'almaty', flag: '🇰🇿', city: 'Almaty', tz: 'Asia/Almaty', lat: 43.222, lon: 76.8512, reg: 'Europe & Central Asia', tag: 'Hospitality & hierarchy',
+   desc: 'Russian and Kazakh are both in daily use. Business is relationship-driven and hierarchical, with generous hospitality at the table (dastarkhan). The whole country now shares one time zone, UTC+5.' },
+  { id: 'auckland', flag: '🇳🇿', city: 'Auckland', tz: 'Pacific/Auckland', lat: -36.8485, lon: 174.7633, reg: 'Oceania & Pacific', tag: 'Egalitarian & outdoorsy',
+   desc: 'First names, modesty ("tall poppy" culture) and a laid-back, "she\'ll be right" attitude are common, and work-life balance is guarded. Māori customs such as whanaungatanga (building connection) and the mihi (greeting) shape gatherings, and many people finish early to enjoy the outdoors.' },
+  { id: 'honolulu', flag: '🇺🇸', city: 'Honolulu', tz: 'Pacific/Honolulu', lat: 21.3099, lon: -157.8581, reg: 'Oceania & Pacific', tag: 'Aloha & ʻohana',
+   desc: 'Warmth, family (ʻohana) and a relaxed pace set the tone, with early starts so people can beat the traffic. Hawaii does not change its clocks, so it moves an hour further from the mainland every autumn.' },
+  { id: 'anchorage', flag: '🇺🇸', city: 'Anchorage', tz: 'America/Anchorage', lat: 61.2181, lon: -149.9003, reg: 'North America', tag: 'Seasonal rhythm',
+   desc: 'Work follows the seasons: near-endless summer daylight for fishing, construction and tourism, and long winter darkness for the indoor months. A practical, outdoorsy, informal style, with remote communities relying on flexibility and teamwork.' },
+  { id: 'toronto', flag: '🇨🇦', city: 'Toronto', tz: 'America/Toronto', lat: 43.6532, lon: -79.3832, reg: 'North America', tag: 'Polite & multicultural',
+   desc: "One of the world's most multicultural workplaces, where politeness, collaboration and inclusion are valued. Hybrid 9-to-5 schedules are common, winter commutes are planned around, and statutory holidays and vacation are usually respected." },
+  { id: 'mexicocity', flag: '🇲🇽', city: 'Mexico City', tz: 'America/Mexico_City', lat: 19.4326, lon: -99.1332, reg: 'Latin America & Caribbean', tag: 'Relationships & long lunch',
+   desc: 'Trust (confianza) and personal relationships come first, titles like Licenciado or Ingeniero are used, and hierarchy is clear. The main meal (comida) runs mid-afternoon and days stretch later. Long commutes shape the schedule, and family comes before work.' },
+  { id: 'bogota', flag: '🇨🇴', city: 'Bogotá', tz: 'America/Bogota', lat: 4.711, lon: -74.0721, reg: 'Latin America & Caribbean', tag: 'Warm formality',
+   desc: 'Courtesy, titles (doctor, ingeniero) and relationships come before business, and coffee (tinto) breaks punctuate the day. Early starts are common, and the "pico y placa" driving restrictions shape travel plans.' },
+  { id: 'lima', flag: '🇵🇪', city: 'Lima', tz: 'America/Lima', lat: -12.0464, lon: -77.0428, reg: 'Latin America & Caribbean', tag: 'Relationships & flexibility',
+   desc: 'Personal trust, hierarchy and a flexible attitude to start times shape the day. A set midday lunch (menú) is customary, family businesses are common, and heavy traffic makes buffers wise.' },
+  { id: 'buenosaires', flag: '🇦🇷', city: 'Buenos Aires', tz: 'America/Argentina/Buenos_Aires', lat: -34.6037, lon: -58.3816, reg: 'Latin America & Caribbean', tag: 'Late nights & debate',
+   desc: 'Strong personal ties, lively debate and sharing mate set the tone. Days start later, lunches run long, and dinner is often 9 to 11 PM. Inflation makes planning short-term, and unions are strong.' },
+  { id: 'santiago', flag: '🇨🇱', city: 'Santiago', tz: 'America/Santiago', lat: -33.4489, lon: -70.6693, reg: 'Latin America & Caribbean', tag: 'Formal & punctual',
+   desc: 'Among the more punctual and formal business cultures in the region, with clear hierarchy and polite, indirect communication. A late-afternoon tea (once) is a social habit, the work week is shortening towards 40 hours, and commutes are long.' },
+  { id: 'kingston', flag: '🇯🇲', city: 'Kingston', tz: 'America/Jamaica', lat: 17.9714, lon: -76.7936, reg: 'Latin America & Caribbean', tag: 'Warm & laid-back',
+   desc: 'A friendly greeting ("good morning") always comes before business, and a relaxed "soon come" attitude to time is common. Hierarchy and respect matter, early starts beat the heat, and music, food and community are part of work life.' },
 ];
 
 // ---------- sky background by hour: [top, bottom] ----------
@@ -464,6 +536,17 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .knfld .knem{width:4em;text-align:center}
 .mnps{color:var(--pmc,#ffb347);font-weight:800;animation:mnPulse 1.7s ease-in-out infinite}
 @keyframes mnPulse{0%,100%{text-shadow:0 0 2px var(--pmc,#ffb347),0 0 5px var(--pmc,#ffb347);opacity:.8}50%{text-shadow:0 0 6px var(--pmc,#ffb347),0 0 14px var(--pmc,#ffb347),0 0 22px var(--pmc,#ffb347);opacity:1}}
+.karchb{font-size:15px!important}
+.kalpick{margin:8px 0;padding:8px;border-radius:10px;border:1px dashed var(--kc);background:rgba(255,255,255,.7);display:flex;flex-direction:column;gap:6px}
+.kalpick .kalopt{text-align:left;color:#14173a;background:#fff;border:1px solid rgba(20,23,58,.3)}
+.karow{display:flex;align-items:center;gap:8px;margin:8px 0}
+.karow .kin{flex:1;min-width:0;width:auto}
+.kalb{margin:10px 0;padding:8px;border-radius:10px;border:1.5px solid rgba(20,23,58,.25);background:#fff}
+.kalnm{font-weight:700}
+.kalx.arm,.kacard .kdel.arm{background:#b3122a;color:#fff;font-size:12px}
+.kacard{display:flex;align-items:center;gap:8px;margin:6px 0;padding:6px 8px;border-radius:8px;border:1.5px solid var(--kc);background:#f4f6ff}
+.kacard .kacm{flex:1;min-width:0}
+.karch .add{color:#14173a;background:#fff;border:1px solid rgba(20,23,58,.35)}
 .kdall{width:100%;margin:6px 0}
 .kdel2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;padding:8px 10px;border:1.5px dashed var(--kc);border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;text-shadow:none;color:#fff}
 .kdel2 button{flex:none;padding:3px 12px;border-radius:99px;background:var(--kc);color:#14173a;font-weight:700;font-size:11px;border:0}
@@ -552,7 +635,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .pmkd{margin-top:6px;font-size:11px;opacity:.82;line-height:1.4}
 .pmopts{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px 14px;margin:-2px 0 4px}.mdtex{font-family:'Cambria Math','STIX Two Math','Latin Modern Math','Times New Roman',serif;font-size:1.08em;white-space:nowrap;font-style:normal;font-weight:400}.mdtex .mi{font-style:italic}.mdtex .mb{font-weight:700}.mdtex .mr{font-style:normal}.mdtex .mdfn{padding-right:.16em}.mdtex .mdop{padding:0 .2em}.mdtex .mdbad{color:#ff8a8a}.mdtex .mdsupe,.mdtex .mdsube{font-size:.72em;line-height:0}.mdtex .mdsupe{vertical-align:.6em}.mdtex .mdsube{vertical-align:-.35em}.mdtex .mdss{display:inline-block;vertical-align:-.62em;font-size:.72em;line-height:1.05;margin-left:.05em;text-align:left}.mdtex .mdsp1,.mdtex .mdsp2{display:block}.mdtex .mdfr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .14em;font-size:.88em;line-height:1.1}.mdtex .mdnu,.mdtex .mdnu2{padding:0 .15em}.mdtex .mdnu{border-bottom:1px solid currentColor}.mdtex .mdde{padding:0 .15em}.mdtex .mdsq{display:inline-block;white-space:nowrap}.mdtex .mdrs{font-family:system-ui,'Segoe UI Symbol','Segoe UI',sans-serif;font-size:1.05em;vertical-align:baseline}.mdtex .mdrad{display:inline-block;border-top:1px solid currentColor;padding:0 .1em;line-height:1.05;margin-left:-.04em}.mdtex .mdrt{display:inline-block;font-size:.6em;margin-right:-.25em;vertical-align:.8em}.mdtex .mdov{border-top:1px solid currentColor}.mdtex .mdun{border-bottom:1px solid currentColor}
 .md strong{font-weight:800}.md em{font-style:italic}.md u{text-decoration:underline}.md s{text-decoration:line-through}.md mark{background:rgba(255,214,64,.42);color:inherit;border-radius:3px;padding:0 2px}.md code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em;background:rgba(127,127,127,.3);border-radius:4px;padding:0 4px}.md .mdsp{background:rgba(127,127,127,.6);border-radius:3px;cursor:pointer;user-select:none}.md .mdsp:not(.on){color:transparent}.md .mdsp.on{background:rgba(127,127,127,.2)}.kcard .kno{cursor:pointer}.kcard .kno:hover,.kcard .kno:focus-visible{box-shadow:0 0 0 2px rgba(20,23,58,.35);filter:brightness(1.08);outline:none}
-.kno{display:inline-block;min-width:1.8em;margin-right:6px;padding:0 6px;border-radius:999px;font-size:.78em;font-weight:800;font-style:normal;line-height:1.55;text-align:center;vertical-align:.08em;background:var(--kc,#8ea0d8);color:#0d1230;text-decoration:none}.tcap{font-size:11px;opacity:.72;line-height:1.3;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kcap{font-size:11px;opacity:.75;line-height:1.3;margin:-2px 0 4px;word-break:break-word}.kcapin{font-size:12px!important;margin:-4px 0 8px}.skymark{flex:none;font-style:normal;font-weight:400;font-size:17px;line-height:1;color:#fff;opacity:.9;margin-left:8px;padding:0 2px;text-shadow:none;cursor:default;-webkit-app-region:no-drag}.add.pmhalt,.fsb.pmhalt{background:rgba(229,57,53,.22);border-color:rgba(229,57,53,.6)}.add.pmhalt.on,.fsb.pmhalt.on{background-image:repeating-linear-gradient(45deg,rgba(229,57,53,.55) 0 3px,rgba(229,57,53,.1) 3px 6px);background-size:8.4853px 8.4853px;animation:pmstripe 1s linear infinite}@keyframes pmstripe{to{background-position:8.4853px 0}}@media (prefers-reduced-motion:reduce){.add.pmhalt.on,.fsb.pmhalt.on{animation:none}}.sndtod{position:relative;margin:6px 0 4px;padding-left:10px;border-left:2px solid rgba(128,128,128,.45)}.sndsch{white-space:pre-line;line-height:1.5}.sndstrip{position:relative;display:flex;height:14px;border-radius:5px;overflow:hidden;margin:8px 0 4px}.sndstrip i{display:block;height:100%;min-width:6px;cursor:help;outline:none}.sndstrip i:hover,.sndstrip i:focus{filter:brightness(1.25)}.sndtip{position:absolute;z-index:5;pointer-events:none;transform:translate(-50%,-100%);width:max-content;max-width:min(260px,92%);padding:6px 10px;border-radius:8px;background:#161a24;color:#fff;font-size:12px;line-height:1.4;white-space:pre-line;box-shadow:0 4px 14px rgba(0,0,0,.45)}.sndstrip b{position:absolute;pointer-events:none;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5)}.pmrules{margin:8px 0 0;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid rgba(160,190,255,.3)}.pmr{display:flex;align-items:center;gap:8px;font-size:12px;margin:4px 0}.pmr>span:first-child{flex:1}.pmr input{flex:none;width:70px}.pmr input[type=range]{width:110px;padding:0}.pmr select{flex:none;width:150px;padding:6px 8px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;color-scheme:dark;font:inherit}.pmr .add{flex:none}.sndnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;opacity:.8}.sndbar{display:flex;align-items:center;gap:10px;font-size:13px}.sndbar span{flex:1}
+.kno{display:inline-block;min-width:1.8em;margin-right:6px;padding:0 6px;border-radius:999px;font-size:.78em;font-weight:800;font-style:normal;line-height:1.55;text-align:center;vertical-align:.08em;background:var(--kc,#8ea0d8);color:#0d1230;text-decoration:none}.tcap{font-size:11px;opacity:.72;line-height:1.3;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kcap{font-size:11px;opacity:.75;line-height:1.3;margin:-2px 0 4px;word-break:break-word;overflow-wrap:anywhere;white-space:normal}.kcapin{font-size:12px!important;margin:-4px 0 8px}.skymark{flex:none;font-style:normal;font-weight:400;font-size:17px;line-height:1;color:#fff;opacity:.9;margin-left:8px;padding:0 2px;text-shadow:none;cursor:default;-webkit-app-region:no-drag}.add.pmhalt,.fsb.pmhalt{background:rgba(229,57,53,.22);border-color:rgba(229,57,53,.6)}.add.pmhalt.on,.fsb.pmhalt.on{background-image:repeating-linear-gradient(45deg,rgba(229,57,53,.55) 0 3px,rgba(229,57,53,.1) 3px 6px);background-size:8.4853px 8.4853px;animation:pmstripe 1s linear infinite}@keyframes pmstripe{to{background-position:8.4853px 0}}@media (prefers-reduced-motion:reduce){.add.pmhalt.on,.fsb.pmhalt.on{animation:none}}.sndtod{position:relative;margin:6px 0 4px;padding-left:10px;border-left:2px solid rgba(128,128,128,.45)}.sndsch{white-space:pre-line;line-height:1.5}.sndstrip{position:relative;display:flex;height:14px;border-radius:5px;overflow:hidden;margin:8px 0 4px}.sndstrip i{display:block;height:100%;min-width:6px;cursor:help;outline:none}.sndstrip i:hover,.sndstrip i:focus{filter:brightness(1.25)}.sndtip{position:absolute;z-index:5;pointer-events:none;transform:translate(-50%,-100%);width:max-content;max-width:min(260px,92%);padding:6px 10px;border-radius:8px;background:#161a24;color:#fff;font-size:12px;line-height:1.4;white-space:pre-line;box-shadow:0 4px 14px rgba(0,0,0,.45)}.sndstrip b{position:absolute;pointer-events:none;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5)}.pmrules{margin:8px 0 0;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid rgba(160,190,255,.3)}.pmr{display:flex;align-items:center;gap:8px;font-size:12px;margin:4px 0}.pmr>span:first-child{flex:1}.pmr input{flex:none;width:70px}.pmr input[type=range]{width:110px;padding:0}.pmr select{flex:none;width:150px;padding:6px 8px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;color-scheme:dark;font:inherit}.pmr .add{flex:none}.sndnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;opacity:.8}.sndbar{display:flex;align-items:center;gap:10px;font-size:13px}.sndbar span{flex:1}
 .pmtly{color:#ffd24d !important;opacity:1 !important;font-weight:700}
 .pmcarry{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 8px;padding:8px 10px;border:1px dashed rgba(255,255,255,.4);border-radius:10px;font-size:12.5px;line-height:1.35}
 .pmcarry span{flex:1 1 100%}
@@ -657,6 +740,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kov{font-size:10.5px;font-weight:700;color:#14173a;opacity:.8}
 .kov.bad{color:#b3122a;opacity:1}
 .kdt{font-size:11px;color:#14173a;opacity:.75;margin-top:2px}
+.kel{font-size:11px;font-weight:700;color:#14173a;opacity:.8;margin-top:2px;white-space:pre-line}
 .kprog{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:10.5px;font-weight:600}
 .kbar{flex:1;height:6px;border-radius:9px;background:rgba(20,23,58,.16);overflow:hidden}
 .kbar.big{flex:none;width:100%;height:9px}
@@ -734,7 +818,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 @media (prefers-reduced-motion:reduce){.kdone.kpop,.kdone.kpop::after{animation:none}}
 .tr.tkan{border:1px solid var(--kc);border-radius:10px;padding:8px 9px 4px;margin:7px 0}
 .pun{flex:none;width:26px;height:26px;padding:0;border-radius:8px;background:rgba(255,210,122,.2);border:1px solid rgba(255,210,122,.6);color:#ffd27a;font-weight:700;font-size:15px;text-shadow:none}
-.indrow{margin:0 0 10px}
+.indrow{margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .noind .trkr,.noind .trl{display:none!important}   /* only the Time until box: the Day and night boxes keep their LIVE badges */
 .synct{width:100%;margin:8px 0;padding:8px;min-height:84px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;color-scheme:dark;font:16px/1.3 ui-monospace,Consolas,monospace;word-break:break-all;resize:vertical}
 .syn .ctl{flex-wrap:wrap}
@@ -900,7 +984,8 @@ const editor = h('div', 'ed', null, h('div', 'ctl', null, wakeIn, wakeSet, wakeR
 const wakeNote = h('p', 'note');
 const opt = (v, t) => { const o = h('option', null, t); o.value = v; return o; };
 const zSel = h('select'); zSel.setAttribute('aria-label', 'Time zone');
-zSel.append(opt('', '🏠 My location (default)'), ...ZONES.map(z => opt(z.id, z.flag + ' ' + z.city)));
+zSel.append(opt('', '🏠 My location (default)'));
+{ const regs = []; ZONES.forEach(z => { if (!regs.includes(z.reg)) regs.push(z.reg); }); regs.forEach(rg => { const og = document.createElement('optgroup'); og.label = rg; ZONES.filter(z => z.reg === rg).forEach(z => og.append(opt(z.id, z.flag + ' ' + z.city))); zSel.append(og); }); }
 const zTag = h('div', 'zt'), zTime = h('div', 'zl'), zSun = h('div', 'zl'), zDesc = h('p', 'zd');
 const zInfo = h('div', null, null, zTag, zTime, zSun, zDesc); zInfo.style.display = 'none';
 const zoneCard = h('section', 'g', null, h('div', 'ttl', 'Time zones & work culture'), zSel, zInfo, h('p', 'note', 'Broad tendencies, not rules: workplaces vary widely.'));
@@ -1094,7 +1179,7 @@ try { locCard.open = GM_getValue('locOpen', false) === true; } catch (e) {}
 locCard.addEventListener('toggle', () => { try { GM_setValue('locOpen', locCard.open); } catch (e) {} });
 // ---------- sync between devices: a code made on one device is pasted into the site on another ----------
 // (a static site has no server or account, so the code carries the data itself. Per-device things stay put: location, running alarm/pomodoro, window state.)
-const SYNC_KEYS = ['fx', 'sleep', 'kanban', 'times', 'mode', 'wake', 'wakeEnd', 'zone', 'autoReset', 'alEl', 'pmKeep', 'pmShow', 'pmLen', 'pmOtRules', 'sndCfg', 'pomo'];
+const SYNC_KEYS = ['fx', 'sleep', 'kanban', 'times', 'mode', 'wake', 'wakeEnd', 'zone', 'autoReset', 'alEl', 'pmKeep', 'pmShow', 'pmLen', 'pmOtRules', 'sndCfg', 'pomo', 'uMute'];
 const synBox = h('textarea', 'synct'); synBox.rows = 4; synBox.spellcheck = false; synBox.setAttribute('autocapitalize', 'off'); synBox.setAttribute('autocorrect', 'off');
 synBox.setAttribute('aria-label', 'Sync code'); synBox.placeholder = 'Your sync code appears here, or paste a code from another device';
 const synGet = h('button', 'add sm2', 'Get code from this device'), synUse = h('button', 'add sm2', 'Use this code here');
@@ -1403,8 +1488,9 @@ const kdayStr = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.f
 const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || '').slice(0, 120), cap: String(c.cap || '').slice(0, 160), cat: KCATS.some(k => k.id === c.cat) ? c.cat : 'backlog', due: kok(c.due, KD) ? c.due : '', time: kok(c.time, KT) ? c.time : '', assigned: kok(c.assigned, KD) ? c.assigned : kdayStr(Date.now()),
   mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), emo: typeof c.emo === 'string' ? c.emo.trim().slice(0, 8) : '', g1: /^#[0-9a-f]{6}$/i.test(c.g1) ? c.g1 : '', g2: /^#[0-9a-f]{6}$/i.test(c.g2) ? c.g2 : '', ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
   items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0) })) });
-let kan = { cards: [], inc: false, rem: false, side: 'time', sp: {} };   // sp: the saved progress-bar spans of Kanban times on the Time until side, kept with the cards
-try { const v = JSON.parse(GM_getValue('kanban', 'null')); if (v && Array.isArray(v.cards)) kan = { cards: v.cards.filter(c => c && c.id).map(kclean), inc: !!v.inc, rem: !!v.rem, side: v.side === 'kanban' ? 'kanban' : 'time', sp: v.sp && typeof v.sp === 'object' && !Array.isArray(v.sp) ? v.sp : {} }; } catch (e) {}
+const kArchClean = a => (Array.isArray(a) ? a : []).filter(x => x && x.id).slice(0, 200).map(x => ({ id: String(x.id), name: String(x.name || 'Album').slice(0, 60), cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && c.id).map(kclean), at: Math.max(0, +x.at || 0) }));
+let kan = { cards: [], inc: false, rem: false, side: 'time', sp: {}, dsd: false, iss: false, arch: [] };   // dsd / iss: show the days since the due date (Done cards) / since the start date (interval cards); arch: the archive's albums   // sp: the saved progress-bar spans of Kanban times on the Time until side, kept with the cards
+try { const v = JSON.parse(GM_getValue('kanban', 'null')); if (v && Array.isArray(v.cards)) kan = { cards: v.cards.filter(c => c && c.id).map(kclean), inc: !!v.inc, rem: !!v.rem, dsd: !!v.dsd, iss: !!v.iss, arch: kArchClean(v.arch), side: v.side === 'kanban' ? 'kanban' : 'time', sp: v.sp && typeof v.sp === 'object' && !Array.isArray(v.sp) ? v.sp : {} }; } catch (e) {}
 const saveKan = () => { try { GM_setValue('kanban', JSON.stringify(kan, (k, v) => (k[0] === '_' ? undefined : v))); } catch (e) {} };
 // a date and a clock time in the chosen time zone, as a moment (cached on the card)
 let kzf = null, kzt = '';
@@ -1522,6 +1608,9 @@ function kanDerived() {   // only the cards picked with the ⏱ button (or every
 // ---- the board
 const kMonth = h('div', 'kmonth'), flipBtn = h('button', 'add sm2 flipb', '🗂 Flip over to the Kanban ⟲'), flipBack = h('button', 'add sm2 flipb', '⟲ Flip back to Time until');
 const incSw = mkSw('Add every card to the Time until list (or pick single cards with their ⏱ button)', true); setSw(incSw.i, kan.inc);
+const dsdSw = mkSw('Done cards: show the days since the due date', true), issSw = mkSw('Interval cards: show the days since the start date', true); setSw(dsdSw.i, kan.dsd); setSw(issSw.i, kan.iss);
+dsdSw.i.onchange = () => { kan.dsd = dsdSw.i.checked; setSw(dsdSw.i, kan.dsd); saveKan(); kanRender(); };
+issSw.i.onchange = () => { kan.iss = issSw.i.checked; setSw(issSw.i, kan.iss); saveKan(); kanRender(); };
 incSw.i.onchange = () => { kan.inc = incSw.i.checked; incSw.i.setAttribute('aria-checked', String(kan.inc)); saveKan(); build(); };
 const REP_TIP = 'A repeating card starts over by itself instead of being finished once. An interval card begins a new cycle of the same length as soon as its end date passes, and the cycle number goes up. It never shows the ⚠ old-month warning; you get a friendly reminder of when it was made instead.';
 const kTip = (el, text) => { el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') showTip(el, text); }); el.addEventListener('pointerleave', hideTip); };   // hover pop-up (computers only)
@@ -1545,12 +1634,18 @@ const kSecs = KCATS.map(cat => {
   box.style.setProperty('--kc', cat.color); box.setAttribute('role', 'group'); box.setAttribute('aria-label', cat.name); return { cat, cnt, list, box, apply, tpl: kTpl(cat.id) };
 });
 let kanRefs = [], kanDay = '', kanLast = 0;
+function kElapsedTxt(c) {   // the optional lines: days since a Done card's due date, days since an interval card's start date
+  const t = kdayStr(Date.now()), out = [], dn = n => n + ' day' + (n === 1 ? '' : 's');
+  if (kan.dsd && c.cat === 'done') { const d = kdd(c, Date.now()); if (d) { const n = kdiff(d, t); out.push(n > 0 ? '⏳ ' + dn(n) + ' since the due date' : n === 0 ? '⏳ The due date is today' : '⏳ Due in ' + dn(-n)); } }
+  if (kan.iss && kmode(c) === 'interval' && c.start) { const n = kdiff(c.start, t); out.push(n > 0 ? '▶ ' + dn(n) + ' since the start date' : n === 0 ? '▶ Started today' : '▶ Starts in ' + dn(-n)); }
+  return out;
+}
 function kCard(c) {
   const box = h('div', 'kcard'); box.dataset.kid = c.id; box.style.setProperty('--kc', kcat(c.cat).color); box.tabIndex = 0; box.setAttribute('role', 'button'); box.setAttribute('aria-label', 'Open card: ' + c.title);
   let pctF = null; const dd = h('span', 'kd'), tmr = h('span', 'kcy'), ov = h('span', 'kov'), elp = h('span', 'kov bad'), done = c.items.filter(i => i.done).length, pct = c.items.length ? Math.round(100 * done / c.items.length) : null;
   const dt = h('div', 'kdt', kdtText(c)), ipf = h('div', 'kfill'), ipt = h('span'), ipb = h('div', 'kprog', null, h('div', 'kbar', null, ipf), ipt); ipb.style.display = 'none';
   const nm = kanNo.get(c.id), kt = h('div', 'kt md'); const np = nm ? kpill(nm) : null; if (np) kPillLink(np, c.id); kt.replaceChildren(...(np ? [np] : []), ...mdParse(c.title || 'Untitled'));   // the card's # in its colour, then the title: the same number the Time until list shows
-  box.append(kt, ...(c.cap ? [mdSet(h('div', 'kcap md'), c.cap)] : []), h('div', 'kdue', null, dd, tmr, ov, elp), dt, ipb);   // the title formatted, and the small caption under it
+  const kel = kElapsedTxt(c); box.append(kt, ...(c.cap ? [mdSet(h('div', 'kcap md'), c.cap)] : []), h('div', 'kdue', null, dd, tmr, ov, elp), dt, ...(kel.length ? [h('div', 'kel', kel.join('\n'))] : []), ipb);   // the title formatted, and the small caption under it
   if (pct != null) { const f = h('div', 'kfill'); pctF = f; f.style.width = pct + '%'; box.append(h('div', 'kprog', null, h('div', 'kbar', null, f), h('span', null, pct + '% · ' + done + '/' + c.items.length))); }
   const itRefs = [], timed = c.items.filter(i => i.time || i.date);
   if (timed.length) {   // a small labelled section: each checklist item's due time (gradient border) beside its own progress bar
@@ -1616,7 +1711,63 @@ function kDelRow(d) {   // a short note standing where the deleted card was
 }
 kdAll.onclick = () => kRestore(kDel.slice());
 const kSortD = id => kan.cards.filter(c => c.cat === id).sort((a, b) => (kdue(a) == null ? 9e15 : kdue(a)) - (kdue(b) == null ? 9e15 : kdue(b)));
+/* ---------- the archive: cards put away into albums (an album can be deleted) ---------- */
+const kArchBtn = h('button', 'add sm2 karchopen', '🗃 Archive'); kArchBtn.type = 'button'; kArchBtn.title = 'Open the archive: your albums of put-away cards'; kArchBtn.setAttribute('aria-label', 'Open the archive');
+let kArchM = null;
+const kArchN = () => kan.arch.reduce((n, a) => n + a.cards.length, 0);
+function kArchSync() { kArchBtn.textContent = '🗃 Archive' + (kan.arch.length ? ' (' + kArchN() + ')' : ''); }
+function kTwoTap(btn, ask, fn) {   // the first tap asks "Sure?", the second does it; it relaxes after a few seconds
+  const lab = btn.textContent; let t = 0, armed = false;
+  btn.onclick = e => { e.stopPropagation(); if (!armed) { armed = true; btn.textContent = ask; btn.classList.add('arm'); t = setTimeout(() => { armed = false; btn.textContent = lab; btn.classList.remove('arm'); }, 3500); return; } clearTimeout(t); fn(); };
+}
+function kArchive(c, aid, newName) {
+  let a = aid && kan.arch.find(x => x.id === aid);
+  if (!a) { a = { id: kid(), name: String(newName || '').trim().slice(0, 60) || 'Album', cards: [], at: Date.now() }; kan.arch.push(a); }
+  kan.cards = kan.cards.filter(z => z !== c); a.cards.push(kclean(c)); closeKan(); saveKan(); kanRender(); build(); kArchRender();
+}
+function kArchRestore(a, c) {
+  a.cards = a.cards.filter(z => z !== c); const cc = kclean(c); if (kan.cards.some(z => z.id === cc.id)) cc.id = kid(); kan.cards.push(cc); saveKan(); kanRender(); build(); kArchRender();
+}
+function kArchClose() { if (!kArchM) return; const m = kArchM; kArchM = null; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
+function kArchRender() {
+  kArchSync(); if (!kArchM) return; const pan = kArchM.firstChild, keep = pan.scrollTop;
+  const xb = h('button', 'kclose', '×'); xb.type = 'button'; xb.setAttribute('aria-label', 'Close the archive'); xb.onclick = kArchClose;
+  const ni = h('input', 'kin'), nb = h('button', 'add sm2', '＋ New album'); ni.type = 'text'; ni.maxLength = 60; ni.placeholder = 'Album name'; ni.setAttribute('aria-label', 'New album name'); nb.type = 'button';
+  const mk = () => { const v = ni.value.trim(); if (!v) { ni.focus(); return; } kan.arch.push({ id: kid(), name: v.slice(0, 60), cards: [], at: Date.now() }); saveKan(); kArchRender(); };
+  nb.onclick = mk; ni.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); mk(); } e.stopPropagation(); };
+  const kids = [h('div', 'kphd', null, h('div', 'kt', '🗃 Archive'), xb), h('div', 'karow', null, ni, nb)];
+  if (!kan.arch.length) kids.push(h('p', 'knote', 'No albums yet. Open a card and tap the 🗃 in its top corner to put it in an album, or make an empty album above.'));
+  kan.arch.forEach(a => {
+    const nm = h('input', 'kin kalnm'); nm.type = 'text'; nm.maxLength = 60; nm.value = a.name; nm.setAttribute('aria-label', 'Album name'); nm.onchange = () => { a.name = nm.value.trim().slice(0, 60) || 'Album'; nm.value = a.name; saveKan(); }; nm.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } e.stopPropagation(); };
+    const dl = h('button', 'kdel kalx', '🗑'); dl.type = 'button'; dl.title = 'Delete this album' + (a.cards.length ? ' and its ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : ''); dl.setAttribute('aria-label', 'Delete the album ' + a.name);
+    dl.style.width = 'auto'; dl.style.padding = '0 8px'; kTwoTap(dl, 'Delete album' + (a.cards.length ? ' + ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : '') + '?', () => { kan.arch = kan.arch.filter(z => z !== a); saveKan(); kArchRender(); });
+    const box = h('div', 'kalb', null, h('div', 'karow', null, nm, h('span', 'ksub', a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's')), dl));
+    if (!a.cards.length) box.append(h('p', 'knote', 'Empty.'));
+    a.cards.forEach(c => {
+      const rs = h('button', 'add sm2', '↩ Restore'), rm = h('button', 'kdel', '×'); rs.type = rm.type = 'button'; rs.title = 'Put it back on the board'; rm.title = 'Delete this card for good'; rm.setAttribute('aria-label', 'Delete the card ' + c.title); rm.style.width = 'auto'; rm.style.padding = '0 8px';
+      rs.onclick = () => kArchRestore(a, c); kTwoTap(rm, 'Delete?', () => { a.cards = a.cards.filter(z => z !== c); saveKan(); kArchRender(); });
+      const dd = kdd(c, Date.now()), row = h('div', 'kacard', null, h('div', 'kacm', null, h('div', 'kt md'), h('div', 'kdt', kcat(c.cat).label + (dd ? ' · due ' + kdatew(dd) : ''))), rs, rm); row.style.setProperty('--kc', kcat(c.cat).color);
+      row.firstChild.firstChild.replaceChildren(...mdParse(c.title || 'Untitled')); box.append(row);
+    });
+    kids.push(box);
+  });
+  pan.replaceChildren(...kids); pan.scrollTop = keep;
+}
+function kArchOpen() {
+  if (kArchM) return; const m = h('div', 'kmod'), pan = h('div', 'kpan karch'); m.append(pan); kArchM = m; m.tabIndex = -1; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Archive'); pan.style.setProperty('--kc', '#8ea0d8');
+  m.addEventListener('pointerdown', e => { if (e.target === m) kArchClose(); }); m.addEventListener('keydown', e => { if (e.key === 'Escape') kArchClose(); });
+  shell.append(m); kArchRender(); m.focus(); requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('open')));
+}
+kArchBtn.onclick = kArchOpen; kArchSync();
+function kArchPicker(c) {   // the album chooser that opens from the 🗃 in a card's top corner
+  const box = h('div', 'kalpick'), ni = h('input', 'kin'), nb = h('button', 'add sm2', 'Create & archive'); ni.type = 'text'; ni.maxLength = 60; ni.placeholder = 'New album name'; ni.setAttribute('aria-label', 'New album name'); nb.type = 'button';
+  box.append(h('div', 'kchead', null, h('span', null, '🗃 Put this card in an album')));
+  kan.arch.forEach(a => { const b = h('button', 'add sm2 kalopt', '📁 ' + a.name + ' · ' + a.cards.length); b.type = 'button'; b.onclick = () => kArchive(c, a.id); box.append(b); });
+  const go = () => kArchive(c, null, ni.value || 'Album'); nb.onclick = go; ni.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } e.stopPropagation(); };
+  box.append(h('div', 'karow', null, ni, nb)); return box;
+}
 function kanRender() {
+  kArchSync();
   kanRefs = []; kanDerived();   // the numbers are worked out first, so every card on the board shows its current #
   kSecs.forEach(s => { const cards = kSortD(s.cat.id); s.cnt.textContent = cards.length; const nodes = cards.map(kCard); kDel.filter(d => d.cat === s.cat.id).sort((a, b) => a.idx - b.idx).forEach(d => nodes.splice(Math.min(d.idx, nodes.length), 0, kDelRow(d))); s.list.replaceChildren(...nodes, s.tpl); });
   kdAll.style.display = kDel.length ? '' : 'none'; kdAll.textContent = '↶ Undo ' + (kDel.length === 1 ? 'the card deletion' : 'all ' + kDel.length + ' card deletions');
@@ -1745,7 +1896,7 @@ function openKan(id) {
   const col = () => pan.style.setProperty('--kc', kcat(c.cat).color); col();
   const sync = () => { saveKan(); kanRender(); build(); };
   const ti = mdArrow(h('input', 'kin kti')); ti.type = 'text'; ti.maxLength = 120; ti.value = c.title; ti.setAttribute('aria-label', 'Card text'); ti.onchange = () => { c.title = ti.value.trim() || 'Untitled'; ti.value = c.title; sync(); };
-  const ci = mdArrow(h('input', 'kin kcapin')); ci.type = 'text'; ci.maxLength = 160; ci.value = c.cap || ''; ci.placeholder = 'Caption (optional): a small line under the title'; ci.setAttribute('aria-label', 'Card caption'); ci.onchange = () => { c.cap = ci.value.trim(); sync(); };
+  const ci = kWrapTa(mdArrow(h('textarea', 'kin kcapin'))); ci.maxLength = 160; ci.value = c.cap || ''; ci.placeholder = 'Caption (optional): a small line under the title'; ci.setAttribute('aria-label', 'Card caption'); ci.onchange = () => { c.cap = ci.value.trim(); sync(); };
   const xb = h('button', 'kclose', '×'); xb.type = 'button'; xb.setAttribute('aria-label', 'Close'); xb.onclick = closeKan;
   const sel = h('select', 'kin'); KCATS.forEach(k => { const o = h('option', null, k.name); o.value = k.id; sel.append(o); }); sel.value = c.cat; sel.setAttribute('aria-label', 'Category');
   const kPopSync = (fn, closeOnDone) => { const was = c.cat; kFlight(c, () => { fn(); sync(); }); sel.value = c.cat; col(); if (closeOnDone && c.cat === 'done' && was !== 'done') { closeKan(); return; } renderList(); showMode(); showAuto(); };   // a card that lands in Done closes this pop-up so you can watch it fly there
@@ -1835,7 +1986,7 @@ function openKan(id) {
     const due = h('button', 'kdueat' + (it.time || it.date ? '' : ' none'), it.time || it.date ? (it.time ? '⏰ due at ' + ktime(it.time) : '⏰ end of day') + (it.date ? ' · 📅 ' + kdatew(it.date) : '') : '+ due time / date'); due.type = 'button';
     due.setAttribute('aria-label', it.time || it.date ? 'Change the due date and time' : 'Add a due date or time');
     const bf = h('div', 'kfill'), brem = h('span', 'kclr'), bw = h('div', 'kitb', null, h('div', 'kbar', null, bf), brem);   // the due time with its progress bar beside it
-    const cp = mdArrow(h('input', 'kin kitcap')); cp.type = 'text'; cp.maxLength = 160; cp.value = it.cap || ''; cp.placeholder = 'Caption (optional)'; cp.setAttribute('aria-label', 'Item caption'); cp.onchange = () => { it.cap = cp.value.trim(); cp.value = it.cap; sync(); }; cp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cp.blur(); } });
+    const cp = kWrapTa(mdArrow(h('textarea', 'kin kitcap'))); cp.maxLength = 160; cp.value = it.cap || ''; cp.placeholder = 'Caption (optional)'; cp.setAttribute('aria-label', 'Item caption'); cp.onchange = () => { it.cap = cp.value.trim(); cp.value = it.cap; sync(); }; cp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cp.blur(); } });
     const body = h('div', 'kbody', null, tx, cp, h('div', 'kitr', null, due, ...(it.time || it.date ? [bw] : []))); if (it.time || it.date) kanPop.push({ it, f: bf, rem: brem, g: bw });
     cb.onchange = () => { it.done = cb.checked; it.dat = cb.checked ? Date.now() : 0; kPopSettle(); };
     tx.oninput = () => grow(tx);
@@ -1894,7 +2045,8 @@ function openKan(id) {
   const conf = h('div', 'conf', null, h('span', null, 'Delete this card and its checklist?'), yes, no); conf.style.display = 'none'; del.style.marginTop = '12px';
   del.onclick = () => { del.style.display = 'none'; conf.style.display = 'flex'; }; no.onclick = () => { conf.style.display = 'none'; del.style.display = ''; };
   yes.onclick = () => { kDel.push({ c, cat: c.cat, idx: Math.max(0, kSortD(c.cat).indexOf(c)) }); kan.cards = kan.cards.filter(z => z !== c); closeKan(); sync(); };
-  pan.append(h('div', 'kphd', null, ti, xb), ci, h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fNote, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), aoRow, qk, repSw.lab, repNote,
+  const ab = h('button', 'kclose karchb', '🗃'); ab.type = 'button'; ab.title = 'Put this card in an archive album'; ab.setAttribute('aria-label', 'Archive this card'); ab.setAttribute('aria-expanded', 'false'); const apk = kArchPicker(c); apk.style.display = 'none'; ab.onclick = () => { const on = apk.style.display === 'none'; apk.style.display = on ? '' : 'none'; ab.setAttribute('aria-expanded', String(on)); };
+  pan.append(h('div', 'kphd', null, ti, ab, xb), apk, ci, h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fNote, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), aoRow, qk, repSw.lab, repNote,
     tuSw.lab, remSw.lab, h('div', 'kchead', null, h('span', null, '🏷 Tags'), tagCnt), tagSel, tagDD, h('div', 'kchead', null, h('span', null, '☑ Checklist'), psub), h('div', 'kpr', null, ptxt, pbar), list, kundo, addWrap, del, conf);
   renderList(); renderTags(); showMode(); showAuto();
   m.addEventListener('keydown', e => { if (e.key === 'Escape') closeKan(); });
@@ -1907,11 +2059,15 @@ function openKan(id) {
 // ---- the two faces of the box
 // ---------- switch the dots and LIVE badges on or off (for a calmer view) ----------
 let ind = true; try { ind = GM_getValue('ind', true) !== false; } catch (e) {}
-const indSw = mkSw('Show the dots & LIVE badges (Time until)', true), indRow = h('div', 'indrow', null, indSw.lab); setSw(indSw.i, ind);
+let uMute = false; try { uMute = GM_getValue('uMute', false) === true; } catch (e) {}   /* the small switch beside the dots & LIVE badges: no Time until sounds */
+const indSw = mkSw('Show the dots & LIVE badges (Time until)', true), uMuteSw = mkSw('🔇 Silence sounds', true), indRow = h('div', 'indrow', null, indSw.lab, uMuteSw.lab); setSw(indSw.i, ind);
 function applyInd(v) { ind = !!v; setSw(indSw.i, ind); shell.classList.toggle('noind', !ind); try { GM_setValue('ind', ind); } catch (e) {} }
 indSw.i.onchange = () => applyInd(indSw.i.checked);
+uMuteSw.lab.title = 'Silence the Time until sounds (the countdown beeps and your files) until you switch this off'; uMuteSw.i.setAttribute('aria-label', 'Silence the Time until sounds');
+setSw(uMuteSw.i, uMute);
+uMuteSw.i.onchange = () => { uMute = uMuteSw.i.checked; try { GM_setValue('uMute', uMute); } catch (e) {} if (uMute) { try { sndSilence('until'); } catch (e) {} } };
 const timeSec = h('section', 'g', null, h('div', 'tuh', null, h('div', 'ttl', 'Time until'), planSw.lab), sndMkSil('until'), flipBtn, indRow, planBar, h('div', 'ctl', null, inp, addBtn), tIn, chipBox, undoBar, tl);
-const kanSec = h('section', 'g kan', null, flipBack, kMonth, kdAll, h('p', 'note', 'Tap a card to open its checklist.'), h('div', 'kopt', null, incSw.lab), ...kSecs.map(s => s.box)); kanSec.style.display = 'none';
+const kanSec = h('section', 'g kan', null, flipBack, kMonth, kArchBtn, kdAll, h('p', 'note', 'Tap a card to open its checklist.'), h('div', 'kopt', null, incSw.lab), h('div', 'kopt', null, dsdSw.lab), h('div', 'kopt', null, issSw.lab), ...kSecs.map(s => s.box)); kanSec.style.display = 'none';
 const flipBox = h('div', 'flip', null, timeSec, kanSec);
 function flipTo(side, instant) {   // the box turns over like a card
   kan.side = side; saveKan();
@@ -2090,7 +2246,7 @@ function miniRender() {
   const done = c.items.filter(x => x.done).length, total = c.items.length, pct = total ? Math.round(100 * done / total) : 0, pf = h('div', 'fill'); pf.style.width = pct + '%';
   const pt = h('span', 'mnpt', '☑ ' + (total ? pct + '% · ' + done + '/' + total + ' done' : 'no checklist items yet'));   // checklist: percentage and how many of the total
   const ipf = h('div', 'fill'), ipt = h('span', 'mnpt'), ipb = h('div', 'mnprog', null, h('div', 'bar', null, ipf), ipt); ipb.style.display = 'none';   // interval: shown only for a card with an interval due date
-  miniRefs.ip = { box: ipb, f: ipf, t: ipt };
+  miniRefs.ip = { box: ipb, f: ipf, t: ipt }; miniRefs.pf = pf;
   const cl = h('div', 'mncl'), dtl = h('div', 'mncl', kdtText(c)), head = h('div', 'mnch', null, (() => { const e = h('div', 'mnct md'); e.replaceChildren(...(r.t.kno ? [kpill(r.t)] : []), ...mdParse(c.title || 'Untitled')); return e; })(), arr); head.style.setProperty('--mc', kcat(c.cat).color);   // dtl: the card's due date / interval
   miniRefs.c = c; miniRefs.cl = cl; miniRefs.dt = dtl;
   const list = h('div', 'mnlist'), shown = coll ? c.items.filter(x => (x.time || x.date) && pins.has(x.id)) : c.items;
@@ -2135,13 +2291,16 @@ function mnPsSet(el, txt) {   // the words 'stopped' / 'paused' in the small win
   if (el._mt === txt) return; el._mt = txt; const m = /^(.*?)(Stopped(?= at)| · paused| · stopped)(.*)$/.exec(txt); if (!m) { el.textContent = txt; return; }
   const sp = h('span', 'mnps', m[2]); el.replaceChildren(m[1], sp, m[3]);
 }
+function mnGrad(dst, src) {   // the small window's bar wears exactly the gradient the same bar shows in Time until (read from the live bar, so frozen/paused/Sky/Black all match)
+  if (!dst || !src) return; try { const g = getComputedStyle(src).backgroundImage; if (g && g !== 'none' && dst._mg !== g) { dst._mg = g; dst.style.backgroundImage = g; } } catch (e) {}
+}
 function miniTick() {
   const m = miniRefs; if (!m) return; miniBackSync();
   mnPk.textContent = m.prev ? miniLine(m.prev, '▲') : ''; mnPkB.textContent = m.next ? miniLine(m.next, '▼') : '';
   if (m.t) {
     const r = m.r, x = m.t;
     x.cdM.textContent = r.cdMain.textContent; x.cdS.textContent = r.cdSup.textContent; x.cdS.style.display = r.cdSup.style.display;
-    x.cd.className = 'mncd' + r.cd.className.slice(2); x.fill.style.width = r.f.style.width;
+    x.cd.className = 'mncd' + r.cd.className.slice(2); x.fill.style.width = r.f.style.width; mnGrad(x.fill, r.f);
   } else if (m.a) {
     const x = m.a;
     if (x.al) {
@@ -2150,7 +2309,7 @@ function miniTick() {
       x.endEl.textContent = alEnd.textContent;
       x.cdM.textContent = lap ? alLapMain.textContent : alTime.textContent; x.cdS.textContent = alLapSup.textContent; x.cdS.style.display = lap ? alLapSup.style.display : 'none';
       x.cd.className = 'mncd' + (lap ? ' lap' + (alLap.classList.contains('over') ? ' over' : '') : alarm.done ? ' ring' : '');
-      x.fill.style.width = alFill.style.width; x.lens.textContent = alCap.textContent;
+      x.fill.style.width = alFill.style.width; mnGrad(x.fill, alFill); x.lens.textContent = alCap.textContent;
     } else {
       const s = pm.session; if (!s) return;
       const cls = pmTime.className;
@@ -2160,17 +2319,17 @@ function miniTick() {
       x.head.classList.toggle('pmtly', pmTlOver(s));
       x.cdM.textContent = pmTMain.textContent; x.cdM.classList.toggle('mnps', pmTMain.textContent === 'Stopped'); const supOn = pmTSup.style.display !== 'none'; x.cdS.textContent = supOn ? pmTSup.textContent : '\u00a0'; x.cdS.style.display = ''; x.cdS.style.visibility = supOn ? '' : 'hidden';   // the small line under the countdown keeps its place even when empty, so the pomodoro card never changes height
       x.cd.className = 'mncd' + (cls.includes('lapc') ? ' lap' + (cls.includes('over') ? ' over' : '') : cls.includes('ring') ? ' ring' : '');
-      x.fill.style.width = s.cur ? pmFill.style.width : '100%';
+      x.fill.style.width = s.cur ? pmFill.style.width : '100%'; mnGrad(x.fill, pmFill);
       x.lens.textContent = 'Lasts ' + lenWords(s.cur ? s.cur.dur : s.lastDur || 0);
       if (x.work) { const ot = post ? '' : (pmOt.style.display === 'none' ? '' : pmOt.textContent), wk = pmShow ? pmWork.textContent : ''; x.work.style.whiteSpace = 'pre-line'; x.work.textContent = wk + (wk && ot ? ' · ' : '') + ot; x.work.style.display = 'none'; x.tipTxt = (post ? otTxt + '\n' : '') + x.work.textContent; if (x.tip && x.tipOn) { x.tip.textContent = x.tipTxt; x.tip.style.display = x.tipTxt ? '' : 'none'; } }   // the hover note is drawn by the page and rewritten every tick, so it stays up while the numbers change (a native tooltip vanishes each time its text changes)   // started / worked so far / session length, same as the full window
     }
   } else if (m.c) {
     const ref = kanRefs.find(z => z.c === m.c);
     if (ref) {
-      if (m.dt) m.dt.textContent = ref.dt.textContent;
+      if (m.dt) m.dt.textContent = ref.dt.textContent; if (m.pf) mnGrad(m.pf, ref.pf);
       m.cl.textContent = [ref.dd.textContent, ref.tmr.style.display === 'none' ? '' : ref.tmr.textContent, ref.ov.textContent, ref.elp.textContent].filter(Boolean).join(' · ');
-      if (m.ip) { const on = ref.ip.box.style.display !== 'none'; m.ip.box.style.display = on ? '' : 'none'; if (on) { m.ip.f.style.width = ref.ip.f.style.width; m.ip.t.textContent = '📅 ' + ref.ip.t.textContent; } }   // the interval bar and its percentage
-      m.items.forEach(x => { const y = ref.its.find(z => z.it === x.it); if (y) { x.rem.textContent = y.rem.textContent; x.f.style.width = y.f.style.width; } });
+      if (m.ip) { const on = ref.ip.box.style.display !== 'none'; m.ip.box.style.display = on ? '' : 'none'; if (on) { m.ip.f.style.width = ref.ip.f.style.width; mnGrad(m.ip.f, ref.ip.f); m.ip.t.textContent = '📅 ' + ref.ip.t.textContent; } }   // the interval bar and its percentage
+      m.items.forEach(x => { const y = ref.its.find(z => z.it === x.it); if (y) { x.rem.textContent = y.rem.textContent; x.f.style.width = y.f.style.width; mnGrad(x.f, y.f); } });
     }
   }
 }
@@ -2502,6 +2661,7 @@ addEventListener('focus', wakeUp); addEventListener('pageshow', wakeUp);
 try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}   // desktop app: Electron lets sound start without a click, so beeps work even if you never touched the window since Windows started it
 function beep(n = 1) {                                 // the Time until beep: loud (about double the alarm ring), n rounds
   try {
+    if (uMute) return;
     if (Date.now() - (+GM_getValue('lock', 0)) < 5000) return;
     sndCycNext('until');
     if (sndIsFile('until')) { sndFilePlay('until', true); GM_setValue('lock', Date.now()); return; }
