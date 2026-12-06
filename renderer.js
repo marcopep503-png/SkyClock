@@ -932,7 +932,8 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .mnit{display:flex;align-items:flex-start;gap:7px;padding:5px 0;border-top:1px solid rgba(255,255,255,.16);font-size:12px}
 .mnit input[type=checkbox]{flex:none;width:16px;height:16px;padding:0;margin-top:1px;accent-color:#7c83f0}
 .mnib{flex:1;min-width:0}
-.mncap{font-size:10.5px;opacity:.72;line-height:1.3;margin-top:1px;overflow-wrap:anywhere}
+.mncap{font-size:10.5px;opacity:.72;line-height:1.3;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* the small window shows a caption on one line, no wrap-around */
+.mncap .mdtex,.tcap .mdtex{white-space:nowrap;overflow-wrap:normal}
 .kit .kitcap{display:block;font-size:12px;line-height:1.3;padding:2px 5px;margin:-2px 0 0;border:1px solid transparent;background:transparent;color:#14173a;opacity:.78}
 .kit .kitcap::placeholder{opacity:.45}
 .kit .kitcap:focus{background:#fff;border-color:var(--kc);opacity:1}
