@@ -1596,8 +1596,8 @@ function kanDerived() {   // only the cards picked with the ⏱ button (or every
   kan.cards.forEach(c => {
     if (!(kan.inc || c.tu)) return;
     const col = kcat(c.cat).color, g = { c, sl: [] };
-    if (c.time) { const sl = kanSlot(c.id, c.time, (c.fz ? '✓ ' : '') + '🗂 ' + c.title + (kdd(c) ? ' · due ' + kdatew(kdd(c)) : ''), col); sl.frz = c.fz || 0; sl.kcap = c.cap || ''; out.push(sl); g.sl.push(sl); }   // frz: its countdown stands still while the card is complete
-    c.items.forEach(it => { if (!it.time) return; if (it.done && !it.dat) it.dat = Date.now(); const sl = kanSlot(c.id + ':' + it.id, it.time, (it.done ? '✓ ' : '☑ ') + it.text + ' · ' + c.title, col); sl.frz = it.done ? it.dat : 0; sl.kcap = it.cap || ''; out.push(sl); g.sl.push(sl); });   // a checked item or a completed card stays listed with its bar frozen where it was
+    if (c.time) { const sl = kanSlot(c.id, c.time, (c.fz ? '✓ ' : '') + '🗂 ' + c.title + (kdd(c) ? ' · due ' + kdatew(kdd(c)) : ''), col); sl.frz = c.fz || 0; sl.kcap = c.cap || ''; sl.kdate = kmode(c) === 'date' || kmode(c) === 'interval' ? kdd(c) || '' : ''; out.push(sl); g.sl.push(sl); }   // frz: its countdown stands still while the card is complete
+    c.items.forEach(it => { if (!it.time) return; if (it.done && !it.dat) it.dat = Date.now(); const sl = kanSlot(c.id + ':' + it.id, it.time, (it.done ? '✓ ' : '☑ ') + it.text + ' · ' + c.title, col); sl.frz = it.done ? it.dat : 0; sl.kcap = it.cap || ''; sl.kdate = it.date || ''; out.push(sl); g.sl.push(sl); });   // a checked item or a completed card stays listed with its bar frozen where it was
     if (g.sl.length) groups.push(g);
   });
   // a number for every card within its colour, in the order the cards come up in the list, so two cards of the same colour can never be mixed up (a card's checklist items carry their card's number)
@@ -2485,7 +2485,7 @@ function build() {
     };
     if (t.kan) { x.textContent = '🗂'; x.title = 'From your Kanban board: tap to open it'; x.setAttribute('aria-label', 'Open the Kanban board'); x.onclick = () => kanGoto(t.id); tt.onclick = null; tt.classList.add('nokan'); row.classList.add('tkan'); row.style.setProperty('--kc', t.col || '#8ea0d8'); }   // a slot that comes from the Kanban
     ok.onclick = () => { const e = rows.find(z => z.t === t); if (e && e.os) { t.ack = e.os; save(); } };   // acknowledge: back to the normal countdown
-    rows.push({ t, cd, cdMain, cdSup, f, row, ok, sw, chips, chipRow, tr1, chipT: 0, os: 0, last: NaN, p: 0, first: true });
+    rows.push({ t, tsp, cd, cdMain, cdSup, f, row, ok, sw, chips, chipRow, tr1, chipT: 0, os: 0, last: NaN, p: 0, first: true });
     return row;
   }));
   if (miniOn) miniRender();
@@ -3694,6 +3694,7 @@ function tick() {
   rows.forEach(r => {
     const t = r.t, fz = t.kan && t.frz ? t.frz : 0, nx = fz || n, sx = fz ? sodOf(fz) : sod, nowS = Math.floor(nx / 1000);   // a complete Kanban card's row stands still at the moment it was completed
     kGrad(r.row, fz, true);   // a completed Kanban row keeps the gradient of its completion moment
+    if (r.tsp) { const it = !!(t.kan && t.kdate && kdiff(t.kdate, kdayStr(nx)) > 0); if (r.it !== it) { r.it = it; r.tsp.style.fontStyle = it ? 'italic' : ''; } }   // days have elapsed past its due date: the time it ends is shown in italics
     let d = t.v * 60 - sx; if (d < 0) d += 86400;
     const since = (86400 - d) % 86400, os = nowS - since;          // when this clock time last came round, in whole seconds
     const wrapped = !fz && !isNaN(r.last) && d > r.last + 5;
