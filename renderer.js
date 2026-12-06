@@ -1879,8 +1879,15 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
       kOver(c, nF, dd, tmr, ov); return;
     }
     if (ms == null) { if (kmode(c) === 'date') kOver(c, nF, dd, tmr, ov); else { dd.textContent = ''; tmr.style.display = 'none'; ov.textContent = ''; } return; }
-    const rem = ms - nF, a = Math.abs(rem), days = rem < 0 && kdd(c, nF) ? Math.max(0, kdiff(kdd(c, nF), dF)) : Math.floor(a / 864e5),   /* overdue: whole calendar days since the due date (due the 3rd, today the 4th = 1) */ cyc = Math.floor(a % 864e5 / 1000);
-    dd.textContent = (rem < 0 && days ? '−' : '') + days + (days === 1 ? ' day' : ' days'); tmr.style.display = '';
+    const rem = ms - nF, a = Math.abs(rem), days = rem < 0 && kdd(c, nF) ? Math.max(0, kdiff(kdd(c, nF), dF)) : Math.floor(a / 864e5),   /* overdue: whole calendar days since the due date (due the 3rd, today the 4th = 1) */ cyc0 = Math.floor(a % 864e5 / 1000);
+    let cyc = cyc0, dayN = days;
+    const d0 = kdd(c, nF), calL = d0 && (kmode(c) === 'date' || kmode(c) === 'interval') ? kdiff(dF, d0) : 0;
+    if (rem >= 0 && calL > 0) {   // still days to go: the day count is the calendar days left (it drops at midnight, not when 24 hours pass), and the timer runs to the due time of day, like a checklist item; once today's time has passed it shows the time elapsed since it, and the countdown carries on to tomorrow's
+      const ts = c.time || '23:59', t0 = zonedMs(dF, ts), tn = nF >= t0 ? zonedMs(kaddDays(dF, 1), ts) : t0;
+      dayN = calL; cyc = Math.max(0, Math.floor((tn - nF) / 1000));
+      elp.textContent = nF >= t0 ? 'overdue ' + fmt(Math.floor((nF - t0) / 1000)) + ' since ' + (c.time ? ktime(c.time) : 'end of day') + ' · tracks again tomorrow' : '';
+    }
+    dd.textContent = (rem < 0 && dayN ? '−' : '') + dayN + (dayN === 1 ? ' day' : ' days'); tmr.style.display = '';
     tmr.textContent = p2(Math.floor(cyc / 3600)) + ':' + p2(Math.floor(cyc % 3600 / 60)) + ':' + p2(cyc % 60);
     ov.textContent = rem < 0 ? 'overdue' : kdd(c) === dF ? 'due today' : !kdd(c) ? 'daily' : ''; ov.className = 'kov' + (rem < 0 ? ' bad' : '');
     const st = kmode(c) === 'interval' && c.start ? kst(c) : null;
