@@ -2314,6 +2314,7 @@ function miniTick() {
     const r = m.r, x = m.t;
     x.cdM.textContent = r.cdMain.textContent; x.cdS.textContent = r.cdSup.textContent; x.cdS.style.display = r.cdSup.style.display;
     x.cd.className = 'mncd' + r.cd.className.slice(2); x.fill.style.width = r.f.style.width; mnGrad(x.fill, r.f);
+    { const lb = mnBody.querySelector('.mnlab'); if (lb && r.tsp && lb.style.fontStyle !== r.tsp.style.fontStyle) lb.style.fontStyle = r.tsp.style.fontStyle; }   // the end time is italic in the small window too, whenever days have elapsed past the due date
   } else if (m.a) {
     const x = m.a;
     if (x.al) {
