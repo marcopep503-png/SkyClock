@@ -1590,6 +1590,7 @@ const kanSlots = new Map();
 // the progress bar of a Kanban time on the Time until side keeps its place across refreshes and restarts: its span and start are saved
 const kanSpan = kan.sp; try { const v = JSON.parse(GM_getValue('kanspan', '{}')); if (v && typeof v === 'object') Object.keys(v).forEach(k => { if (!kanSpan[k]) kanSpan[k] = v[k]; }); } catch (e) {}   // (an earlier version kept these in their own entry)
 const saveSlot = t => { if (!t.kan) { save(); return; } kanSpan[t.id] = { v: t.v, span: t.span, dur0: t.dur0, armed: t.armed }; saveKan(); };
+const kDag = t => t && t.kan && String(t.id).includes(':') && t.kdate ? ' †' : '';   // † marks a checklist item that was given a due date of its own
 const kanSlot = (id, time, title, col) => { const v = +time.slice(0, 2) * 60 + +time.slice(3); let s = kanSlots.get(id); if (!s || s.v !== v) { s = { v, kan: true, el: false, id }; const st = kanSpan[id]; if (st && st.v === v && st.span) { s.span = st.span; s.dur0 = st.dur0; s.armed = st.armed; } kanSlots.set(id, s); } s.title = title; s.col = col; return s; };
 const kanNo = new Map();   // card id -> its colour number (the # beside it in the Time until list), kept so the card on the board can show the very same number
 function kanDerived() {   // only the cards picked with the ⏱ button (or every card, if that switch is on)
@@ -2199,7 +2200,7 @@ const miniSetEntry = en => { if (en.kind === 'row') miniSet(en.r.t); else miniSe
 const miniLine = (en, a) => {
   if (en.kind === 'alarm') return a + ' ⏰ Alarm · ' + (alLap.style.display !== 'none' ? alLapMain.textContent : alTime.textContent);
   if (en.kind === 'pomo') return a + ' 🍅 Pomodoro ' + (pm.session ? pm.session.n : '') + ' · ' + pmTMain.textContent;
-  const r = en.r; return a + ' ' + hl(Math.floor(r.t.v / 60), r.t.v % 60) + (r.t.title ? ' · ' + tLabel(r.t) : '') + ' · ' + r.cdMain.textContent;
+  const r = en.r; return a + ' ' + hl(Math.floor(r.t.v / 60), r.t.v % 60) + kDag(r.t) + (r.t.title ? ' · ' + tLabel(r.t) : '') + ' · ' + r.cdMain.textContent;
 };
 const miniBackOk = () => {   // is there still a countdown to go back to (it exists, and it is not the one on screen)?
   if (!miniBack) return false;
@@ -2249,7 +2250,7 @@ function miniRender() {
     const es = mkSw('Elapsed', true); miniSwSet('t' + (t.id || ''), es.i, !!t.el); es.i.onchange = () => { r.sw.i.checked = es.i.checked; r.sw.i.onchange(); };
     const ttl = h('div', 'mnttl md'); ttl.replaceChildren(...tNodes(t)); ttl.title = t.title ? tLabel(t) : ''; if (!t.title) ttl.style.display = 'none'; const tcp = t.kcap ? tCap(t) : null;
     miniRefs.t = { cdM, cdS, cd, fill };
-    mnBody.replaceChildren(h('div', 'mntop', null, h('div', 'mnl', null, h('div', 'mnlab', hl(Math.floor(t.v / 60), t.v % 60)), ttl, ...(tcp ? [tcp] : [])), cd), h('div', 'bar', null, fill), h('div', 'mnfoot', null, sndMkSil('until'), es.lab));
+    mnBody.replaceChildren(h('div', 'mntop', null, h('div', 'mnl', null, h('div', 'mnlab', hl(Math.floor(t.v / 60), t.v % 60) + kDag(t)), ttl, ...(tcp ? [tcp] : [])), cd), h('div', 'bar', null, fill), h('div', 'mnfoot', null, sndMkSil('until'), es.lab));
     return;
   }
   const [cid, iid] = String(r.t.id).split(':'), c = kan.cards.find(z => z.id === cid);
@@ -2453,7 +2454,7 @@ function build() {
     x.setAttribute('aria-label', 'Remove ' + (t.title ? tLabel(t) : l));
     const ok = h('button', 'x ok', '✓'); ok.title = 'Got it: hides this check, elapsed time keeps counting'; ok.setAttribute('aria-label', 'Done with ' + l); ok.style.display = 'none';
     // the time with its title under it; long titles are shortened with an ellipsis and hovering shows them in full
-    const tsp = planning && !t.kan ? mkTimeEdit(t) : h('span', null, l), tt = h('span', 'tt'), tr1 = h('div', 'trt', null, tsp, ...(planning && t.prev != null ? [h('span', 'tprev', 'was ' + hl(Math.floor(t.prev / 60), t.prev % 60) + (t.hist && t.hist.length > 1 ? ' · changed ' + t.hist.length + '×' : ''))] : [])), lblBox = h('div', 'tlb', null, tr1, tt, ...(t.kcap ? [tCap(t)] : []));
+    const tsp = planning && !t.kan ? mkTimeEdit(t) : h('span', null, l + kDag(t)), tt = h('span', 'tt'), tr1 = h('div', 'trt', null, tsp, ...(planning && t.prev != null ? [h('span', 'tprev', 'was ' + hl(Math.floor(t.prev / 60), t.prev % 60) + (t.hist && t.hist.length > 1 ? ' · changed ' + t.hist.length + '×' : ''))] : [])), lblBox = h('div', 'tlb', null, tr1, tt, ...(t.kcap ? [tCap(t)] : []));
     const showTitle = () => { tt.className = 'tt md' + (t.title ? '' : ' empty'); if (t.title) tt.replaceChildren(...tNodes(t)); else tt.textContent = 'add a title'; };   // the title is shown formatted (markdown); editing it shows the symbols
     showTitle();
     lblBox.addEventListener('mouseenter', () => { if (t.title) showTip(lblBox, tLabel(t)); });
