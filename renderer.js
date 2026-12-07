@@ -1361,7 +1361,7 @@ relGo.onclick = () => {
   if (!tIn.value.trim()) {
     const per = relPer(), pt = [Math.floor(per / 3600) && Math.floor(per / 3600) + 'h', Math.floor(per % 3600 / 60) && Math.floor(per % 3600 / 60) + 'm', per % 60 && per % 60 + 's'].filter(Boolean).join(' ');
     const t = relBase.value === 'now' ? null : relList[+relBase.value.slice(1)];
-    tIn.value = '⏱ ' + pt + (t ? (relDir.value === 'before' ? ' before ' : ' after ') + (t.title ? tLabel(t) : hl(Math.floor(t.v / 60), t.v % 60)) : ' from now');
+    tIn.value = '⏱ ' + pt + (t ? (relDir.value === 'before' ? ' before ' : ' after ') + (t.title ? tLabel(t) : hl(Math.floor(t.v / 60), t.v % 60)) : ' from now (' + hl(new Date().getHours(), new Date().getMinutes()) + ')');
   }
   addT(Math.floor(tg / 60), tg % 60); relFill();
 };
