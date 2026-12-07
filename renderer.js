@@ -206,6 +206,119 @@ const kWrapTa = el => {   /* a caption box that wraps its text onto more lines (
   el.addEventListener('input', fit); el.addEventListener('focus', fit); el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
   requestAnimationFrame(fit); setTimeout(fit, 60); setTimeout(fit, 400); return el;
 };
+/* ---------- descriptions: block-level markdown on top of the inline markdown ---------- */
+// # / ## / ### headers   - bullets   1. numbers   > quote   :: box   -# caption (small text)
+// inside every line: **bold** *italic* __underline__ ~~strike~~ ==highlight== `code`, and $LaTeX$ (the same inline markdown as the titles)
+const KD_BLK = /^(#{1,3} |-# |[-*] |\d+\. |>( |$)|:: |-{3,}\s*$)/;
+function kMdBlocks(src) {
+  const out = [], lines = String(src || '').replace(/\r/g, '').split('\n'); let i = 0;
+  const inl = (el, t) => { el.replaceChildren(...mdParse(t)); return el; };
+  const multi = (el, parts) => { const k = []; parts.forEach((t, n) => { if (n) k.push(document.createElement('br')); k.push(...mdParse(t)); }); el.replaceChildren(...k); return el; };
+  while (i < lines.length) {
+    const L = lines[i]; let m;
+    if (!L.trim()) { i++; continue; }
+    if ((m = /^(#{1,3}) (.*)$/.exec(L))) { out.push(inl(h('div', 'kdh kdh' + m[1].length), m[2])); i++; continue; }
+    if (/^-{3,}\s*$/.test(L)) { out.push(h('hr', 'kdhr')); i++; continue; }   // --- is a divider line
+    if (/^-# /.test(L)) { out.push(inl(h('div', 'kdcap'), L.slice(3))); i++; continue; }
+    if (/^[-*] /.test(L)) { const ul = h('ul', 'kdul'); while (i < lines.length && /^[-*] /.test(lines[i])) { ul.append(inl(h('li'), lines[i].slice(2))); i++; } out.push(ul); continue; }
+    if (/^\d+\. /.test(L)) { const ol = h('ol', 'kdol'); ol.start = parseInt(L, 10) || 1; while (i < lines.length && /^\d+\. /.test(lines[i])) { ol.append(inl(h('li'), lines[i].replace(/^\d+\. /, ''))); i++; } out.push(ol); continue; }
+    if (/^>( |$)/.test(L)) { const parts = []; while (i < lines.length && /^>( |$)/.test(lines[i])) { parts.push(lines[i].replace(/^> ?/, '')); i++; } out.push(multi(h('blockquote', 'kdq'), parts)); continue; }
+    if (/^:: /.test(L)) { const parts = []; while (i < lines.length && /^:: /.test(lines[i])) { parts.push(lines[i].slice(3)); i++; } out.push(multi(h('div', 'kdbox'), parts)); continue; }
+    const parts = []; while (i < lines.length && lines[i].trim() && !KD_BLK.test(lines[i])) { parts.push(lines[i]); i++; } out.push(multi(h('div', 'kdp'), parts));
+  }
+  return out;
+}
+const kDescBoard = c => { const m = kDescMain(c), n = c.descs.filter(x => x.text && x.text.trim()).length - 1, d = m.text, e = h('div', 'kdesc kdboard' + (d.length > 400 || d.split('\n').length > 8 ? ' long' : '')); if (m.pin) e.append(h('div', 'kdlabel', '📌 Main description')); e.append(...kMdBlocks(d)); if (n > 0) e.append(h('div', 'kdlabel', '+ ' + n + ' more description' + (n === 1 ? '' : 's') + ' inside')); return e; };   // the main description at the bottom of a card on the board (view only)
+function kDescOne(c, d, onChange) {
+  const wrap = h('div', 'kdesc'), view = h('div', 'kdview'), ta = h('textarea', 'kin kdta'), rib = h('div', 'kdrib'), hint = h('div', 'kdhint');
+  ta.rows = 3; ta.value = d.text || ''; ta.maxLength = 20000; ta.placeholder = 'Write a description… (use the ribbon or the keyboard shortcuts)'; ta.setAttribute('aria-label', 'Card description'); ta.spellcheck = true;
+  view.tabIndex = 0; view.setAttribute('role', 'button'); view.setAttribute('aria-label', 'Edit the description');
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(420, ta.scrollHeight + 2) + 'px'; };
+  const showView = () => { const tx = (d.text || '').trim(); view.classList.toggle('empty', !tx); if (tx) view.replaceChildren(...kMdBlocks(d.text)); else view.replaceChildren('Click to add a description…'); };
+  let st = 0; const keep = () => { d.text = ta.value.slice(0, 20000); clearTimeout(st); st = setTimeout(saveKan, 400); };
+  const repl = (a, b, text, sa, sb) => {   // replace a range through the editing command, so Ctrl+Z still undoes it
+    ta.focus(); ta.setSelectionRange(a, b); let ok = false; try { ok = document.execCommand('insertText', false, text); } catch (e) {}
+    if (!ok) { ta.setRangeText(text, a, b, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+    ta.setSelectionRange(sa, sb);
+  };
+  const wrapSel = mk => {
+    const v = ta.value, s = ta.selectionStart, e = ta.selectionEnd, sel = v.slice(s, e), n = mk.length, one = mk === '*';
+    if (sel.length >= 2 * n && sel.startsWith(mk) && sel.endsWith(mk) && !(one && (sel[1] === '*' || sel[sel.length - 2] === '*'))) return repl(s, e, sel.slice(n, -n), s, e - 2 * n);
+    if (s >= n && v.slice(s - n, s) === mk && v.slice(e, e + n) === mk && !(one && (v[s - 2] === '*' || v[e + 1] === '*'))) return repl(s - n, e + n, sel, s - n, e - n);
+    if (s === e && v.slice(e, e + n) === mk && !(one && v[e + 1] === '*')) { ta.setSelectionRange(e + n, e + n); return; }   // the same key again while typing inside the markers steps out past them
+    repl(s, e, mk + sel + mk, s + n, e + n);
+  };
+  const lineOp = fn => {
+    const v = ta.value, s = ta.selectionStart; let e = ta.selectionEnd; if (e > s && v[e - 1] === '\n') e--;
+    const ls = v.lastIndexOf('\n', s - 1) + 1; let le = v.indexOf('\n', e); if (le < 0) le = v.length;
+    const nl = fn(v.slice(ls, le).split('\n')).join('\n'); repl(ls, le, nl, nl.includes('\n') ? ls : ls + nl.length, ls + nl.length);   // one line: the caret stays at its end; several lines stay selected
+  };
+  const strip = l => l.replace(/^(#{1,3} |-# |[-*] |\d+\. |>( |$)|:: )/, '');
+  const block = (has, make) => lineOp(ls => { const one = ls.length === 1, live = one ? ls : ls.filter(l => l.trim()); const all = live.length && live.every(has); let k = 0; return ls.map(l => { if (!one && !l.trim()) return l; return all ? strip(l) : make(strip(l), ++k); }); });
+  const A = {
+    b: () => wrapSel('**'), i: () => wrapSel('*'), u: () => wrapSel('__'), s: () => wrapSel('~~'), hi: () => wrapSel('=='), code: () => wrapSel('`'),
+    h1: () => block(l => /^# /.test(l), l => '# ' + l), h2: () => block(l => /^## /.test(l), l => '## ' + l), h3: () => block(l => /^### /.test(l), l => '### ' + l),
+    ul: () => block(l => /^[-*] /.test(l), l => '- ' + l), ol: () => block(l => /^\d+\. /.test(l), (l, k) => k + '. ' + l),
+    hr: () => { const v = ta.value, s = ta.selectionStart, e = ta.selectionEnd, ls = v.lastIndexOf('\n', s - 1) + 1; let le = v.indexOf('\n', e); if (le < 0) le = v.length; if (!v.slice(ls, le).trim()) repl(ls, le, '---\n', ls + 4, ls + 4); else repl(le, le, '\n---\n', le + 5, le + 5); },
+    q: () => block(l => /^>( |$)/.test(l), l => '> ' + l), box: () => block(l => /^:: /.test(l), l => ':: ' + l), cap: () => block(l => /^-# /.test(l), l => '-# ' + l),
+  };
+  const BTN = [['b', '<b>B</b>', 'Bold (Ctrl+B)'], ['i', '<i>I</i>', 'Italic (Ctrl+I)'], ['u', '<u>U</u>', 'Underline (Ctrl+U)'], ['s', '<s>S</s>', 'Strikethrough (Ctrl+Shift+X)'], ['hi', '<mark>H</mark>', 'Highlight (Ctrl+Shift+H)'], ['code', '&lt;/&gt;', 'Code (Ctrl+`)'], null,
+    ['h1', 'H1', 'Header 1 (Ctrl+Alt+1)'], ['h2', 'H2', 'Header 2 (Ctrl+Alt+2)'], ['h3', 'H3', 'Header 3 (Ctrl+Alt+3)'], ['cap', 'Aa', 'Caption: small text (Ctrl+Shift+,)'], null,
+    ['ul', '•', 'Bullet list (Ctrl+Shift+8)'], ['ol', '1.', 'Numbered list (Ctrl+Shift+7)'], ['q', '❝', 'Quotation (Ctrl+Shift+9)'], ['box', '▭', 'Box text (Ctrl+Shift+B)'], ['hr', '―', 'Divider line (Ctrl+Enter)']];
+  BTN.forEach(x => { if (!x) { rib.append(h('span', 'kdsep')); return; } const b = h('button', 'kdb'); b.type = 'button'; b.innerHTML = x[1]; b.title = x[2]; b.setAttribute('aria-label', x[2]); b.addEventListener('mousedown', e => e.preventDefault()); b.onclick = () => A[x[0]](); rib.append(b); });
+  hint.textContent = 'Ctrl+B bold · Ctrl+I italic · Ctrl+U underline · Ctrl+Shift+X strike · Ctrl+Shift+H highlight · Ctrl+Alt+1/2/3 headers · Ctrl+Shift+8 bullets · Ctrl+Shift+7 numbers · Ctrl+Shift+9 quote · Ctrl+Shift+B box · Ctrl+Shift+, caption · Ctrl+Enter divider line · Esc closes the editor';
+  const KEYS = { plain: { KeyB: 'b', KeyI: 'i', KeyU: 'u', Backquote: 'code' }, shift: { KeyX: 's', KeyH: 'hi', Digit7: 'ol', Digit8: 'ul', Digit9: 'q', KeyB: 'box', Comma: 'cap' }, alt: { Digit1: 'h1', Digit2: 'h2', Digit3: 'h3' } };
+  ta.addEventListener('keydown', e => {
+    if (e.isComposing) return; e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); ta.blur(); return; }
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); A.hr(); return; }
+    if (mod) { const a = e.altKey ? (e.shiftKey ? null : KEYS.alt[e.code]) : e.shiftKey ? KEYS.shift[e.code] : KEYS.plain[e.code]; if (a) { e.preventDefault(); A[a](); return; } }
+    if (e.key === 'Enter' && !e.shiftKey && !mod && !e.altKey) {   // a list, quote or box carries on with the next line; an empty one ends it
+      const v = ta.value, s = ta.selectionStart, ls = v.lastIndexOf('\n', s - 1) + 1, line = v.slice(ls, s), m = /^(- |\* |\d+\. |> |:: )/.exec(line);
+      if (m && ta.selectionEnd === s) {
+        e.preventDefault(); if (line === m[1] || line.trim() === m[1].trim()) { repl(ls, s, '', ls, ls); return; }
+        const nx = /^\d+/.test(m[1]) ? (parseInt(m[1], 10) + 1) + '. ' : m[1]; repl(s, s, '\n' + nx, s + 1 + nx.length, s + 1 + nx.length);
+      }
+    }
+  });
+  ta.addEventListener('keyup', e => e.stopPropagation()); ta.addEventListener('keypress', e => e.stopPropagation());
+  ta.addEventListener('input', () => { fit(); keep(); });
+  let snap = ta.value, vvOn = false;
+  const center = () => { try { wrap.scrollIntoView({ block: 'center', inline: 'nearest', behavior: kReduce() ? 'auto' : 'smooth' }); } catch (e) {} };   // the description being edited sits in the middle of the screen
+  const onVv = () => { if (!wrap.isConnected) { try { visualViewport.removeEventListener('resize', onVv); } catch (e) {} return; } if (wrap.classList.contains('editing')) center(); };   // and stays there when a phone keyboard opens
+  const edit = () => { snap = ta.value; wrap.classList.add('editing'); fit(); try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); } try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+    requestAnimationFrame(center); setTimeout(center, 280); if (!vvOn && window.visualViewport) { vvOn = true; visualViewport.addEventListener('resize', onVv); } };
+  view.onclick = edit; view.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); edit(); } else e.stopPropagation(); });
+  wrap.addEventListener('focusout', e => {
+    if (e.relatedTarget && wrap.contains(e.relatedTarget)) return;
+    setTimeout(() => { const ar = wrap.getRootNode().activeElement; if (ar && wrap.contains(ar)) return; clearTimeout(st); d.text = ta.value.trim().slice(0, 20000); ta.value = d.text; if (d.text !== snap.trim()) d.edited = snap.trim() ? Date.now() : d.made; /* writing the first text is not an edit; only changing existing text is */ if (!d.text) { c.descs = c.descs.filter(z => z !== d); saveKan(); kanRender(); onChange(); return; } saveKan(); wrap.classList.remove('editing'); showView(); onChange(true); kanRender(); }, 0);
+  });
+  showView(); wrap.append(view, rib, ta, hint); wrap.edit = edit; return wrap;
+}
+const kDescMain = c => { const a = (c.descs || []).filter(d => d.text && d.text.trim()); return a.find(d => d.pin) || a[0] || null; };   // the main description: the pinned one, else the newest
+const kDescStamp = d => { const f = ms => { const x = new Date(ms); return x.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) + ', ' + hl(x.getHours(), x.getMinutes()); }; return 'Made ' + f(d.made) + (d.edited > d.made ? ' · Edited ' + f(d.edited) : ''); };
+function kDescEditor(c) {   // the card's descriptions: any number of them, each with its dates, one can be pinned as the main one
+  if (!Array.isArray(c.descs)) c.descs = [];
+  const sec = h('div', 'kdsec'), list = h('div', 'kdlist'), cnt = h('span', 'kdcnt'), add = h('button', 'add sm2', '＋ Add description'); add.type = 'button';
+  const ents = new Map();
+  const render = () => {
+    cnt.textContent = c.descs.length ? String(c.descs.length) : ''; ents.clear(); const anyPin = c.descs.some(z => z.pin);   // while one is pinned, only that one shows a pin (to unpin it)
+    list.replaceChildren(...[...c.descs.filter(d => d.pin), ...c.descs.filter(d => !d.pin)].map(d => {
+      const stamp = h('span', 'kdstamp', kDescStamp(d)), pin = h('button', 'kdpin' + (d.pin ? ' on' : ''), '📌'); pin.type = 'button';
+      pin.title = d.pin ? 'Pinned: this is the main description. Tap to unpin it.' : 'Pin it: make this the main description'; pin.setAttribute('aria-label', pin.title); pin.setAttribute('aria-pressed', String(!!d.pin));
+      pin.onclick = () => { const was = d.pin; c.descs.forEach(z => { z.pin = false; }); d.pin = !was; saveKan(); kanRender(); render(); };
+      const del = h('button', 'kdxd', '🗑'); del.type = 'button'; del.title = 'Delete this description'; del.setAttribute('aria-label', 'Delete this description');
+      kTwoTap(del, 'Delete?', () => { c.descs = c.descs.filter(z => z !== d); saveKan(); kanRender(); render(); });
+      const ed = kDescOne(c, d, soft => { if (soft) stamp.textContent = kDescStamp(d); else render(); }); ents.set(d, ed);
+      del.addEventListener('mousedown', e => e.preventDefault());   // keeps the editor focused while the delete button is used
+      return h('div', 'kdent' + (d.pin ? ' pinned' : ''), null, h('div', 'kdmeta', null, ...(d.pin || !anyPin ? [pin] : []), stamp, del), ed);
+    }));
+    add.disabled = c.descs.length >= 30;
+  };
+  add.onclick = () => { if (c.descs.length >= 30) return; const now = Date.now(), d = { id: kid(), text: '', made: now, edited: now, pin: false }; c.descs.unshift(d); render(); const ed = ents.get(d); if (ed) ed.edit(); };
+  render(); sec.append(h('div', 'kchead', null, h('span', null, '📝 Descriptions'), cnt), add, list); return sec;
+}
 const mdArrow = el => { el.addEventListener('input', e => { if (e.isComposing) return; const v = el.value; if (!v.includes('->')) return; const f = x => x.replace(/(?<!\\)->/g, '→'), pos = el.selectionStart; el.value = f(v); if (pos != null) { const q = f(v.slice(0, pos)).length; try { el.setSelectionRange(q, q); } catch (e2) {} } }); return el; };   // typing -> turns it into an arrow right away (a backslash before it keeps the two characters)
 function mdPlain(s) {   // the same text without the symbols (notifications, tooltips, screen-reader labels); spoilers stay hidden
   const box = document.createElement('div'); mdParse(s).forEach(n => box.append(n));
@@ -548,6 +661,40 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kacard .kaact{justify-content:flex-end;margin:2px 0 0}
 .karcv,.karcv:hover{cursor:default;transform:none;box-shadow:none}
 .karch .add{color:#14173a;background:#fff;border:1px solid rgba(20,23,58,.35)}
+.kdesc{margin:10px 0}
+.kdview{padding:8px 10px;border-radius:10px;border:1.5px dashed rgba(20,23,58,.3);background:rgba(255,255,255,.75);color:#14173a;cursor:text;min-height:1.6em;overflow-wrap:anywhere;font-size:13px;line-height:1.4}
+.kdview.empty{opacity:.6;font-style:italic}
+.kdview:focus-visible{outline:2px solid #3b4cc0}
+.kdta,.kdrib,.kdhint{display:none}
+.kdesc.editing .kdview{display:none}
+.kdesc.editing .kdta{display:block;width:100%;box-sizing:border-box;resize:none;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px;line-height:1.4;min-height:4.6em;margin-top:0;border-top-left-radius:0;border-top-right-radius:0}
+.kdesc.editing .kdrib{display:flex;flex-wrap:wrap;gap:3px;align-items:center;padding:5px;border-radius:10px 10px 0 0;border:1.5px solid rgba(20,23,58,.3);border-bottom:0;background:#e9edff}
+.kdesc.editing .kdhint{display:block;margin-top:4px;font-size:10.5px;opacity:.7;line-height:1.35;color:#14173a}
+.kdb{min-width:30px;height:28px;padding:0 6px;border-radius:7px;border:1px solid rgba(20,23,58,.3);background:#fff;color:#14173a;font:inherit;font-size:13px;cursor:pointer}
+.kdb:hover,.kdb:focus-visible{background:#dfe5ff}
+.kdsep{width:1px;height:20px;background:rgba(20,23,58,.25);margin:0 3px}
+.kdh{font-weight:800;margin:6px 0 2px;line-height:1.25}.kdh1{font-size:1.35em}.kdh2{font-size:1.18em}.kdh3{font-size:1.05em;opacity:.9}
+.kdp{margin:3px 0}
+.kdhr{border:0;border-top:1.5px solid rgba(20,23,58,.35);margin:8px 0}
+.kdcap{font-size:.8em;opacity:.7;margin:3px 0}
+.kdul,.kdol{margin:3px 0;padding-left:1.4em}
+.kdq{margin:5px 0;padding:2px 10px;border-left:3px solid var(--kc,#8ea0d8);opacity:.88;font-style:italic}
+.kdbox{margin:5px 0;padding:6px 9px;border-radius:8px;border:1.5px solid var(--kc,#8ea0d8);background:rgba(142,160,216,.18)}
+.kdboard{margin-top:8px;padding-top:6px;border-top:1px dashed rgba(20,23,58,.3);font-size:12px;line-height:1.35;color:#14173a;overflow:hidden;max-height:12em;overflow-wrap:anywhere}
+.kdboard.long{-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+.kdsec .kdesc{margin:4px 0}
+.kdent{margin:8px 0;padding:6px;border-radius:10px;border:1.5px solid rgba(20,23,58,.2);background:rgba(255,255,255,.5)}
+.kdent.pinned{border-color:#d9a400;box-shadow:0 0 0 2px rgba(217,164,0,.25)}
+.kdmeta{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.kdstamp{flex:1;min-width:0;font-size:10.5px;opacity:.75;color:#14173a;line-height:1.3}
+.kdpin,.kdxd{border:1px solid rgba(20,23,58,.3);background:#fff;border-radius:7px;height:26px;min-width:28px;cursor:pointer;font-size:13px;padding:0 6px;color:#14173a;filter:grayscale(1);opacity:.7}
+.kdpin.on{filter:none;opacity:1;background:#fff3c4;border-color:#d9a400}
+.kdxd.arm{background:#b3122a;color:#fff;filter:none;opacity:1;font-size:12px}
+.kdcnt{font-size:11px;opacity:.7}
+.kdsec:has(.kdesc.editing){padding-bottom:45vh}   /* room below, so even the last description can be scrolled to the middle */
+.kdxd{display:none}
+.kdent:has(.kdesc.editing) .kdxd{display:inline-block}   /* the delete button only shows while you are editing that description */
+.kdlabel{font-size:10.5px;opacity:.7;margin-bottom:2px}
 .kdall{width:100%;margin:6px 0}
 .kdel2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;padding:8px 10px;border:1.5px dashed var(--kc);border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;text-shadow:none;color:#fff}
 .kdel2 button{flex:none;padding:3px 12px;border-radius:99px;background:var(--kc);color:#14173a;font-weight:700;font-size:11px;border:0}
@@ -1489,7 +1636,7 @@ const kid = () => Math.random().toString(36).slice(2, 9);
 const KTAGS = [["🏠 Home", ["🧹 Cleaning", "🧺 Laundry", "🍽️ Dishes", "🛏️ Bedroom", "🛁 Bathroom", "🍳 Kitchen", "🛋️ Living room", "🔧 Repairs", "🪴 Houseplants", "🗑️ Trash & recycling", "📦 Decluttering", "🛒 Groceries", "💡 Utilities", "🔑 Rent & mortgage", "🪟 Windows", "🧯 Safety checks"]], ["💪 Health & fitness", ["🏃 Running", "🏋️ Strength", "🧘 Yoga", "🚶 Walking", "🚴 Cycling", "🏊 Swimming", "🥗 Healthy eating", "💧 Hydration", "😴 Sleep", "💊 Medication", "🩺 Doctor", "🦷 Dentist", "👁️ Eye care", "🧠 Mental health", "🤸 Stretching", "⚖️ Weight goals"]], ["💼 Work", ["📧 Email", "📞 Calls", "📅 Meetings", "📝 Reports", "📊 Spreadsheets", "🧑‍💻 Coding", "🎯 Goals", "🚀 Projects", "🤝 Clients", "📈 Planning", "🗂️ Filing", "⏰ Deadlines", "🧾 Invoices", "🎤 Presentations", "🧑‍🏫 Training", "🔍 Research"]], ["🎓 School & learning", ["📚 Studying", "✏️ Homework", "📖 Reading", "🧪 Science", "🧮 Math", "🌍 Languages", "🎒 School", "🏫 Class", "📝 Exams", "🔬 Lab work", "🎓 Degree", "💭 Ideas", "🖊️ Essays", "🃏 Flashcards", "🎧 Lectures", "👩‍🏫 Tutoring"]], ["💰 Money", ["💵 Budget", "🏦 Banking", "💳 Credit cards", "🧾 Bills", "📉 Debt", "💹 Investing", "🐷 Savings", "🧮 Taxes", "🛡️ Insurance", "🛍️ Shopping", "🏷️ Sales & deals", "🪙 Side income", "🎁 Donations", "📒 Expenses"]], ["👨‍👩‍👧 Family", ["👶 Kids", "👴 Parents", "🍼 Baby", "🎂 Birthdays", "💞 Partner", "🏡 Family time", "📱 Check-ins", "🧸 Playdates", "🚌 School run", "🎁 Gifts", "👵 Grandparents", "🧑‍🍼 Childcare"]], ["👫 Friends & community", ["🍻 Hangouts", "☎️ Catch up", "💌 Thank-you notes", "🎉 Parties", "🤗 Support a friend", "🗓️ Plans", "🫶 Volunteering", "🗣️ Community", "🏘️ Neighbors", "🤝 Networking"]], ["🐾 Pets", ["🐕 Dog", "🐈 Cat", "🐠 Fish", "🦜 Birds", "🐇 Small pets", "🦴 Pet food", "🧼 Grooming", "💉 Vet", "🦮 Dog walks", "🐴 Horses", "🪣 Litter & cages"]], ["🍎 Food & cooking", ["🥘 Meal prep", "🍲 Cooking", "🥪 Lunch", "🥞 Breakfast", "🍝 Dinner", "🍰 Baking", "🥦 Produce", "🧊 Pantry", "📋 Meal plan", "☕ Coffee", "🍷 Dining out", "🥤 Smoothies", "🍱 Packed lunches"]], ["✈️ Travel", ["✈️ Flights", "🧳 Packing", "🏨 Hotels", "🗺️ Itinerary", "🚗 Road trip", "🛂 Passport & docs", "🏖️ Vacation", "🏕️ Camping", "🥾 Hiking", "📸 Trip photos", "🚆 Trains & buses", "🎟️ Tickets"]], ["🚗 Car & errands", ["🚗 Car care", "⛽ Gas", "🛞 Tires", "🚿 Car wash", "🛠️ Maintenance", "📮 Post office", "🏪 Errands", "🧾 Returns", "📦 Packages", "🏛️ Government & DMV", "✂️ Haircut", "👕 Dry cleaning", "🔋 Battery & charging"]], ["🎨 Hobbies & creative", ["🎨 Art", "✍️ Writing", "📷 Photography", "🎸 Music", "🎹 Practice", "🎮 Gaming", "🧶 Crafts", "🧩 Puzzles", "🎬 Movies", "📺 Shows", "🎲 Board games", "🪡 Sewing", "🏺 Collecting", "📓 Journaling", "🎙️ Podcasting", "🎭 Theater"]], ["🌱 Garden & outdoors", ["🌱 Gardening", "💦 Watering", "🌳 Yard work", "🍅 Vegetables", "🌷 Flowers", "🌿 Herbs", "🚜 Mowing", "🏞️ Outdoors", "🐝 Pollinators", "🍂 Leaves & cleanup"]], ["🧖 Self-care & mind", ["🛀 Self-care", "📵 Screen break", "🙏 Gratitude", "🧘‍♂️ Meditation", "💆 Relaxing", "🎧 Podcasts", "🌅 Morning routine", "🌙 Evening routine", "❤️ Kindness", "🪞 Reflection", "🌬️ Breathing", "☀️ Fresh air"]], ["💻 Tech & admin", ["💾 Backups", "🔐 Passwords", "📱 Phone", "💻 Computer", "🔄 Updates", "🖨️ Printing", "📶 Wi-Fi", "📂 Organizing files", "🗃️ Paperwork", "✉️ Mail", "📲 Apps", "🧑‍🔧 Tech support"]], ["🎉 Celebrations & seasons", ["🎄 Holidays", "🎃 Halloween", "🦃 Thanksgiving", "🎆 New Year", "💝 Valentine's", "🐣 Easter", "🇺🇸 Fourth of July", "🎓 Graduation", "💍 Wedding", "🎁 Gift ideas", "🎈 Party planning", "🌸 Spring cleaning", "🏖️ Summer plans", "🍁 Fall prep", "⛄ Winter prep"]], ["🙏 Faith & values", ["🛐 Prayer", "⛪ Worship", "📜 Scripture", "🤲 Giving", "🕯️ Quiet time", "🕊️ Peace"]], ["⚡ Productivity", ["🔁 Habits", "⭐ Priority", "🧭 Planning ahead", "🕐 Time blocks", "📌 Reminders", "🔥 Streaks", "✅ Quick wins", "🐸 Hard thing first", "🗓️ Weekly review", "🏁 Milestones", "🧠 Brain dump", "🔕 Focus time"]], ["🆘 Urgent & life admin", ["🚨 Urgent", "🩹 First aid", "⚖️ Legal", "🪪 ID & renewals", "🧰 Emergency kit", "🔔 Renewals", "📑 Contracts", "🏥 Appointments", "🧾 Records"]]];   // the tag bank: [group, [tags]], each tag is an emoji and a name (a card keeps up to 8)
 const KD = /^\d{4}-\d{2}-\d{2}$/, KT = /^\d{2}:\d{2}$/, kok = (s, re) => typeof s === 'string' && re.test(s);
 const kdayStr = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.find(x => x.type === t).value; return g('year') + '-' + p2(g('month')) + '-' + p2(g('day')); };
-const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || '').slice(0, 120), cap: String(c.cap || '').slice(0, 160), cat: KCATS.some(k => k.id === c.cat) ? c.cat : 'backlog', due: kok(c.due, KD) ? c.due : '', time: kok(c.time, KT) ? c.time : '', assigned: kok(c.assigned, KD) ? c.assigned : kdayStr(Date.now()),
+const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || '').slice(0, 120), descs: (() => { const a = (Array.isArray(c.descs) ? c.descs : c.desc ? [{ text: c.desc }] : []).filter(d => d && String(d.text || '').trim()).slice(0, 30).map(d => { const mk = +d.made || Date.now(); return { id: String(d.id || kid()), text: String(d.text).slice(0, 20000), made: mk, edited: Math.max(mk, +d.edited || mk), pin: !!d.pin }; }); let seen = false; a.forEach(d => { if (d.pin) { if (seen) d.pin = false; seen = true; } }); return a; })(), cap: String(c.cap || '').slice(0, 160), cat: KCATS.some(k => k.id === c.cat) ? c.cat : 'backlog', due: kok(c.due, KD) ? c.due : '', time: kok(c.time, KT) ? c.time : '', assigned: kok(c.assigned, KD) ? c.assigned : kdayStr(Date.now()),
   mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), emo: typeof c.emo === 'string' ? c.emo.trim().slice(0, 8) : '', g1: /^#[0-9a-f]{6}$/i.test(c.g1) ? c.g1 : '', g2: /^#[0-9a-f]{6}$/i.test(c.g2) ? c.g2 : '', ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
   items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0) })) });
 const kArchClean = a => (Array.isArray(a) ? a : []).filter(x => x && x.id).slice(0, 200).map(x => ({ id: String(x.id), name: String(x.name || 'Album').slice(0, 60), cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && c.id).map(kclean), at: Math.max(0, +x.at || 0) }));
@@ -1673,6 +1820,7 @@ function kCard(c) {
   dn.onclick = e => { e.stopPropagation(); if (dn.classList.contains('kpop')) return; dn.classList.add('kpop'); setTimeout(() => kToggleDone(c.id), kReduce() ? 0 : 320); }; dn.addEventListener('keydown', e => e.stopPropagation()); box.append(dn);
   if (c.auto && c.auto.length) { const ab = h('button', 'kautob', '↶ Reverse auto-completed checklist (' + c.auto.length + ')'); ab.type = 'button'; ab.onclick = e => { e.stopPropagation(); kFlight(c, () => { kReverseAuto(c); saveKan(); kanRender(); build(); }); }; ab.addEventListener('keydown', e => e.stopPropagation()); box.append(h('div', null, null, ab)); }
   box.onclick = () => openKan(c.id); box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKan(c.id); } });
+  if (kDescMain(c)) box.append(kDescBoard(c));
   kanRefs.push({ c, dd, tmr, ov, elp, dt, pf: pctF, ip: { box: ipb, f: ipf, t: ipt }, its: itRefs }); return box;
 }
 function kanToTime(cid) {   // the # pill on a card: flip over to Time until, then glide to that card's countdown and highlight it (the same motion kanGoto uses going the other way)
@@ -2060,7 +2208,7 @@ function openKan(id) {
   yes.onclick = () => { kDel.push({ c, cat: c.cat, idx: Math.max(0, kSortD(c.cat).indexOf(c)) }); kan.cards = kan.cards.filter(z => z !== c); closeKan(); sync(); };
   const ab = h('button', 'kclose karchb', '🗃'); ab.type = 'button'; ab.title = 'Put this card in an archive album'; ab.setAttribute('aria-label', 'Archive this card'); ab.setAttribute('aria-expanded', 'false'); const apk = kArchPicker(c); apk.style.display = 'none'; ab.onclick = () => { const on = apk.style.display === 'none'; apk.style.display = on ? '' : 'none'; ab.setAttribute('aria-expanded', String(on)); };
   pan.append(h('div', 'kphd', null, ti, ab, xb), apk, ci, h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fNote, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), aoRow, qk, repSw.lab, repNote,
-    tuSw.lab, remSw.lab, h('div', 'kchead', null, h('span', null, '🏷 Tags'), tagCnt), tagSel, tagDD, h('div', 'kchead', null, h('span', null, '☑ Checklist'), psub), h('div', 'kpr', null, ptxt, pbar), list, kundo, addWrap, del, conf);
+    tuSw.lab, remSw.lab, h('div', 'kchead', null, h('span', null, '🏷 Tags'), tagCnt), tagSel, tagDD, h('div', 'kchead', null, h('span', null, '☑ Checklist'), psub), h('div', 'kpr', null, ptxt, pbar), list, kundo, addWrap, kDescEditor(c), del, conf);
   renderList(); renderTags(); showMode(); showAuto();
   m.addEventListener('keydown', e => { if (e.key === 'Escape') closeKan(); });
   m.addEventListener('pointerdown', e => { if (e.target === m) closeKan(); });
