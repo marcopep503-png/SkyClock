@@ -1348,7 +1348,7 @@ const relSync = () => { relDirRow.style.display = relBase.value === 'now' ? 'non
 const relFill = () => {
   const keep = relList[relBase.selectedIndex - 1] || null;
   relList = rows.map(r => r.t).filter(t => t && isFinite(t.v));
-  relBase.replaceChildren(opt('now', 'Now (the current time)'), ...relList.map((t, i) => opt('r' + i, hl(Math.floor(t.v / 60), t.v % 60) + (t.sc ? ' +' + t.sc + 's' : '') + (t.title ? ' · ' + tLabel(t).slice(0, 40) : ''))));
+  relBase.replaceChildren(opt('now', 'Now (the current time)'), ...relList.map((t, i) => opt('r' + i, hl(Math.floor(t.v / 60), t.v % 60) + (t.sc ? ' +' + t.sc + 's' : '') + (t.title ? ' · ' + tLabel(t) : ''))));
   const ix = keep ? relList.indexOf(keep) : -1; relBase.selectedIndex = ix >= 0 ? ix + 1 : 0; relSync();
 };
 ['focus', 'mousedown', 'touchstart'].forEach(ev => relBase.addEventListener(ev, relFill));
@@ -1361,7 +1361,7 @@ relGo.onclick = () => {
   if (!tIn.value.trim()) {
     const per = relPer(), pt = [Math.floor(per / 3600) && Math.floor(per / 3600) + 'h', Math.floor(per % 3600 / 60) && Math.floor(per % 3600 / 60) + 'm', per % 60 && per % 60 + 's'].filter(Boolean).join(' ');
     const t = relBase.value === 'now' ? null : relList[+relBase.value.slice(1)];
-    tIn.value = '⏱ ' + pt + (t ? (relDir.value === 'before' ? ' before ' : ' after ') + (t.title ? tLabel(t).slice(0, 40) : hl(Math.floor(t.v / 60), t.v % 60)) : ' from now');
+    tIn.value = '⏱ ' + pt + (t ? (relDir.value === 'before' ? ' before ' : ' after ') + (t.title ? tLabel(t) : hl(Math.floor(t.v / 60), t.v % 60)) : ' from now');
   }
   addT(Math.floor(tg / 60), tg % 60); relFill();
 };
