@@ -297,7 +297,7 @@ function kDescOne(c, d, onChange) {
   showView(); wrap.append(view, rib, ta, hint); wrap.edit = edit; return wrap;
 }
 const kDescMain = c => { const a = (c.descs || []).filter(d => d.text && d.text.trim()); return a.find(d => d.pin) || a[0] || null; };   // the main description: the pinned one, else the newest
-const kDescStamp = d => { const f = ms => { const x = new Date(ms); return x.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) + ', ' + hl(x.getHours(), x.getMinutes()); }; return 'Made ' + f(d.made) + (d.edited > d.made ? ' · Edited ' + f(d.edited) : ''); };
+const kDescStamp = d => { const f = ms => { const x = new Date(ms); return x.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ', ' + hl(x.getHours(), x.getMinutes()); }; return 'Made ' + f(d.made) + (d.edited > d.made ? ' · Edited ' + f(d.edited) : ''); };
 function kDescEditor(c) {   // the card's descriptions: any number of them, each with its dates, one can be pinned as the main one
   if (!Array.isArray(c.descs)) c.descs = [];
   const sec = h('div', 'kdsec'), list = h('div', 'kdlist'), cnt = h('span', 'kdcnt'), add = h('button', 'add sm2', '＋ Add description'); add.type = 'button';
