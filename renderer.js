@@ -331,6 +331,7 @@ const tNodes = t => [...(t.kno ? [kpill(t)] : []), ...mdParse(t.title || '')];  
 const tCap = t => { const e = document.createElement('div'); e.className = 'tcap md'; mdSet(e, t.kcap); return e; };   // a card's small caption under its title
 const load = () => { try { return JSON.parse(GM_getValue('times', '[]')).map(x => typeof x === 'number' ? { v: x } : x); } catch (e) { return []; } };
 let tracked = load();
+const tS = t => t.v * 60 + (t.sc | 0);   // a countdown's time of day in seconds (a countdown set at a distance can fall between two minutes)
 const save = () => { try { GM_setValue('times', JSON.stringify(tracked)); } catch (e) {} };
 // planning mode: lets you change a countdown's time, and keeps a dashed Undo box for every deleted countdown until you switch it off
 let planning = false, trash = [], trashRows = [];
@@ -695,6 +696,12 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kdxd{display:none}
 .kdent:has(.kdesc.editing) .kdxd{display:inline-block}   /* the delete button only shows while you are editing that description */
 .kdlabel{font-size:10.5px;opacity:.7;margin-bottom:2px}
+.rel{margin:8px 0}
+.rel>summary{cursor:pointer;font-weight:700;font-size:13px;padding:4px 0}
+.relrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0;font-size:13px}
+.relrow select{max-width:100%;flex:1;min-width:0}
+.relnum{width:64px!important;flex:none!important;display:inline-block!important}
+.relprev{font-weight:700;font-size:13px;margin:6px 0}
 .kdall{width:100%;margin:6px 0}
 .kdel2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;padding:8px 10px;border:1.5px dashed var(--kc);border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;text-shadow:none;color:#fff}
 .kdel2 button{flex:none;padding:3px 12px;border-radius:99px;background:var(--kc);color:#14173a;font-weight:700;font-size:11px;border:0}
@@ -1316,6 +1323,48 @@ const pomoCard = h('section', 'g', null, cmpHdr('Pomodoro (focus timer)', 'pomo'
 [alBox, pmRunBox, pmSum].forEach(e => e.classList.add('keep'));   // these stay visible while the box is compact
 cmpHeads.forEach(x => x.apply());
 const tIn = mdArrow(h('input', 'tin')); tIn.type = 'text'; tIn.maxLength = 120; tIn.placeholder = 'Title (optional), e.g. Laundry'; tIn.setAttribute('aria-label', 'Timer title');
+/* ---------- a countdown set at a distance: from the current time, or from a countdown that is already in the list ---------- */
+const relBox = h('details', 'rel'), relSum = h('summary', null, '⏱ Count from another time');
+const relBase = h('select'), relDir = h('select'), relH = h('input', 'tin relnum'), relM = h('input', 'tin relnum'), relS = h('input', 'tin relnum');
+const relGo = h('button', 'add', 'Add countdown'), relPrev = h('div', 'relprev'), relNote = h('p', 'note');
+relBase.setAttribute('aria-label', 'Count from'); relDir.setAttribute('aria-label', 'Before or after it'); relDir.append(opt('after', 'after it'), opt('before', 'before it'));
+[[relH, 'Hours', 23], [relM, 'Minutes', 59], [relS, 'Seconds', 59]].forEach(([i, n, mx]) => { i.type = 'number'; i.min = '0'; i.max = String(mx); i.step = '1'; i.inputMode = 'numeric'; i.placeholder = '0'; i.setAttribute('aria-label', n); });
+relGo.type = 'button';
+const relDirRow = h('div', 'relrow', null, h('span', null, 'Place it'), relDir);
+relBox.append(relSum,
+  h('div', 'relrow', null, h('span', null, 'From'), relBase),
+  h('div', 'relrow', null, h('span', null, 'Period'), relH, h('span', null, 'h'), relM, h('span', null, 'm'), relS, h('span', null, 's')),
+  relDirRow, relPrev, relGo, relNote,
+  h('p', 'note', 'Set once, when you add it: it does not move if the other countdown is changed later. The title box above names it (if it is empty, it names itself).'));
+let relList = [];
+const relPer = () => Math.max(0, Math.min(86399, Math.floor((+relH.value || 0) * 3600 + (+relM.value || 0) * 60 + (+relS.value || 0))));
+const relClock = s => hl(Math.floor(s / 3600), Math.floor(s % 3600 / 60)).replace(/^(\S+?:\d\d)/, '$1:' + p2(s % 60));   // a time of day down to the second
+const relTarget = () => {
+  const per = relPer(); if (per <= 0) return null; const b = relBase.value; let bs, sign = 1;
+  if (b === 'now') bs = sodOf(Date.now()); else { const t = relList[+b.slice(1)]; if (!t) return null; bs = tS(t); sign = relDir.value === 'before' ? -1 : 1; }
+  return ((bs + sign * per) % 86400 + 86400) % 86400;
+};
+const relSync = () => { relDirRow.style.display = relBase.value === 'now' ? 'none' : ''; const tg = relTarget(); relPrev.textContent = tg == null ? '' : 'Ends at ' + relClock(tg); };
+const relFill = () => {
+  const keep = relList[relBase.selectedIndex - 1] || null;
+  relList = rows.map(r => r.t).filter(t => t && isFinite(t.v));
+  relBase.replaceChildren(opt('now', 'Now (the current time)'), ...relList.map((t, i) => opt('r' + i, hl(Math.floor(t.v / 60), t.v % 60) + (t.sc ? ' +' + t.sc + 's' : '') + (t.title ? ' · ' + tLabel(t).slice(0, 40) : ''))));
+  const ix = keep ? relList.indexOf(keep) : -1; relBase.selectedIndex = ix >= 0 ? ix + 1 : 0; relSync();
+};
+['focus', 'mousedown', 'touchstart'].forEach(ev => relBase.addEventListener(ev, relFill));
+relBox.addEventListener('toggle', () => { if (relBox.open) relFill(); });
+[relBase, relDir, relH, relM, relS].forEach(e => { e.addEventListener('input', relSync); e.addEventListener('change', relSync); });
+[relH, relM, relS].forEach(e => e.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); relGo.click(); } }));
+setInterval(() => { if (relBox.open && !document.hidden && relBase.value === 'now') relSync(); }, 1000);
+relGo.onclick = () => {
+  const tg = relTarget(); if (tg == null) { relNote.textContent = 'Enter a period of 1 second to 23:59:59.'; return; } relNote.textContent = '';
+  if (!tIn.value.trim()) {
+    const per = relPer(), pt = [Math.floor(per / 3600) && Math.floor(per / 3600) + 'h', Math.floor(per % 3600 / 60) && Math.floor(per % 3600 / 60) + 'm', per % 60 && per % 60 + 's'].filter(Boolean).join(' ');
+    const t = relBase.value === 'now' ? null : relList[+relBase.value.slice(1)];
+    tIn.value = '⏱ ' + pt + (t ? (relDir.value === 'before' ? ' before ' : ' after ') + (t.title ? tLabel(t).slice(0, 40) : hl(Math.floor(t.v / 60), t.v % 60)) : ' from now');
+  }
+  addT(Math.floor(tg / 60), tg % 60); relFill();
+};
 const tip = h('div', 'tip'); tip.setAttribute('role', 'tooltip');
 const phTitle = h('div', 'ttl', 'Day and night in ' + locName());
 const locSel = h('select'); locSel.setAttribute('aria-label', 'Your US time zone');
@@ -1737,7 +1786,7 @@ const kanSlots = new Map();
 // the progress bar of a Kanban time on the Time until side keeps its place across refreshes and restarts: its span and start are saved
 const kanSpan = kan.sp; try { const v = JSON.parse(GM_getValue('kanspan', '{}')); if (v && typeof v === 'object') Object.keys(v).forEach(k => { if (!kanSpan[k]) kanSpan[k] = v[k]; }); } catch (e) {}   // (an earlier version kept these in their own entry)
 const saveSlot = t => { if (!t.kan) { save(); return; } kanSpan[t.id] = { v: t.v, span: t.span, dur0: t.dur0, armed: t.armed }; saveKan(); };
-const kDag = t => t && t.kan && String(t.id).includes(':') && t.kdate ? ' †' : '';   // † marks a checklist item that was given a due date of its own
+const kDag = t => (t && t.kan && String(t.id).includes(':') && t.kdate ? ' †' : '') + (t && t.sc ? ' +' + t.sc + 's' : '');   // † marks a checklist item that was given a due date of its own
 const kanSlot = (id, time, title, col) => { const v = +time.slice(0, 2) * 60 + +time.slice(3); let s = kanSlots.get(id); if (!s || s.v !== v) { s = { v, kan: true, el: false, id }; const st = kanSpan[id]; if (st && st.v === v && st.span) { s.span = st.span; s.dur0 = st.dur0; s.armed = st.armed; } kanSlots.set(id, s); } s.title = title; s.col = col; return s; };
 const kanNo = new Map();   // card id -> its colour number (the # beside it in the Time until list), kept so the card on the board can show the very same number
 function kanDerived() {   // only the cards picked with the ⏱ button (or every card, if that switch is on)
@@ -2227,7 +2276,7 @@ indSw.i.onchange = () => applyInd(indSw.i.checked);
 uMuteSw.lab.title = 'Silence the Time until sounds (the countdown beeps and your files) until you switch this off'; uMuteSw.i.setAttribute('aria-label', 'Silence the Time until sounds');
 setSw(uMuteSw.i, uMute);
 uMuteSw.i.onchange = () => { uMute = uMuteSw.i.checked; try { GM_setValue('uMute', uMute); } catch (e) {} if (uMute) { try { sndSilence('until'); } catch (e) {} } };
-const timeSec = h('section', 'g', null, h('div', 'tuh', null, h('div', 'ttl', 'Time until'), planSw.lab), sndMkSil('until'), flipBtn, indRow, planBar, h('div', 'ctl', null, inp, addBtn), tIn, chipBox, undoBar, tl);
+const timeSec = h('section', 'g', null, h('div', 'tuh', null, h('div', 'ttl', 'Time until'), planSw.lab), sndMkSil('until'), flipBtn, indRow, planBar, h('div', 'ctl', null, inp, addBtn), tIn, chipBox, relBox, undoBar, tl);
 const kanSec = h('section', 'g kan', null, flipBack, kMonth, kArchBtn, kdAll, h('p', 'note', 'Tap a card to open its checklist.'), h('div', 'kopt', null, incSw.lab), h('div', 'kopt', null, dsdSw.lab), h('div', 'kopt', null, issSw.lab), ...kSecs.map(s => s.box)); kanSec.style.display = 'none';
 const flipBox = h('div', 'flip', null, timeSec, kanSec);
 function flipTo(side, instant) {   // the box turns over like a card
@@ -2657,7 +2706,7 @@ function mkTimeEdit(t) {   // planning mode: pick a new time, then press the che
     const q = i.value.split(':').map(Number);
     if (q.length < 2 || !isFinite(q[0]) || !isFinite(q[1])) { build(); return; }
     const v = q[0] * 60 + q[1];
-    lastChg = t; (t.hist = t.hist || []).push(t.v); t.fut = []; t.prev = t.v; t.v = v; delete t.span; delete t.dur0; delete t.ack; t.armed = Date.now();   // a fresh countdown to the new time
+    lastChg = t; (t.hist = t.hist || []).push(t.v); t.fut = []; t.prev = t.v; t.v = v; delete t.sc; delete t.span; delete t.dur0; delete t.ack; t.armed = Date.now();   // a fresh countdown to the new time
     save(); build(); focusRow(t);
   };
   i.addEventListener('input', sync); i.addEventListener('change', sync);
@@ -2686,7 +2735,7 @@ function trashRow(t) {   // the dashed box that stands where a deleted countdown
 function trashTick(n, sod) {   // keeps each dashed box's countdown or elapsed time running
   const nowS = Math.floor(n / 1000);
   trashRows.forEach(r => {
-    const t = r.t; let d = t.v * 60 - sod; if (d < 0) d += 86400;
+    const t = r.t; let d = tS(t) - sod; if (d < 0) d += 86400;
     const since = (86400 - d) % 86400, os = nowS - since, fin = !!t.el && (os * 1000 >= t.armed - 1000 || since <= sod);
     r.live.textContent = fin ? '-' + (since < 60 ? since + 's' : fmt(since)) + ' elapsed' : fmt(d) + ' left';
   });
@@ -2737,10 +2786,10 @@ function alarmTick(n) {
   alTime.textContent = fin ? "Time's up" : clockFmt(Math.ceil(left / 1000));
   alEnd.textContent = (fin ? 'Ended at ' : 'Ends at ') + when;
   {   // the next 3 countdowns from the Time until list: their names, when they end, and how much time will be left on each once the alarm has ended. A countdown with Elapsed switched on that ends before or as the alarm ends shows its elapsed time (bold) as it will stand at that moment
-    const R = fin ? Math.floor(n / 1000) * 1000 : Math.round(alarm.end / 1000) * 1000, sig = R + '|' + fin + '|' + alNextOn + '|' + ymd.format(n) + '|' + tracked.map(t => t ? [t.v, t.title || '', t.el ? 1 : 0, t.kan ? 1 : 0, t.frz || 0].join(',') : '').join(';');
+    const R = fin ? Math.floor(n / 1000) * 1000 : Math.round(alarm.end / 1000) * 1000, sig = R + '|' + fin + '|' + alNextOn + '|' + ymd.format(n) + '|' + tracked.map(t => t ? [t.v, t.sc | 0, t.title || '', t.el ? 1 : 0, t.kan ? 1 : 0, t.frz || 0].join(',') : '').join(';');
     if (alNextC.sig !== sig) {   // worked out ONCE when the alarm starts (or when the list changes) in whole seconds, then kept: the figures never move while the alarm runs
       const sn = sodOf(n), ns = Math.floor(n / 1000) * 1000, cand = [];   // the next 3 countdowns still to go off, soonest first (one that already went off today counts from its next time round, so it comes last)
-      if (alNextOn) tracked.forEach(t => { if (!t || !isFinite(t.v) || (t.kan && t.frz)) return; let dn = t.v * 60 - sn; if (dn <= 0) dn += 86400; const at = ns + dn * 1000;
+      if (alNextOn) tracked.forEach(t => { if (!t || !isFinite(t.v) || (t.kan && t.frz)) return; let dn = tS(t) - sn; if (dn <= 0) dn += 86400; const at = ns + dn * 1000;
         if (at <= R) cand.push({ t, at, lap: Math.round((R - at) / 1000) });   // goes off before the alarm ends: shows how long it will have been elapsing when the alarm ends
         else cand.push({ t, at, d: Math.round((at - R) / 1000) }); });   // goes off after the alarm ends: shows how much time will be left
       alNextC.sig = sig; alNextC.nx = cand.sort((a, b) => a.at - b.at).slice(0, 3);
@@ -2748,7 +2797,7 @@ function alarmTick(n) {
     const nx = alNextC.nx;
     if (fin && alNextC.fk !== alarm.end + '|' + tracked.length) {   // the figures as they stood when the alarm began (its end was fixed then), kept to sit beside the live ones after the alarm ends
       alNextC.fk = alarm.end + '|' + tracked.length; alNextC.fz = new Map(); const Rs = Math.round(alarm.end / 1000) * 1000, n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);
-      tracked.forEach(t => { if (!t || !isFinite(t.v)) return; let dn = t.v * 60 - s0; if (dn <= 0) dn += 86400; const at0 = n0 + dn * 1000; if (at0 > Rs) alNextC.fz.set(t, { at: at0, d: Math.round((at0 - Rs) / 1000) }); });
+      tracked.forEach(t => { if (!t || !isFinite(t.v)) return; let dn = tS(t) - s0; if (dn <= 0) dn += 86400; const at0 = n0 + dn * 1000; if (at0 > Rs) alNextC.fz.set(t, { at: at0, d: Math.round((at0 - Rs) / 1000) }); });
     }
     alNext.style.display = nx.length ? '' : 'none';
     if (nx.length) { alNextH.textContent = fin ? 'Next countdowns from the Time until list (time left, counting live)' : 'Next countdowns from the Time until list (elapsed or time left as of ' + (ymd.format(R) === ymd.format(n) ? clk.format(R) : wkf.format(R)) + ', when this alarm ends)';
@@ -2770,10 +2819,11 @@ alGo.onclick = () => startAlarm((Math.max(0, +alH.value || 0) * 60 + Math.max(0,
 alSilence.onclick = () => { ringOff(); sndStopFile('alarm'); alarmTick(Date.now()); }; alTest.onclick = () => { unlockAudio(true); const t = sndCfg.test === 'same' ? 'alarm' : 'test'; if (sndActive(t) && (t !== 'alarm' || !ringTimer)) { sndSilence(t); } else { sndCycNext(t); sndPlay(t, false); } sndSilSync(); };   // pressing it again while it plays stops it
 alCancel.onclick = endAlarm; alDone.onclick = endAlarm; alAgain.onclick = () => { if (alarm) startAlarm(alarm.dur, alarm.cap); };
 
-function addT(v) {
+function addT(v, sc) {
+  sc = sc | 0;
   const title = tIn.value.trim();
-  if (!planning && tracked.some(t => t.v === v && (t.title || '') === title)) return;   // duplicates are allowed while re-planning
-  const nt = { v, title, el: false }; tracked.push(nt); tIn.value = ''; save(); build();
+  if (!planning && tracked.some(t => t.v === v && (t.sc | 0) === sc && (t.title || '') === title)) return;   // duplicates are allowed while re-planning
+  const nt = { v, title, el: false }; if (sc) nt.sc = sc; tracked.push(nt); tIn.value = ''; save(); build();
   const nr = rows.find(z => z.t === nt);   // scroll the list to the new countdown and flash it so it is easy to spot
   if (nr) { nr.row.scrollIntoView({ block: 'center', behavior: kReduce() ? 'auto' : 'smooth' }); nr.row.classList.remove('khl'); void nr.row.offsetWidth; nr.row.classList.add('khl'); setTimeout(() => nr.row.classList.remove('khl'), 3200); }
 }
@@ -3846,7 +3896,7 @@ function tick() {
     const t = r.t, fz = t.kan && t.frz ? t.frz : 0, nx = fz || n, sx = fz ? sodOf(fz) : sod, nowS = Math.floor(nx / 1000);   // a complete Kanban card's row stands still at the moment it was completed
     kGrad(r.row, fz, true);   // a completed Kanban row keeps the gradient of its completion moment
     if (r.tsp) { const it = !!(t.kan && t.kdate && kdiff(t.kdate, kdayStr(nx)) > 0); if (r.it !== it) { r.it = it; r.tsp.style.fontStyle = it ? 'italic' : ''; } }   // days have elapsed past its due date: the time it ends is shown in italics
-    let d = t.v * 60 - sx; if (d < 0) d += 86400;
+    let d = tS(t) - sx; if (d < 0) d += 86400;
     const since = (86400 - d) % 86400, os = nowS - since;          // when this clock time last came round, in whole seconds
     const wrapped = !fz && !isNaN(r.last) && d > r.last + 5;
     if (wrapped) { elAuto(r); beep(2); notify('Time reached', (t.title ? tLabel(t) + ' · ' : '') + hl(Math.floor(t.v / 60), t.v % 60), { kind: 'row', t, id: t.kan ? t.id : null }); }
@@ -3856,7 +3906,7 @@ function tick() {
     if (!r.init) { r.init = true; if (!t.el && !fz && since <= sod && os * 1000 >= t.armed - 1000 && t.elOff !== kdayStr(n)) { t.el = true; delete t.ack; setSw(r.sw.i, true); if (!t.kan) save(); } }   // it already went off earlier today, after it was set (while the app was closed): Elapsed is on from the start
     const fin = !!t.el && (os * 1000 >= t.armed - 1000 || since <= sod);   // elapsed switch on: count up from when it went off (looking back as far as earlier today)
     r.last = fz ? NaN : d; r.os = fin ? os : 0; r.ok.style.display = fin && t.ack !== os ? '' : 'none';
-    if (!r.chipT || n - r.chipT >= 1000) { r.chipT = n; rowChips(r, nx + d * 1000, nx, t.v * 60 < sx); }   // chosen time vs daylight / golden / blue windows   // confirming hides the check; the elapsed time keeps counting until the Elapsed switch is turned off
+    if (!r.chipT || n - r.chipT >= 1000) { r.chipT = n; rowChips(r, nx + d * 1000, nx, tS(t) < sx); }   // chosen time vs daylight / golden / blue windows   // confirming hides the check; the elapsed time keeps counting until the Elapsed switch is turned off
     if (fin) {
       const lap = nowS - os, allot = os * 1000 >= t.armed - 1000 ? (t.dur0 || t.span) : 0, over = allot > 0 && lap > allot;   // red only if you gave it a length to pass
       r.cdMain.textContent = '-' + (lap < 60 ? lap + 's' : fmt(lap));
