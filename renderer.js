@@ -898,6 +898,12 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kov.bad{color:#b3122a;opacity:1}
 .kdt{font-size:11px;color:#14173a;opacity:.75;margin-top:2px}
 .kel{font-size:11px;font-weight:700;color:#14173a;opacity:.8;margin-top:2px;white-space:pre-line}
+.kbar{position:relative}
+.ksegw{display:block;flex:1;min-width:0}
+.ksegl{position:relative;height:11px;margin-top:2px}
+.ksegt{position:absolute;top:0;bottom:0;width:1.5px;margin-left:-.75px;background:rgba(255,255,255,.85);box-shadow:0 0 0 .5px rgba(20,23,58,.35)}
+.ksegm{position:absolute;top:0;font-size:8.5px;line-height:11px;font-weight:600;opacity:.6;white-space:nowrap}
+.ksegm.on{opacity:1;font-weight:800}
 .kprog{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:10.5px;font-weight:600}
 .kbar{flex:1;height:6px;border-radius:9px;background:rgba(20,23,58,.16);overflow:hidden}
 .kbar.big{flex:none;width:100%;height:9px}
@@ -1790,6 +1796,20 @@ const kanSpan = kan.sp; try { const v = JSON.parse(GM_getValue('kanspan', '{}'))
 const saveSlot = t => { if (!t.kan) { save(); return; } kanSpan[t.id] = { v: t.v, span: t.span, dur0: t.dur0, armed: t.armed }; saveKan(); };
 const kDag = t => (t && t.kan && String(t.id).includes(':') && t.kdate ? ' †' : '') + (t && t.sc ? ' +' + t.sc + 's' : '');   // † marks a checklist item that was given a due date of its own
 const kanSlot = (id, time, title, col) => { const v = +time.slice(0, 2) * 60 + +time.slice(3); let s = kanSlots.get(id); if (!s || s.v !== v) { s = { v, kan: true, el: false, id }; const st = kanSpan[id]; if (st && st.v === v && st.span) { s.span = st.span; s.dur0 = st.dur0; s.armed = st.armed; } kanSlots.set(id, s); } s.title = title; s.col = col; return s; };
+/* a checklist's progress bar split into one section per item, with the percentage reached at the end of each section marked underneath */
+function kSegBar(bar) {
+  const wrap = h('div', 'ksegw'), lab = h('div', 'ksegl'); wrap.append(bar, lab);
+  wrap.upd = (total, done) => {
+    bar.querySelectorAll('.ksegt').forEach(x => x.remove()); lab.replaceChildren(); lab.style.display = total > 0 ? '' : 'none';
+    if (!(total > 0)) return;
+    const every = Math.ceil(total / 8);   /* with a long checklist only some marks get a label (the last one always does) so they never overlap */
+    for (let i = 1; i <= total; i++) {
+      if (i < total) bar.append(h('i', 'ksegt', null)), bar.lastChild.style.left = (100 * i / total) + '%';
+      if (i % every === 0 || i === total) { const m = h('span', 'ksegm' + (i <= done ? ' on' : ''), Math.round(100 * i / total) + '%'); m.style.right = (100 - 100 * i / total) + '%'; lab.append(m); }
+    }
+  };
+  return wrap;
+}
 const kanNo = new Map();   // card id -> its colour number (the # beside it in the Time until list), kept so the card on the board can show the very same number
 function kanDerived() {   // only the cards picked with the ⏱ button (or every card, if that switch is on)
   const out = [], groups = []; kanNo.clear();
@@ -1849,7 +1869,7 @@ function kCard(c) {
   const dt = h('div', 'kdt', kdtText(c)), ipf = h('div', 'kfill'), ipt = h('span'), ipb = h('div', 'kprog', null, h('div', 'kbar', null, ipf), ipt); ipb.style.display = 'none';
   const nm = kanNo.get(c.id), kt = h('div', 'kt md'); const np = nm ? kpill(nm) : null; if (np) kPillLink(np, c.id); kt.replaceChildren(...(np ? [np] : []), ...mdParse(c.title || 'Untitled'));   // the card's # in its colour, then the title: the same number the Time until list shows
   const kel = kElapsedTxt(c); box.append(kt, ...(c.cap ? [mdSet(h('div', 'kcap md'), c.cap)] : []), h('div', 'kdue', null, dd, tmr, ov, elp), dt, ...(kel.length ? [h('div', 'kel', kel.join('\n'))] : []), ipb);   // the title formatted, and the small caption under it
-  if (pct != null) { const f = h('div', 'kfill'); pctF = f; f.style.width = pct + '%'; box.append(h('div', 'kprog', null, h('div', 'kbar', null, f), h('span', null, pct + '% · ' + done + '/' + c.items.length))); }
+  if (pct != null) { const f = h('div', 'kfill'); pctF = f; f.style.width = pct + '%'; const sg = kSegBar(h('div', 'kbar', null, f)); sg.upd(c.items.length, done); box.append(h('div', 'kprog', null, sg, h('span', null, pct + '% · ' + done + '/' + c.items.length))); }
   const itRefs = [], timed = c.items.filter(i => i.time || i.date);
   if (timed.length) {   // a small labelled section: each checklist item's due time (gradient border) beside its own progress bar
     const cl = h('div', 'kcl'), carr = h('span', 'karr'), chd = h('div', 'kcll kclh', null, carr, h('span', null, '☑ Checklist due times · ' + timed.length));
@@ -2169,7 +2189,7 @@ function openKan(id) {
   }
   tagQ.oninput = renderTags;
   const tagDD = h('details', 'ktdd', null, h('summary', null, '➕ Browse the tag bank'), tagQ, tagList);   // the whole bank sits in one dropdown, closed until you want it
-  const pf = h('div', 'kfill'), pbar = h('div', 'kbar big', null, pf), ptxt = h('b', 'kpct'), psub = h('span', 'ksub'), list = h('div', 'kitems');
+  const pf = h('div', 'kfill'), pbar = h('div', 'kbar big', null, pf), pseg = kSegBar(pbar), ptxt = h('b', 'kpct'), psub = h('span', 'ksub'), list = h('div', 'kitems');
   const remSw = mkSw('Only show the items still to do', true); setSw(remSw.i, kan.rem);
   const tuSw = mkSw('Show this card in the Time until list', true); setSw(tuSw.i, !!(c.tu || kan.inc)); tuSw.i.disabled = kan.inc; tuSw.i.onchange = () => { c.tu = tuSw.i.checked; tuSw.i.setAttribute('aria-checked', String(c.tu)); sync(); };
   remSw.i.onchange = () => { kan.rem = remSw.i.checked; remSw.i.setAttribute('aria-checked', String(kan.rem)); saveKan(); renderList(); };
@@ -2228,7 +2248,7 @@ function openKan(id) {
   }
   function renderList() {
     const total = c.items.length, done = c.items.filter(i => i.done).length, pct = total ? Math.round(100 * done / total) : 0, shown = kan.rem ? c.items.filter(i => !i.done) : c.items;
-    pf.style.width = pct + '%'; ptxt.textContent = pct + '%'; psub.textContent = total ? done + ' of ' + total + ' done' : 'No items yet';
+    pf.style.width = pct + '%'; pseg.upd(total, done); ptxt.textContent = pct + '%'; psub.textContent = total ? done + ' of ' + total + ' done' : 'No items yet';
     kanPop = [];
     list.replaceChildren(...(shown.length ? shown.map(itemRow) : [h('p', 'knote', total ? 'Everything is checked off 🎉' : 'Add the first item below.')]));
     requestAnimationFrame(growAll);   // size every item to its full text
@@ -2259,7 +2279,7 @@ function openKan(id) {
   yes.onclick = () => { kDel.push({ c, cat: c.cat, idx: Math.max(0, kSortD(c.cat).indexOf(c)) }); kan.cards = kan.cards.filter(z => z !== c); closeKan(); sync(); };
   const ab = h('button', 'kclose karchb', '🗃'); ab.type = 'button'; ab.title = 'Put this card in an archive album'; ab.setAttribute('aria-label', 'Archive this card'); ab.setAttribute('aria-expanded', 'false'); const apk = kArchPicker(c); apk.style.display = 'none'; ab.onclick = () => { const on = apk.style.display === 'none'; apk.style.display = on ? '' : 'none'; ab.setAttribute('aria-expanded', String(on)); };
   pan.append(h('div', 'kphd', null, ti, ab, xb), apk, ci, h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fNote, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), aoRow, qk, repSw.lab, repNote,
-    tuSw.lab, remSw.lab, h('div', 'kchead', null, h('span', null, '🏷 Tags'), tagCnt), tagSel, tagDD, h('div', 'kchead', null, h('span', null, '☑ Checklist'), psub), h('div', 'kpr', null, ptxt, pbar), list, kundo, addWrap, kDescEditor(c), del, conf);
+    tuSw.lab, remSw.lab, h('div', 'kchead', null, h('span', null, '🏷 Tags'), tagCnt), tagSel, tagDD, h('div', 'kchead', null, h('span', null, '☑ Checklist'), psub), h('div', 'kpr', null, ptxt, pseg), list, kundo, addWrap, kDescEditor(c), del, conf);
   renderList(); renderTags(); showMode(); showAuto();
   m.addEventListener('keydown', e => { if (e.key === 'Escape') closeKan(); });
   m.addEventListener('pointerdown', e => { if (e.target === m) closeKan(); });
@@ -2466,6 +2486,7 @@ function miniRender() {
   const arr = h('button', 'mnb', coll ? '▸' : '▾'); arr.type = 'button'; arr.title = coll ? 'Expand the card and its checklist' : 'Collapse the card'; arr.setAttribute('aria-label', arr.title); arr.setAttribute('aria-expanded', String(!coll));
   arr.onclick = () => { miniColl[cid] = !coll; miniRender(); miniTick(); };
   const done = c.items.filter(x => x.done).length, total = c.items.length, pct = total ? Math.round(100 * done / total) : 0, pf = h('div', 'fill'); pf.style.width = pct + '%';
+  const mnBar = h('div', 'bar', null, pf), mnSeg = kSegBar(mnBar); mnBar.style.position = 'relative'; mnSeg.upd(total, done);   /* sections with the percentage reached at the end of each */
   const pt = h('span', 'mnpt', '☑ ' + (total ? pct + '% · ' + done + '/' + total + ' done' : 'no checklist items yet'));   // checklist: percentage and how many of the total
   const ipf = h('div', 'fill'), ipt = h('span', 'mnpt'), ipb = h('div', 'mnprog', null, h('div', 'bar', null, ipf), ipt); ipb.style.display = 'none';   // interval: shown only for a card with an interval due date
   miniRefs.ip = { box: ipb, f: ipf, t: ipt }; miniRefs.pf = pf;
@@ -2493,7 +2514,7 @@ function miniRender() {
     list.append(row);
   });
   if (!shown.length && !coll) list.append(h('p', 'mnnote', 'No checklist items yet.'));
-  mnBody.replaceChildren(head, cl, dtl, ipb, h('div', 'mnprog', null, h('div', 'bar', null, pf), pt), ...(coll && !shown.length ? [] : [list]));
+  mnBody.replaceChildren(head, cl, dtl, ipb, h('div', 'mnprog', null, mnSeg, pt), ...(coll && !shown.length ? [] : [list]));
 }
 function miniTimerRender(kind) {   // the alarm and the pomodoro share one small layout: end time top left, countdown top right, bar, length bottom left, Elapsed switch bottom right
   const al = kind === 'alarm';
