@@ -573,6 +573,8 @@ const CSS = `
 .shell{position:relative;height:100%;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;color:#fff;font:13px/1.35 system-ui,'Segoe UI',sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.25);box-shadow:0 12px 40px rgba(0,0,0,.45);background:radial-gradient(circle at 15% 8%,rgba(255,255,255,.22),transparent 45%),radial-gradient(circle at 90% 70%,rgba(255,255,255,.12),transparent 40%),linear-gradient(180deg,var(--top,#12163a),var(--bot,#2b2f6e))}
 .wrap{flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}
 .hd{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:grab;touch-action:none;user-select:none;background:rgba(0,0,0,.28);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-weight:600;font-size:12.8px}
+.atw{display:inline-block;max-width:100%;vertical-align:top}
+.atsub{display:block;margin-top:3px;padding-top:3px;border-top:1px solid #fff;font-size:12px;font-weight:600;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
 .hd span{flex:1}.hd button{background:transparent;font-size:17.6px;padding:0 6px;opacity:.85}
 .grip{position:absolute;top:0;left:0;width:20px;height:20px;z-index:3;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,rgba(255,255,255,.7) 0 2px,transparent 2px 6px,rgba(255,255,255,.55) 6px 8px,transparent 8px 12px,rgba(255,255,255,.4) 12px 14px,transparent 14px)}
 .launch{display:none;cursor:pointer;touch-action:none;padding:9px 14px;border-radius:99px;font:600 12.8px system-ui,sans-serif;color:#fff;cursor:pointer;border:1px solid rgba(255,255,255,.3);box-shadow:0 6px 20px rgba(0,0,0,.4);text-shadow:0 1px 2px rgba(0,0,0,.4);background:linear-gradient(180deg,var(--top,#12163a),var(--bot,#2b2f6e))}
@@ -2288,6 +2290,12 @@ function flipTo(side, instant) {   // the box turns over like a card
 }
 flipBtn.onclick = () => flipTo('kanban'); flipBack.onclick = () => flipTo('time');
 function kanInit() { kanRender(); if (kan.side === 'kanban') flipTo('kanban', true); }
+/* ---------- an optional title for this copy of the app: shows under the main title, with a white line the same length as the title ---------- */
+let appTtl = ''; try { appTtl = String(GM_getValue('apptitle', '') || '').slice(0, 60); } catch (e) {}
+const atIn = h('input', 'tin'), atSub = h('div', 'atsub'); atIn.type = 'text'; atIn.maxLength = 60; atIn.placeholder = 'e.g. Study desk, Work laptop'; atIn.setAttribute('aria-label', 'Title for this copy of the app'); atIn.value = appTtl;
+const applyAppTtl = () => { appTtl = atIn.value.trim(); atSub.textContent = appTtl; atSub.style.display = appTtl ? '' : 'none'; try { GM_setValue('apptitle', appTtl); } catch (e) {} };
+atIn.addEventListener('input', applyAppTtl);
+const atSec = h('section', 'g', null, h('div', 'ttl', 'Title for this copy of the app'), atIn, h('p', 'note', 'Optional. It appears at the top left, under the main title, on this copy only. Leave it empty to show nothing.'));
 const wrap = h('div', 'wrap', null,
   sndBar,
   h('section', 'g c', null, seg, cTime, cDate, cBadge, h24Sw.lab),
@@ -2303,6 +2311,7 @@ const wrap = h('div', 'wrap', null,
   synCard,
   shortcutCard,
   h('section', 'g', null, h('div', 'ctl', null, pmRulesBtn, sndBtn), pmRulesBox, sndBox),
+  atSec,
   h('p', 'credit', 'Some visual elements borrowed from Sky Clock'));
 const sk = window.skyclock || null;   // bridge to the desktop shell (preload.js)
 const pinBtn = h('button', null, '📌'), minBtn = h('button', null, '–'), xBtn = h('button', null, '✕');
@@ -2315,6 +2324,7 @@ h24Sw.i.onchange = () => {   // every clock time switches between 12-hour and 24
   build(); kanRender(); pmRender(); renderZone(); tick();
 };
 const hd = h('div', 'hd', null, h('span', null, '🕰️ Sky Clock'), pinBtn, minBtn, xBtn);
+{ const w = h('div', 'atw'); while (hd.firstChild.firstChild) w.append(hd.firstChild.firstChild); w.append(atSub); hd.firstChild.append(w); } applyAppTtl();
 skyMark = h('i', 'skymark'); skyMark.setAttribute('role', 'img'); hd.append(skyMark);   // top right corner: shows whether the sky follows the real sun
 const refreshPin = () => { if (sk) sk.getPin().then(on => pinBtn.classList.toggle('on', !!on)); };
 pinBtn.onclick = () => { if (sk) sk.togglePin().then(on => pinBtn.classList.toggle('on', !!on)); };
