@@ -296,6 +296,39 @@ function kDescOne(c, d, onChange) {
   });
   showView(); wrap.append(view, rib, ta, hint); wrap.edit = edit; return wrap;
 }
+/* ---------- the text boxes of a card (title, captions, checklist items): formatted until you click one, and the same inline shortcuts the descriptions have ---------- */
+function kInlineKeys(el) {
+  const repl = (a, b, text, sa, sb) => {
+    el.focus(); el.setSelectionRange(a, b); let ok = false; try { ok = document.execCommand('insertText', false, text); } catch (e) {}
+    if (!ok) { el.setRangeText(text, a, b, 'end'); el.dispatchEvent(new Event('input', { bubbles: true })); }
+    el.setSelectionRange(sa, sb);
+  };
+  const wrapSel = mk => {
+    const v = el.value, s = el.selectionStart, e = el.selectionEnd, sel = v.slice(s, e), n = mk.length, one = mk === '*';
+    if (sel.length >= 2 * n && sel.startsWith(mk) && sel.endsWith(mk) && !(one && (sel[1] === '*' || sel[sel.length - 2] === '*'))) return repl(s, e, sel.slice(n, -n), s, e - 2 * n);
+    if (s >= n && v.slice(s - n, s) === mk && v.slice(e, e + n) === mk && !(one && (v[s - 2] === '*' || v[e + 1] === '*'))) return repl(s - n, e + n, sel, s - n, e - n);
+    if (s === e && v.slice(e, e + n) === mk && !(one && v[e + 1] === '*')) { el.setSelectionRange(e + n, e + n); return; }
+    repl(s, e, mk + sel + mk, s + n, e + n);
+  };
+  const KEYS = { plain: { KeyB: '**', KeyI: '*', KeyU: '__', Backquote: '`' }, shift: { KeyX: '~~', KeyH: '==' } };   /* bold, italic, underline, code; strike, highlight (headers, lists and the like only exist in descriptions) */
+  el.addEventListener('keydown', e => {
+    if (e.isComposing || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const mk = (e.shiftKey ? KEYS.shift : KEYS.plain)[e.code]; if (!mk) return;
+    e.preventDefault(); e.stopPropagation(); wrapSel(mk);
+  });
+  return el;
+}
+function kLive(el) {
+  kInlineKeys(el);
+  const w = h('span', 'klvw'), view = h('div', el.className + ' klv'); view.tabIndex = 0; view.setAttribute('role', 'button'); view.setAttribute('aria-label', 'Edit: ' + (el.getAttribute('aria-label') || 'text'));
+  const sync = () => { const t = el.value.trim(); view.replaceChildren(...mdParse(t)); const on = !!t && document.activeElement !== el && el.getRootNode().activeElement !== el; view.classList.toggle('klvh', !on); el.classList.toggle('klvh', on); };
+  const edit = () => { view.classList.add('klvh'); el.classList.remove('klvh'); el.dispatchEvent(new Event('input')); try { HTMLElement.prototype.focus.call(el, { preventScroll: true }); } catch (e) { el.focus(); } try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} };
+  const f0 = el.focus.bind(el); el.focus = o => { if (el.classList.contains('klvh')) edit(); else f0(o); };
+  view.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('.mdsp,a')) return; edit(); });
+  view.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); edit(); } });
+  el.addEventListener('blur', () => setTimeout(sync, 0));
+  w.append(view, el); sync(); return w;
+}
 const kDescMain = c => { const a = (c.descs || []).filter(d => d.text && d.text.trim()); return a.find(d => d.pin) || a[0] || null; };   // the main description: the pinned one, else the newest
 const kDescStamp = d => { const f = ms => { const x = new Date(ms); return x.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ', ' + hl(x.getHours(), x.getMinutes()); }; return 'Made ' + f(d.made) + (d.edited > d.made ? ' · Edited ' + f(d.edited) : ''); };
 function kDescEditor(c) {   // the card's descriptions: any number of them, each with its dates, one can be pinned as the main one
@@ -665,6 +698,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .karcv,.karcv:hover{cursor:default;transform:none;box-shadow:none}
 .karch .add{color:#14173a;background:#fff;border:1px solid rgba(20,23,58,.35)}
 .kdesc{margin:10px 0}
+.klvw{display:contents}.klv{cursor:text;overflow-wrap:anywhere;min-height:1.6em}.klv:focus-visible{outline:2px solid #3b4cc0}.klvh{display:none!important}
 .kdview{padding:8px 10px;border-radius:10px;border:1.5px dashed rgba(20,23,58,.3);background:rgba(255,255,255,.75);color:#14173a;cursor:text;min-height:1.6em;overflow-wrap:anywhere;font-size:13px;line-height:1.4}
 .kdview.empty{opacity:.6;font-style:italic}
 .kdview:focus-visible{outline:2px solid #3b4cc0}
@@ -2219,7 +2253,7 @@ function openKan(id) {
     due.setAttribute('aria-label', it.time || it.date ? 'Change the due date and time' : 'Add a due date or time');
     const bf = h('div', 'kfill'), brem = h('span', 'kclr'), bw = h('div', 'kitb', null, h('div', 'kbar', null, bf), brem);   // the due time with its progress bar beside it
     const cp = kWrapTa(mdArrow(h('textarea', 'kin kitcap'))); cp.maxLength = 160; cp.value = it.cap || ''; cp.placeholder = 'Caption (optional)'; cp.setAttribute('aria-label', 'Item caption'); cp.onchange = () => { it.cap = cp.value.trim(); cp.value = it.cap; sync(); }; cp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cp.blur(); } });
-    const body = h('div', 'kbody', null, tx, cp, h('div', 'kitr', null, due, ...(it.time || it.date ? [bw] : []))); if (it.time || it.date) kanPop.push({ it, f: bf, rem: brem, g: bw });
+    const body = h('div', 'kbody', null, kLive(tx), kLive(cp), h('div', 'kitr', null, due, ...(it.time || it.date ? [bw] : []))); if (it.time || it.date) kanPop.push({ it, f: bf, rem: brem, g: bw });
     cb.onchange = () => { it.done = cb.checked; it.dat = cb.checked ? Date.now() : 0; kPopSettle(); };
     tx.oninput = () => grow(tx);
     tx.onchange = () => { it.text = tx.value.trim() || 'Item'; tx.value = it.text; sync(); };
@@ -2269,7 +2303,7 @@ function openKan(id) {
     const go = () => { const text = ni.value.trim(); if (!text) { ni.focus(); return; } c.items.push({ id: kid(), text, cap: nc.value.trim(), time: nTime || '', date: nd.value || '', done: false }); kPopSettle(); showForm(); };   // the form reopens so you can add several in a row
     add.onclick = go; cancel.onclick = showAddBtn;
     ni.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } else if (e.key === 'Escape') { e.stopPropagation(); showAddBtn(); } });
-    addWrap.replaceChildren(h('div', 'kform', null, ni, nc, h('div', 'kfdue', null, h('span', null, '⏰ Due at'), nt, nOk), h('div', 'kfdue', null, h('span', null, '📅 Due on'), nd), h('div', 'kfact', null, add, cancel)));
+    addWrap.replaceChildren(h('div', 'kform', null, kInlineKeys(ni), kInlineKeys(nc), h('div', 'kfdue', null, h('span', null, '⏰ Due at'), nt, nOk), h('div', 'kfdue', null, h('span', null, '📅 Due on'), nd), h('div', 'kfact', null, add, cancel)));
     ni.focus();
   }
   showAddBtn();
@@ -2278,7 +2312,7 @@ function openKan(id) {
   del.onclick = () => { del.style.display = 'none'; conf.style.display = 'flex'; }; no.onclick = () => { conf.style.display = 'none'; del.style.display = ''; };
   yes.onclick = () => { kDel.push({ c, cat: c.cat, idx: Math.max(0, kSortD(c.cat).indexOf(c)) }); kan.cards = kan.cards.filter(z => z !== c); closeKan(); sync(); };
   const ab = h('button', 'kclose karchb', '🗃'); ab.type = 'button'; ab.title = 'Put this card in an archive album'; ab.setAttribute('aria-label', 'Archive this card'); ab.setAttribute('aria-expanded', 'false'); const apk = kArchPicker(c); apk.style.display = 'none'; ab.onclick = () => { const on = apk.style.display === 'none'; apk.style.display = on ? '' : 'none'; ab.setAttribute('aria-expanded', String(on)); };
-  pan.append(h('div', 'kphd', null, ti, ab, xb), apk, ci, h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fNote, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), aoRow, qk, repSw.lab, repNote,
+  pan.append(h('div', 'kphd', null, kLive(ti), ab, xb), apk, kLive(ci), h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fNote, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), aoRow, qk, repSw.lab, repNote,
     tuSw.lab, remSw.lab, h('div', 'kchead', null, h('span', null, '🏷 Tags'), tagCnt), tagSel, tagDD, h('div', 'kchead', null, h('span', null, '☑ Checklist'), psub), h('div', 'kpr', null, ptxt, pseg), list, kundo, addWrap, kDescEditor(c), del, conf);
   renderList(); renderTags(); showMode(); showAuto();
   m.addEventListener('keydown', e => { if (e.key === 'Escape') closeKan(); });
