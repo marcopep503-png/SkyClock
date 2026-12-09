@@ -1241,7 +1241,7 @@ const scBtn = {}, scMsg = h('p', 'note');
 const scRows = SC.map(([k, label]) => { const b = h('button', 'add sm2', '…'); scBtn[k] = b; return h('div', 'ev', null, h('span', null, label), b); });
 const scReset = h('button', 'add sm2', 'Reset to defaults');
 const shortcutCard = h('section', 'g', null, h('div', 'ttl', 'Keyboard shortcuts'), ...scRows, scMsg, scReset,
-  h('p', 'note', 'Tap a shortcut, then press the new keys. Also, while this window is selected: Ctrl+W hides it, Ctrl+B switches Sky / Black, Ctrl+F flips Time until / Kanban and Ctrl+Q quits.'));
+  h('p', 'note', 'Tap a shortcut, then press the new keys. Also, while this window is selected: Ctrl+W hides it and Ctrl+Q quits.'));
 shortcutCard.style.display = skc && skc.getShortcuts ? '' : 'none';
 let scState = null, scRec = null;
 function scShow() {

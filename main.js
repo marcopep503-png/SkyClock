@@ -155,14 +155,12 @@ function createWindow() {
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
-  // while the window is selected: Ctrl+W hides it to the tray, Ctrl+Q quits
+  // while the window is selected: Ctrl+W hides it to the tray, Ctrl+Q quits (Ctrl+B / Ctrl+F are left alone: the theme and flip have their own keybinds, and Ctrl+B is Bold while writing a description)
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown' || !input.control || input.alt || input.meta || input.shift) return;
     const key = String(input.key || '').toLowerCase();
     if (key === 'w') { e.preventDefault(); win.close(); }
     else if (key === 'q') { e.preventDefault(); quitApp(); }
-    else if (key === 'b') { e.preventDefault(); toggleTheme(); }
-    else if (key === 'f') { e.preventDefault(); flipBoard(); }
   });
   win.webContents.on('did-start-loading', () => leaveMini());   // a reload (e.g. after applying a sync code) starts in the normal view, so the window must be full size again
   win.loadFile(path.join(__dirname, 'index.html'));
