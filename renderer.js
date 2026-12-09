@@ -699,6 +699,9 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .karch .add{color:#14173a;background:#fff;border:1px solid rgba(20,23,58,.35)}
 .kdesc{margin:10px 0}
 .kamove{flex:1;min-width:0;width:auto!important;font-size:13px;padding:4px 6px}.kaundorow{background:rgba(255,255,255,.7);border-radius:10px;padding:6px 8px;margin:6px 0}
+.kbar.kxh,.bar.kxh{background-image:repeating-linear-gradient(45deg,rgba(90,100,150,.38) 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,rgba(90,100,150,.38) 0 2px,transparent 2px 7px)}
+.kit.kxi{background-image:repeating-linear-gradient(135deg,rgba(120,130,175,.20) 0 6px,transparent 6px 13px);background-color:rgba(120,130,175,.06)}
+.kdli{margin:8px 0 2px}.kdlr{display:flex;align-items:flex-start;gap:6px;font-size:13px;padding:2px 0}.kdlc{color:#2fb344;font-weight:900}.kdlt{flex:1;min-width:0;text-decoration:line-through;opacity:.8;overflow-wrap:anywhere}
 .pmtlok{color:#2fb344;font-weight:900;margin-right:6px}
 .klvw{display:contents}.klv{cursor:text;overflow-wrap:anywhere;min-height:1.6em}.klv:focus-visible{outline:2px solid #3b4cc0}.klvh{display:none!important}
 .kdview{padding:8px 10px;border-radius:10px;border:1.5px dashed rgba(20,23,58,.3);background:rgba(255,255,255,.75);color:#14173a;cursor:text;min-height:1.6em;overflow-wrap:anywhere;font-size:13px;line-height:1.4}
@@ -1730,7 +1733,7 @@ const KTAGS = [["🏠 Home", ["🧹 Cleaning", "🧺 Laundry", "🍽️ Dishes",
 const KD = /^\d{4}-\d{2}-\d{2}$/, KT = /^\d{2}:\d{2}$/, kok = (s, re) => typeof s === 'string' && re.test(s);
 const kdayStr = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.find(x => x.type === t).value; return g('year') + '-' + p2(g('month')) + '-' + p2(g('day')); };
 const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || '').slice(0, 120), descs: (() => { const a = (Array.isArray(c.descs) ? c.descs : c.desc ? [{ text: c.desc }] : []).filter(d => d && String(d.text || '').trim()).slice(0, 30).map(d => { const mk = +d.made || Date.now(); return { id: String(d.id || kid()), text: String(d.text).slice(0, 20000), made: mk, edited: Math.max(mk, +d.edited || mk), pin: !!d.pin }; }); let seen = false; a.forEach(d => { if (d.pin) { if (seen) d.pin = false; seen = true; } }); return a; })(), cap: String(c.cap || '').slice(0, 160), cat: KCATS.some(k => k.id === c.cat) ? c.cat : 'backlog', due: kok(c.due, KD) ? c.due : '', time: kok(c.time, KT) ? c.time : '', assigned: kok(c.assigned, KD) ? c.assigned : kdayStr(Date.now()),
-  mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), emo: typeof c.emo === 'string' ? c.emo.trim().slice(0, 8) : '', g1: /^#[0-9a-f]{6}$/i.test(c.g1) ? c.g1 : '', g2: /^#[0-9a-f]{6}$/i.test(c.g2) ? c.g2 : '', ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
+  mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', dn: (Array.isArray(c.dn) ? c.dn.filter(s => typeof s === 'string').slice(0, 200) : undefined), auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), emo: typeof c.emo === 'string' ? c.emo.trim().slice(0, 8) : '', g1: /^#[0-9a-f]{6}$/i.test(c.g1) ? c.g1 : '', g2: /^#[0-9a-f]{6}$/i.test(c.g2) ? c.g2 : '', ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
   items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0) })) });
 const kArchClean = a => (Array.isArray(a) ? a : []).filter(x => x && x.id).slice(0, 200).map(x => ({ id: String(x.id), name: String(x.name || 'Album').slice(0, 60), cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && c.id).map(kclean), at: Math.max(0, +x.at || 0) }));
 let kan = { cards: [], inc: false, rem: false, side: 'time', sp: {}, dsd: false, iss: false, arch: [] };   // dsd / iss: show the days since the due date (Done cards) / since the start date (interval cards); arch: the archive's albums   // sp: the saved progress-bar spans of Kanban times on the Time until side, kept with the cards
@@ -1905,8 +1908,8 @@ function kCard(c) {
   const dt = h('div', 'kdt', kdtText(c)), ipf = h('div', 'kfill'), ipt = h('span'), ipb = h('div', 'kprog', null, h('div', 'kbar', null, ipf), ipt); ipb.style.display = 'none';
   const nm = kanNo.get(c.id), kt = h('div', 'kt md'); const np = nm ? kpill(nm) : null; if (np) kPillLink(np, c.id); kt.replaceChildren(...(np ? [np] : []), ...mdParse(c.title || 'Untitled'));   // the card's # in its colour, then the title: the same number the Time until list shows
   const kel = kElapsedTxt(c); box.append(kt, ...(c.cap ? [mdSet(h('div', 'kcap md'), c.cap)] : []), h('div', 'kdue', null, dd, tmr, ov, elp), dt, ...(kel.length ? [h('div', 'kel', kel.join('\n'))] : []), ipb);   // the title formatted, and the small caption under it
-  if (pct != null) { const f = h('div', 'kfill'); pctF = f; f.style.width = pct + '%'; const sg = kSegBar(h('div', 'kbar', null, f)); sg.upd(c.items.length, done); box.append(h('div', 'kprog', null, sg, h('span', null, pct + '% · ' + done + '/' + c.items.length))); }
-  const itRefs = [], timed = c.items.filter(i => i.time || i.date);
+  if (pct != null) { const f = h('div', 'kfill'); pctF = f; f.style.width = pct + '%'; const kb0 = h('div', 'kbar', null, f); kb0.classList.toggle('kxh', c.cat === 'done' && done < c.items.length); const sg = kSegBar(kb0); sg.upd(c.items.length, done); box.append(h('div', 'kprog', null, sg, h('span', null, pct + '% · ' + done + '/' + c.items.length))); }
+  const itRefs = [], isDn = c.cat === 'done', timed = c.items.filter(i => (i.time || i.date) && (!isDn || i.done));   /* a Done card lists only what was completed; the hatch on the bar stands for the rest */
   if (timed.length) {   // a small labelled section: each checklist item's due time (gradient border) beside its own progress bar
     const cl = h('div', 'kcl'), carr = h('span', 'karr'), chd = h('div', 'kcll kclh', null, carr, h('span', null, '☑ Checklist due times · ' + timed.length));
     chd.tabIndex = 0; chd.setAttribute('role', 'button');   // tapping the heading collapses or expands the list (without opening the card)
@@ -1917,6 +1920,7 @@ function kCard(c) {
     timed.forEach(it => { const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclb', null, ...kPills(it), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
     box.append(cl);
   }
+  { const pl = isDn ? c.items.filter(i => i.done && !(i.time || i.date)) : []; if (pl.length) box.append(h('div', 'kdli', null, ...pl.map(i => h('div', 'kdlr', null, h('span', 'kdlc', '✓'), mdSet(h('div', 'kdlt md'), i.text))))); }   // the completed items with no due time
   if (c.tags.length) box.append(h('div', 'ktagrow', null, ...c.tags.map(t => h('span', 'ktag', t))));
   if (kwarn(c)) box.append(h('div', null, null, c.rep ? h('span', 'kfriend', '💌 Friendly reminder: you made this card in ' + kmonthName(c.assigned) + ' (' + kdate(c.assigned) + ')') : h('span', 'kwarn', '⚠ Assigned in ' + kmonthName(c.assigned))));   // a repeating card gets a friendly note instead of the warning
   const tu = h('button', 'ktu', '⏱'); tu.type = 'button'; tu.classList.toggle('on', !!(c.tu || kan.inc));
@@ -2050,7 +2054,7 @@ function kOpenSec(id) { if (!kColl['sec:' + id]) return; kColl['sec:' + id] = fa
 function kComplete(c, now) {   // marked done: every unchecked item is checked for you, and remembered in c.auto so it can be reversed
   if (c.cat === 'done') return;
   c.pcat = c.cat; c.auto = [];
-  c.items.forEach(i => { if (!i.done) { i.done = true; i.dat = now; c.auto.push(i.id); } });
+  c.dn = c.items.filter(i => i.done).map(i => i.id);   /* nothing is checked for you: what was finished stays finished, the rest is shown with a decorative hatch */
   c.cat = 'done'; kMoved(c);
 }
 function kReopen(c) {   // marked incomplete: back to the section it came from
@@ -2065,7 +2069,8 @@ function kSettle(c) {   // keeps the card and its checklist in step: every item 
   const all = c.items.length > 0 && c.items.every(i => i.done);
   /* a fully checked list no longer sends the card to Done by itself: only the card's own check mark does that */
   c.auto = (c.auto || []).filter(id => c.items.some(i => i.id === id && i.done));
-  if (!all && c.cat === 'done' && c.items.length && !c.park) { c.cat = c.pcat && c.pcat !== 'done' ? c.pcat : 'backlog'; kMoved(c); return 'undone'; }
+  const broke = Array.isArray(c.dn) ? c.dn.some(id => c.items.some(i => i.id === id && !i.done)) : !all;   /* unchecking something that was finished brings the card back; an item left open when it was completed does not */
+  if (broke && c.cat === 'done' && c.items.length && !c.park) { c.cat = c.pcat && c.pcat !== 'done' ? c.pcat : 'backlog'; kMoved(c); return 'undone'; }
   return null;
 }
 function kReverseAuto(c) {   // unchecks only the items that were checked for you when the card was marked done
@@ -2288,12 +2293,12 @@ function openKan(id) {
       no.onclick = back;
       parts.forEach(e => { e.style.display = 'none'; }); row.append(conf); timer = setTimeout(back, 6000); no.focus();
     };
-    const row = h('div', 'kit' + (it.done ? ' done' : ''), null, cb, body, rm);
+    const row = h('div', 'kit' + (it.done ? ' done' : (c.cat === 'done' ? ' kxi' : '')), null, cb, body, rm);
     return row;
   }
   function renderList() {
     const total = c.items.length, done = c.items.filter(i => i.done).length, pct = total ? Math.round(100 * done / total) : 0, shown = kan.rem ? c.items.filter(i => !i.done) : c.items;
-    pf.style.width = pct + '%'; pseg.upd(total, done); ptxt.textContent = pct + '%'; psub.textContent = total ? done + ' of ' + total + ' done' : 'No items yet';
+    pf.style.width = pct + '%'; pbar.classList.toggle('kxh', c.cat === 'done' && done < total); pseg.upd(total, done); ptxt.textContent = pct + '%'; psub.textContent = total ? done + ' of ' + total + ' done' : 'No items yet';
     kanPop = [];
     list.replaceChildren(...(shown.length ? shown.map(itemRow) : [h('p', 'knote', total ? 'Everything is checked off 🎉' : 'Add the first item below.')]));
     requestAnimationFrame(growAll);   // size every item to its full text
@@ -2531,7 +2536,7 @@ function miniRender() {
   const arr = h('button', 'mnb', coll ? '▸' : '▾'); arr.type = 'button'; arr.title = coll ? 'Expand the card and its checklist' : 'Collapse the card'; arr.setAttribute('aria-label', arr.title); arr.setAttribute('aria-expanded', String(!coll));
   arr.onclick = () => { miniColl[cid] = !coll; miniRender(); miniTick(); };
   const done = c.items.filter(x => x.done).length, total = c.items.length, pct = total ? Math.round(100 * done / total) : 0, pf = h('div', 'fill'); pf.style.width = pct + '%';
-  const mnBar = h('div', 'bar', null, pf), mnSeg = kSegBar(mnBar); mnBar.style.position = 'relative'; mnSeg.upd(total, done);   /* sections with the percentage reached at the end of each */
+  const mnBar = h('div', 'bar', null, pf), mnSeg = kSegBar(mnBar); mnBar.classList.toggle('kxh', c.cat === 'done' && done < total); mnBar.style.position = 'relative'; mnSeg.upd(total, done);   /* sections with the percentage reached at the end of each */
   const pt = h('span', 'mnpt', '☑ ' + (total ? pct + '% · ' + done + '/' + total + ' done' : 'no checklist items yet'));   // checklist: percentage and how many of the total
   const ipf = h('div', 'fill'), ipt = h('span', 'mnpt'), ipb = h('div', 'mnprog', null, h('div', 'bar', null, ipf), ipt); ipb.style.display = 'none';   // interval: shown only for a card with an interval due date
   miniRefs.ip = { box: ipb, f: ipf, t: ipt }; miniRefs.pf = pf;
