@@ -698,6 +698,8 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .karcv,.karcv:hover{cursor:default;transform:none;box-shadow:none}
 .karch .add{color:#14173a;background:#fff;border:1px solid rgba(20,23,58,.35)}
 .kdesc{margin:10px 0}
+.kamove{flex:1;min-width:0;width:auto!important;font-size:13px;padding:4px 6px}.kaundorow{background:rgba(255,255,255,.7);border-radius:10px;padding:6px 8px;margin:6px 0}
+.pmtlok{color:#2fb344;font-weight:900;margin-right:6px}
 .klvw{display:contents}.klv{cursor:text;overflow-wrap:anywhere;min-height:1.6em}.klv:focus-visible{outline:2px solid #3b4cc0}.klvh{display:none!important}
 .kdview{padding:8px 10px;border-radius:10px;border:1.5px dashed rgba(20,23,58,.3);background:rgba(255,255,255,.75);color:#14173a;cursor:text;min-height:1.6em;overflow-wrap:anywhere;font-size:13px;line-height:1.4}
 .kdview.empty{opacity:.6;font-style:italic}
@@ -1364,7 +1366,7 @@ const pmStats = h('div', null, null, pmDayT,
 const pomoCard = h('section', 'g', null, cmpHdr('Pomodoro (focus timer)', 'pomo'), pmOpts, pmCtl, pmRunBox, pmSum, pmStats);
 [alBox, pmRunBox, pmSum].forEach(e => e.classList.add('keep'));   // these stay visible while the box is compact
 cmpHeads.forEach(x => x.apply());
-const tIn = mdArrow(h('input', 'tin')); tIn.type = 'text'; tIn.maxLength = 120; tIn.placeholder = 'Title (optional), e.g. Laundry'; tIn.setAttribute('aria-label', 'Timer title');
+const tIn = kInlineKeys(mdArrow(h('input', 'tin'))); tIn.type = 'text'; tIn.maxLength = 120; tIn.placeholder = 'Title (optional), e.g. Laundry'; tIn.setAttribute('aria-label', 'Timer title');
 /* ---------- a countdown set at a distance: from the current time, or from a countdown that is already in the list ---------- */
 const relBox = h('details', 'rel'), relSum = h('summary', null, '⏱ Count from another time');
 const relBase = h('select'), relDir = h('select'), relH = h('input', 'tin relnum'), relM = h('input', 'tin relnum'), relS = h('input', 'tin relnum');
@@ -1986,7 +1988,8 @@ function kArchive(c, aid, newName) {
 function kArchRestore(a, c) {
   a.cards = a.cards.filter(z => z !== c); const cc = kclean(c); if (kan.cards.some(z => z.id === cc.id)) cc.id = kid(); kan.cards.push(cc); saveKan(); kanRender(); build(); kArchRender();
 }
-function kArchClose() { if (!kArchM) return; const m = kArchM; kArchM = null; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
+let kArchGone = [];   /* albums deleted while the archive is open, so they can be brought back until it is closed */
+function kArchClose() { kArchGone = []; if (!kArchM) return; const m = kArchM; kArchM = null; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
 function kArchRender() {
   kArchSync(); if (!kArchM) return; const pan = kArchM.firstChild, keep = pan.scrollTop;
   const xb = h('button', 'kclose', '×'); xb.type = 'button'; xb.setAttribute('aria-label', 'Close the archive'); xb.onclick = kArchClose;
@@ -1994,19 +1997,27 @@ function kArchRender() {
   const mk = () => { const v = ni.value.trim(); if (!v) { ni.focus(); return; } kan.arch.push({ id: kid(), name: v.slice(0, 60), cards: [], at: Date.now() }); saveKan(); kArchRender(); };
   nb.onclick = mk; ni.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); mk(); } e.stopPropagation(); };
   const kids = [h('div', 'kphd', null, h('div', 'kt', '🗃 Archive'), xb), h('div', 'karow', null, ni, nb)];
+  kArchGone.forEach(g => {   /* an undo for every album deleted since the archive was opened */
+    const ub = h('button', 'add sm2 kaundo', '↶ Undo'); ub.type = 'button'; ub.setAttribute('aria-label', 'Bring back the album ' + g.a.name);
+    ub.onclick = () => { kArchGone = kArchGone.filter(z => z !== g); kan.arch.splice(Math.min(Math.max(0, g.i), kan.arch.length), 0, g.a); saveKan(); kArchRender(); };
+    kids.push(h('div', 'karow kaundorow', null, h('span', 'ksub', 'Deleted the album “' + g.a.name + '”' + (g.a.cards.length ? ' and its ' + g.a.cards.length + ' card' + (g.a.cards.length === 1 ? '' : 's') : '')), ub));
+  });
   if (!kan.arch.length) kids.push(h('p', 'knote', 'No albums yet. Open a card and tap the 🗃 in its top corner to put it in an album, or make an empty album above.'));
   kan.arch.forEach(a => {
     const nm = h('input', 'kin kalnm'); nm.type = 'text'; nm.maxLength = 60; nm.value = a.name; nm.setAttribute('aria-label', 'Album name'); nm.onchange = () => { a.name = nm.value.trim().slice(0, 60) || 'Album'; nm.value = a.name; saveKan(); }; nm.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } e.stopPropagation(); };
     const dl = h('button', 'kdel kalx', '🗑'); dl.type = 'button'; dl.title = 'Delete this album' + (a.cards.length ? ' and its ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : ''); dl.setAttribute('aria-label', 'Delete the album ' + a.name);
-    dl.style.width = 'auto'; dl.style.padding = '0 8px'; kTwoTap(dl, 'Delete album' + (a.cards.length ? ' + ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : '') + '?', () => { kan.arch = kan.arch.filter(z => z !== a); saveKan(); kArchRender(); });
+    dl.style.width = 'auto'; dl.style.padding = '0 8px'; kTwoTap(dl, 'Delete album' + (a.cards.length ? ' + ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : '') + '?', () => { kArchGone.push({ a, i: kan.arch.indexOf(a) }); kan.arch = kan.arch.filter(z => z !== a); saveKan(); kArchRender(); });
     const box = h('div', 'kalb', null, h('div', 'karow', null, nm, h('span', 'ksub', a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's')), dl));
     if (!a.cards.length) box.append(h('p', 'knote', 'Empty.'));
     a.cards.forEach(c => {
       const rs = h('button', 'add sm2', '↩ Restore'), rm = h('button', 'kdel', '×'); rs.type = rm.type = 'button'; rs.title = 'Put it back on the board'; rm.title = 'Delete this card for good'; rm.setAttribute('aria-label', 'Delete the card ' + c.title); rm.style.width = 'auto'; rm.style.padding = '0 8px';
       rs.onclick = () => kArchRestore(a, c); kTwoTap(rm, 'Delete?', () => { a.cards = a.cards.filter(z => z !== c); saveKan(); kArchRender(); });
+      const mv = h('select', 'kin kamove'); mv.setAttribute('aria-label', 'Move the card ' + c.title + ' to another album'); mv.title = 'Move this card to another album';
+      mv.append(h('option', null, '📁 Move to…')); mv.firstChild.value = ''; kan.arch.filter(z => z !== a).forEach(z => { const o = h('option', null, z.name + ' · ' + z.cards.length); o.value = z.id; mv.append(o); });
+      mv.onchange = () => { const to = kan.arch.find(z => z.id === mv.value); if (!to) { mv.value = ''; return; } a.cards = a.cards.filter(z => z !== c); to.cards.push(c); saveKan(); kArchRender(); };
       const cv = kCard(c);   // the full card, exactly as it looks on the board, but view only
       cv.querySelectorAll('.ktu,.kdone,.kautob').forEach(e => e.remove()); cv.onclick = null; cv.removeAttribute('role'); cv.tabIndex = -1; cv.setAttribute('aria-label', 'Archived card: ' + c.title); cv.classList.add('karcv');
-      const row = h('div', 'kacard', null, cv, h('div', 'karow kaact', null, rs, rm)); box.append(row);
+      const row = h('div', 'kacard', null, cv, h('div', 'karow kaact', null, rs, ...(kan.arch.length > 1 ? [mv] : []), rm)); box.append(row);
     });
     kids.push(box);
   });
@@ -2723,7 +2734,7 @@ function build() {
     lblBox.addEventListener('mouseleave', hideTip);
     tt.onclick = () => {   // click the title to rename it
       hideTip();
-      const ed = mdArrow(h('input', 'tin')); ed.type = 'text'; ed.maxLength = 120; ed.value = t.title || ''; ed.placeholder = 'Title (optional)'; ed.setAttribute('aria-label', 'Timer title');
+      const ed = kInlineKeys(mdArrow(h('input', 'tin'))); ed.type = 'text'; ed.maxLength = 120; ed.value = t.title || ''; ed.placeholder = 'Title (optional)'; ed.setAttribute('aria-label', 'Timer title');
       let closed = false;
       const done = keep => { if (closed) return; closed = true; if (keep) { t.title = ed.value.trim(); save(); } lblBox.replaceChildren(tr1, tt); showTitle(); };
       ed.addEventListener('keydown', e => { if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); });
@@ -3229,14 +3240,16 @@ function pmEndCur(kind, endMs) {
   const s = pm.session, c = s && s.cur; if (!c) return;
   const done = Math.max(0, Math.round(Math.min(pmEff(s, endMs) - c.start - (c.shift || 0), c.dur) / 1000)), plan = Math.round(c.dur / 1000);
   const secs = kind === 'full' ? plan : done;
+  let tlKept = false;
   if (c.tlA > 0) {   // time was added to the tally during this pomodoro
     const base = pmTlTally(s), slip = kind === 'discard' || (kind !== 'full' && secs < PM_SLIP);
+    tlKept = !slip;   /* a green check mark by the heading: time was added to the tally and kept */
     if (slip) { if (c.tlAp) s.tlApprox = true; s.tlT = Math.max(0, base - c.tlA); s.tlAdd = Math.max(0, pmTlAdded(s) - c.tlA); }   // discarded: the time added to the tally is taken back
     else if (kind === 'early') { s.tlApprox = true; const keep = Math.round(c.tlA * Math.min(1, done / plan)); s.tlT = Math.max(0, base - c.tlA + keep); s.tlAdd = Math.max(0, pmTlAdded(s) - c.tlA + keep); }   // done early: only the part of the added time you actually worked is kept
   }
   if (kind === 'early' && secs >= PM_SLIP) s.tlApprox = true;   // finished early (not a slip): the tally from here on is marked with a ~
   if (s.pk && s.pauseAt) { pmPSettle(s, endMs); s.pk = 0; s.pauseAt = endMs; }   // ended during a keep-running pause: credit the pause so far; from here on it is an ordinary pause
-  s.cur = null; s.lastKind = kind; s.endedAt = endMs; s.lastDur = c.dur; s.extra = 0; s.ot1 = 0; s.ot2 = 0; s.mark = pmKeep && !s.pauseAt ? endMs : null;
+  s.cur = null; s.lastTl = tlKept; s.lastKind = kind; s.endedAt = endMs; s.lastDur = c.dur; s.extra = 0; s.ot1 = 0; s.ot2 = 0; s.mark = pmKeep && !s.pauseAt ? endMs : null;
   if (kind === 'discard' || (kind !== 'full' && secs < PM_SLIP)) {                 // a slip or a discard: not recorded and it does not use up one of the 7
     s.lastKind = 'discard'; s.n = Math.max(0, s.n - 1);
     if (s.n === 0) pm.session = null;                                              // nothing left of the session
@@ -3811,7 +3824,8 @@ function pmRender() {                                  // layout: which parts ar
   { const c = pm.carry, show = !s && !!c; pmCarryBox.style.display = show ? '' : 'none'; if (show) { const t = (c.ap ? '~' : '') + pmLen(c.tlT); pmCarryTxt.textContent = c.yes ? 'Your time tally of ' + t + ' will carry into your next session (the first pomodoro can be added to as usual).' : (c.all ? 'You finished all ' + PM_MAX + ' pomodoros. ' : 'Your session ended early. ') + 'Carry your time tally (' + t + ') over to the new session?'; pmCarryY.style.display = c.yes ? 'none' : ''; pmCarryN.textContent = c.yes ? 'Never mind' : 'No, start fresh'; } }
   pmLbl.textContent = between ? 'Start pomodoro ' + (s.n + 1) + ' of ' + PM_MAX : 'Start a pomodoro (a session is up to ' + PM_MAX + ')';
   pmRunBox.style.display = s ? 'block' : 'none';
-  pmHeadTxt.textContent = !s ? '' : 'Pomodoro ' + s.n + ' of ' + PM_MAX + (running ? ' · ' + pmLen(s.cur.dur) : (s.lastKind === 'quit' ? ' stopped early' : s.lastKind === 'discard' ? ' · the last one was discarded' : ' complete') + (s.lastDur ? ' · ' + pmLen(s.lastDur) : '') + pmWorkedNote(s));   // the planned length shows while it runs and after it ends
+  pmHeadTxt.textContent = !s ? '' : 'Pomodoro ' + s.n + ' of ' + PM_MAX + (running ? ' · ' + pmLen(s.cur.dur) : (s.lastKind === 'quit' ? ' stopped early' : s.lastKind === 'discard' ? ' · the last one was discarded' : ' complete') + (s.lastDur ? ' · ' + pmLen(s.lastDur) : '') + pmWorkedNote(s));
+  if (s && !running && s.lastTl && s.lastKind !== 'discard') { const ok = h('span', 'pmtlok', '✔'); ok.setAttribute('aria-label', 'Time was added to the tally'); ok.title = 'You added time to the tally in this pomodoro'; pmHeadTxt.prepend(ok); }   // the planned length shows while it runs and after it ends
   pmBar.style.display = running ? '' : 'none';
   { const added = running && s.cur.tlA > 0; /* only what you added in THIS pomodoro */ pmTlLine.style.display = running ? '' : 'none'; if (running) { pmTlLine.textContent = 'Time tally: ' + (s.tlApprox ? '~' : '') + pmLen(pmTlTally(s)) + pmTlAddedTxt(s); pmTlLine.classList.toggle('pmtly', pmTlOver(s)); pmTlLine.title = 'Add / take back: see Keyboard shortcuts (also by clicking the heading in the small window)'; } }   // only the normal card shows this line
   pmKeepBox.style.display = between ? '' : 'none';                       // only after a pomodoro has finished
