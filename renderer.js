@@ -702,7 +702,8 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kbar.kxh,.bar.kxh{background-image:repeating-linear-gradient(45deg,rgba(90,100,150,.38) 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,rgba(90,100,150,.38) 0 2px,transparent 2px 7px)}
 .kit.kxi{background-image:repeating-linear-gradient(135deg,rgba(120,130,175,.20) 0 6px,transparent 6px 13px);background-color:rgba(120,130,175,.06)}
 .kdli{margin:8px 0 2px}.kdlr{display:flex;align-items:flex-start;gap:6px;font-size:13px;padding:2px 0}.kdlc{color:#2fb344;font-weight:900}.kdlt{flex:1;min-width:0;text-decoration:line-through;opacity:.8;overflow-wrap:anywhere}
-.ktalw{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:13px}.ktalb{border:1px solid rgba(0,0,0,.2);background:#fff;color:#14173a;font-size:15px;line-height:1;border-radius:999px;min-width:30px;min-height:28px;padding:0 10px;font-weight:800;cursor:pointer}.ktalrm{border:0;background:#e5484d;color:#fff;border-radius:999px;min-width:30px;min-height:28px;font-weight:900;font-size:14px;line-height:1;cursor:pointer}.ktalrm:hover{background:#c93338}.ktalrow{flex-basis:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ktalchk{font-size:13px;display:flex;align-items:center;gap:6px}.ktalbtns{display:inline-flex;gap:6px;align-items:center}
+.ktalw{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:13px}.ktalb{border:1px solid rgba(0,0,0,.2);background:#fff;color:#14173a;font-size:15px;line-height:1;border-radius:999px;min-width:30px;min-height:28px;padding:0 10px;font-weight:800;cursor:pointer}.ktalday{color:#1f9d55;font-weight:400;font-size:12px;margin-left:2px}
+.ktalrm{border:0;background:#e5484d;color:#fff;border-radius:999px;min-width:30px;min-height:28px;font-weight:900;font-size:14px;line-height:1;cursor:pointer}.ktalrm:hover{background:#c93338}.ktalrow{flex-basis:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ktalchk{font-size:13px;display:flex;align-items:center;gap:6px}.ktalbtns{display:inline-flex;gap:6px;align-items:center}
 .ktalb:disabled{opacity:.5;cursor:default}.ktalgo{background:#34c98a;color:#fff!important;font-size:13px!important;border-color:#34c98a}.ktalt{min-width:60px;text-align:center}.ktalsel{width:auto!important;font-size:13px;padding:4px 6px}.ktalgoal{width:80px!important;font-size:13px;padding:4px 6px}.ktalgl{font-size:12px;opacity:.75}
 .pmtlok{color:#2fb344;font-weight:900;margin-right:6px}
 .klvw{display:contents}.klv{cursor:text;overflow-wrap:anywhere;min-height:1.6em}.klv:focus-visible{outline:2px solid #3b4cc0}.klvh{display:none!important}
@@ -1902,13 +1903,16 @@ let kanRefs = [], kanDay = '', kanLast = 0;
 const KTAL = { amt: 'Count to an amount', tap: 'Count days (tap once a day)', auto: 'Count days automatically' };
 function kTalClean(t) {
   if (!t || !['amt', 'tap', 'auto'].includes(t.k)) return undefined;
-  return { k: t.k, all: !!t.all, from: /^\d{4}-\d\d-\d\d$/.test(t.from || '') ? t.from : '', goal: Math.max(1, Math.min(9999, Math.floor(+t.goal) || 1)), n: Math.max(0, Math.min(9999, Math.floor(+t.n) || 0)), last: /^\d{4}-\d\d-\d\d$/.test(t.last || '') ? t.last : '', fin: !!t.fin };
+  return { k: t.k, all: !!t.all, from: /^\d{4}-\d\d-\d\d$/.test(t.from || '') ? t.from : '', goal: Math.max(1, Math.min(9999, Math.floor(+t.goal) || 1)), n: Math.max(0, Math.min(9999, Math.floor(+t.n) || 0)), last: /^\d{4}-\d\d-\d\d$/.test(t.last || '') ? t.last : '', fin: !!t.fin, td: /^\d{4}-\d\d-\d\d$/.test(t.td || '') ? t.td : '', tn: Math.max(0, Math.min(9999, Math.floor(+t.tn) || 0)) };
 }
 const kTalDay = (c, n) => kmode(c) === 'interval' && c.start ? Math.max(0, kdiff(c.start, kdayStr(n)) + 1) : 0;   /* which day of the interval it is: 1 on the start date */
 const kTalLen = c => kmode(c) === 'interval' && c.start && c.end ? Math.max(1, kdiff(c.start, c.end) + 1) : 0;   /* the days in the interval */
 const kTalFix = c => c.items.forEach(it => { if (it.tal && it.tal.all && it.tal.k !== 'amt') { const l = kTalLen(c); if (l) it.tal.goal = Math.min(9999, l); } });   /* "every day of the interval" follows the interval if it changes */
 const kTalN = (it, c, n) => !it.tal ? 0 : it.tal.k === 'auto' ? Math.min(it.tal.goal, it.tal.from ? Math.max(0, kdiff(it.tal.from, kdayStr(n)) + 1) : kTalDay(c, n)) : Math.min(it.tal.n, it.tal.goal);
 const kTalTxt = (it, c, n) => !it.tal ? '' : it.tal.k === 'amt' ? kTalN(it, c, n) + ' / ' + it.tal.goal : it.tal.k === 'tap' ? kTalN(it, c, n) + ' / ' + it.tal.goal + ' days' : 'Day ' + kTalN(it, c, n) + ' of ' + it.tal.goal;
+function kTalAdd(t, d, now) { const td = kdayStr(now); if (t.td !== td) { t.td = td; t.tn = 0; } t.tn = Math.max(0, (t.tn | 0) + d); }   /* how many were added today */
+const kTalToday = (it, n) => it.tal && it.tal.k === 'amt' && it.tal.td === kdayStr(n) ? it.tal.tn | 0 : 0;
+const kTalLine = (it, c, n, pre) => { const sp = h('span', null, (pre || '') + kTalTxt(it, c, n)), d = kTalToday(it, n); if (d > 0) sp.append(' ', h('span', 'ktalday', '+' + d + ' today')); return sp; };   /* the tally, with the day's additions in thin green beside it */
 const kTalLive = (c, it) => it.tal && (it.tal.k === 'amt' || kmode(c) === 'interval');   /* the day tallies only run on an interval card */
 function kTalSync(c, n) {   // an item whose tally has reached its goal checks itself off (once: unchecking it by hand sticks)
   let ch = false; kTalFix(c);
@@ -1937,7 +1941,7 @@ function kCard(c) {
     const cflip = () => { kColl['cl:' + c.id] = !kColl['cl:' + c.id]; saveColl(); capply(); };
     chd.onclick = e => { e.stopPropagation(); cflip(); }; chd.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cflip(); } });
     cl.append(chd); capply();
-    timed.forEach(it => { if (!(it.time || it.date)) { cl.append(h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclr', it.done ? '✓ done' + (it.tal ? ' · 🔢 ' + kTalTxt(it, c, Date.now()) : '') : '🔢 ' + kTalTxt(it, c, Date.now())))); return; } const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), ...(it.tal ? [h('div', 'kcap kclcap', '🔢 ' + kTalTxt(it, c, Date.now()))] : []), h('div', 'kclb', null, ...kPills(it), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
+    timed.forEach(it => { if (!(it.time || it.date)) { cl.append(h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclr', null, it.done ? (it.tal ? kTalLine(it, c, Date.now(), '✓ done · 🔢 ') : '✓ done') : kTalLine(it, c, Date.now(), '🔢 ')))); return; } const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), ...(it.tal ? [h('div', 'kcap kclcap', null, kTalLine(it, c, Date.now(), '🔢 '))] : []), h('div', 'kclb', null, ...kPills(it), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
     box.append(cl);
   }
   if (c.tags.length) box.append(h('div', 'ktagrow', null, ...c.tags.map(t => h('span', 'ktag', t))));
@@ -2298,8 +2302,10 @@ function openKan(id) {
       const len = kTalLen(c), allCb = h('input'), allLab = h('label', 'ktalchk', null, allCb, ' Goal: every day of the interval (' + len + ' days)'); allCb.type = 'checkbox'; allCb.checked = !!(it.tal && it.tal.all);
       const st = h('select', 'kin ktalsel'); st.setAttribute('aria-label', 'Where the tally starts');
       [['up', 'Tally up to the current day'], ['today', 'Start counting from the current day'], ['reset', 'Reset to zero (count from tomorrow)']].forEach(([v, t]) => { const o = h('option', null, t); o.value = v; st.append(o); });
+      const pre = h('input', 'kin ktalgoal'); pre.type = 'number'; pre.min = '0'; pre.max = '9999'; pre.step = '1'; pre.inputMode = 'numeric'; pre.placeholder = '0'; pre.setAttribute('aria-label', 'Days already counted');
+      const preRow = h('div', 'ktalrow', null, h('span', 'ktalgl', 'Days already counted:'), pre, h('span', 'ktalgl', '(leave empty to use the start option)'));
       const stRow = h('div', 'ktalrow', null, h('span', 'ktalgl', 'Start:'), st), allRow = h('div', 'ktalrow', null, allLab);
-      const lab = () => { const day = ks.value !== 'amt'; allRow.style.display = stRow.style.display = day && len ? '' : 'none'; gi.style.display = day && allCb.checked ? 'none' : ''; gl.style.display = day && allCb.checked ? 'none' : ''; gl.textContent = ks.value === 'amt' ? 'amount to reach' : ks.value === 'tap' ? 'days to tally' : 'target day of the interval' + (len ? ' (1 to ' + len + ')' : ''); gi.placeholder = ks.value === 'amt' ? 'e.g. 8' : 'e.g. 10'; }; ks.onchange = allCb.onchange = lab; lab();
+      const lab = () => { const day = ks.value !== 'amt'; allRow.style.display = stRow.style.display = day && len ? '' : 'none'; preRow.style.display = ks.value === 'tap' ? '' : 'none'; gi.style.display = day && allCb.checked ? 'none' : ''; gl.style.display = day && allCb.checked ? 'none' : ''; gl.textContent = ks.value === 'amt' ? 'amount to reach' : ks.value === 'tap' ? 'days to tally' : 'target day of the interval' + (len ? ' (1 to ' + len + ')' : ''); gi.placeholder = ks.value === 'amt' ? 'e.g. 8' : 'e.g. 10'; }; ks.onchange = allCb.onchange = lab; lab();
       const ok = h('button', 'pok', '✓'), no = h('button', 'pok pno', '✕'), rmv = h('button', 'ktalrm', '✕'); ok.type = no.type = rmv.type = 'button'; ok.title = 'Apply'; no.title = 'Cancel'; rmv.title = 'Remove the tally'; ok.setAttribute('aria-label', 'Apply the tally'); no.setAttribute('aria-label', 'Cancel'); rmv.setAttribute('aria-label', 'Remove the tally'); rmv.style.display = it.tal ? '' : 'none';
       ok.onclick = () => {
         const day = ks.value !== 'amt' && len, all = !!(day && allCb.checked), g = all ? len : Math.max(1, Math.min(9999, Math.floor(+gi.value) || 0)); if (!g) { gi.focus(); return; }
@@ -2310,11 +2316,12 @@ function openKan(id) {
           else if (st.value === 'reset') { t.from = kaddDays(today, 1); t.n = 0; t.last = today; }
           else { t.from = ''; t.n = Math.min(g, dn); t.last = dn ? today : ''; }
         } else if (ks.value !== 'amt') { t.n = 0; }
+        if (ks.value === 'tap' && pre.value.trim() !== '') { t.n = Math.min(g, Math.max(0, Math.floor(+pre.value) || 0)); if (st.value !== 'reset') t.last = ''; }   /* the days you say were already counted */
         it.tal = kTalClean(t); if (it.tal && it.done && kTalN(it, c, now) >= it.tal.goal) it.tal.fin = true; talChg();
       };
       no.onclick = () => renderList(); rmv.onclick = () => { delete it.tal; sync(); renderList(); };
       [gi].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); renderList(); } else if (e.key === 'Enter') ok.click(); }));
-      talEl.replaceChildren(ks, gi, gl, allRow, stRow, h('span', 'ktalbtns', null, ok, no, rmv)); gi.focus();
+      talEl.replaceChildren(ks, gi, gl, allRow, preRow, stRow, h('span', 'ktalbtns', null, ok, no, rmv)); gi.focus();
     };
     const talShow = () => {
       const t = it.tal, add = h('button', 'kdueat none', '+ tally'); add.type = 'button'; add.setAttribute('aria-label', 'Add a tally to this item');
@@ -2323,8 +2330,8 @@ function openKan(id) {
       const parts = [];
       if (t.k === 'amt') {
         const mi = h('button', 'ktalb', '−'), pl = h('button', 'ktalb', '+'); mi.type = pl.type = 'button'; mi.setAttribute('aria-label', 'Subtract one'); pl.setAttribute('aria-label', 'Add one');
-        mi.onclick = () => { if (t.n <= 0) return; t.n--; if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
-        pl.onclick = () => { if (t.n >= t.goal) return; t.n++; talChg(); };
+        mi.onclick = () => { if (t.n <= 0) return; t.n--; kTalAdd(t, -1, Date.now()); if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
+        pl.onclick = () => { if (t.n >= t.goal) return; t.n++; kTalAdd(t, 1, Date.now()); talChg(); };
         parts.push(mi, txt, pl);
       } else if (t.k === 'tap' && kTalLive(c, it)) {
         const today = kdayStr(Date.now()), tapped = t.last === today, tb = h('button', 'ktalb ktalgo', tapped ? '✓ Counted today' : '✓ Count today'), mi = h('button', 'ktalb', '−'); tb.type = mi.type = 'button'; tb.disabled = tapped || t.n >= t.goal; mi.setAttribute('aria-label', 'Take one day back');
@@ -2332,11 +2339,11 @@ function openKan(id) {
         mi.onclick = () => { if (t.n <= 0) return; t.n--; if (t.last === today) t.last = ''; if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
         parts.push(mi, txt, tb);
       } else { parts.push(txt); if (!kTalLive(c, it)) parts.push(h('span', 'ktalgl', '(runs on an interval card)')); }
-      talEl.replaceChildren('🔢 ', ...parts, edb);
+      const dayN = kTalToday(it, Date.now()); talEl.replaceChildren('🔢 ', ...parts, edb, ...(dayN > 0 ? [h('span', 'ktalday', '+' + dayN + ' today')] : []));
     };
     talShow();
     const body = h('div', 'kbody', null, kLive(tx), kLive(cp), h('div', 'kitr', null, due, ...(it.time || it.date ? [bw] : [])), talEl); if (it.time || it.date) kanPop.push({ it, f: bf, rem: brem, g: bw });
-    cb.onchange = () => { it.done = cb.checked; it.dat = cb.checked ? Date.now() : 0; if (it.tal && it.tal.k !== 'auto') { if (cb.checked) { it.tal.n = it.tal.goal; it.tal.fin = true; } else { it.tal.n = Math.min(it.tal.n, it.tal.goal - 1); it.tal.fin = false; } } else if (it.tal && cb.checked) it.tal.fin = true; kPopSettle(); };
+    cb.onchange = () => { it.done = cb.checked; it.dat = cb.checked ? Date.now() : 0; if (it.tal && it.tal.k !== 'auto') { if (cb.checked) { if (it.tal.k === 'amt') kTalAdd(it.tal, it.tal.goal - it.tal.n, Date.now()); it.tal.n = it.tal.goal; it.tal.fin = true; } else { it.tal.n = Math.min(it.tal.n, it.tal.goal - 1); it.tal.fin = false; } } else if (it.tal && cb.checked) it.tal.fin = true; kPopSettle(); };
     tx.oninput = () => grow(tx);
     tx.onchange = () => { it.text = tx.value.trim() || 'Item'; tx.value = it.text; sync(); };
     tx.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); tx.blur(); } });
