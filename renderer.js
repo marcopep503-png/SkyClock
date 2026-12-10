@@ -3011,8 +3011,9 @@ function addT(v, sc) {
   if (nr) {
     /* centre the new countdown, then go a little deeper the longer the list is, and repeat while the layout settles so it is never left out of sight */
     let moved = false; const stop = () => { moved = true; }; ['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => wrap.addEventListener(ev, stop, { once: true, passive: true }));
-    const seek = () => { if (moved || !nr.row.isConnected) return; nr.row.scrollIntoView({ block: 'center', behavior: 'auto' }); wrap.scrollTop += Math.min(tracked.length * 6, Math.round(wrap.clientHeight * 0.2)); };
-    seek(); requestAnimationFrame(seek); [90, 220, 450, 900].forEach(ms => setTimeout(seek, ms));
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const seek = () => { if (moved || !nr.row.isConnected) return; const rr = nr.row.getBoundingClientRect(), wr = wrap.getBoundingClientRect(); const top = wrap.scrollTop + (rr.top - wr.top) - (wrap.clientHeight - rr.height) / 2 + Math.min(tracked.length * 6, Math.round(wrap.clientHeight * 0.2)); wrap.scrollTo({ top: Math.max(0, top), behavior: calm ? 'auto' : 'smooth' }); };   /* one smooth glide to the same target, re-aimed while the layout settles */
+    seek(); [120, 400, 900].forEach(ms => setTimeout(seek, ms));
     nr.row.classList.remove('khl'); void nr.row.offsetWidth; nr.row.classList.add('khl'); setTimeout(() => nr.row.classList.remove('khl'), 3200); }
 }
 addBtn.onclick = () => { if (!inp.value) return; const q = inp.value.split(':').map(Number); addT(q[0] * 60 + q[1]); };
