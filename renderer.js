@@ -1904,7 +1904,7 @@ let kanRefs = [], kanDay = '', kanLast = 0;
 const KTAL = { amt: 'Count to an amount', tap: 'Count days (tap once a day)', auto: 'Count days automatically' };
 function kTalClean(t) {
   if (!t || !['amt', 'tap', 'auto'].includes(t.k)) return undefined;
-  return { k: t.k, all: !!t.all, from: /^\d{4}-\d\d-\d\d$/.test(t.from || '') ? t.from : '', goal: Math.max(1, Math.min(9999, Math.floor(+t.goal) || 1)), n: Math.max(0, Math.min(9999, Math.floor(+t.n) || 0)), last: /^\d{4}-\d\d-\d\d$/.test(t.last || '') ? t.last : '', fin: !!t.fin, td: /^\d{4}-\d\d-\d\d$/.test(t.td || '') ? t.td : '', tn: Math.max(0, Math.min(9999, Math.floor(+t.tn) || 0)) };
+  return { k: t.k, all: !!t.all, from: /^\d{4}-\d\d-\d\d$/.test(t.from || '') ? t.from : '', goal: Math.max(1, Math.min(9999, Math.floor(+t.goal) || 1)), n: Math.max(0, Math.min(9999, Math.floor(+t.n) || 0)), last: /^\d{4}-\d\d-\d\d$/.test(t.last || '') ? t.last : '', fin: !!t.fin, man: !!t.man, td: /^\d{4}-\d\d-\d\d$/.test(t.td || '') ? t.td : '', tn: Math.max(0, Math.min(9999, Math.floor(+t.tn) || 0)) };
 }
 const kTalDay = (c, n) => kmode(c) === 'interval' && c.start ? Math.max(0, kdiff(c.start, kdayStr(n)) + 1) : 0;   /* which day of the interval it is: 1 on the start date */
 const kTalLen = c => kmode(c) === 'interval' && c.start && c.end ? Math.max(1, kdiff(c.start, c.end) + 1) : 0;   /* the days in the interval */
@@ -1912,13 +1912,13 @@ const kTalFix = c => c.items.forEach(it => { if (it.tal && it.tal.all && it.tal.
 const kTalN = (it, c, n) => !it.tal ? 0 : it.tal.k === 'auto' ? Math.min(it.tal.goal, it.tal.from ? Math.max(0, kdiff(it.tal.from, kdayStr(n)) + 1) : kTalDay(c, n)) : Math.min(it.tal.n, it.tal.goal);
 const kTalTxt = (it, c, n) => !it.tal ? '' : it.tal.k === 'amt' ? kTalN(it, c, n) + ' / ' + it.tal.goal : it.tal.k === 'tap' ? kTalN(it, c, n) + ' / ' + it.tal.goal + ' days' : 'Day ' + kTalN(it, c, n) + ' of ' + it.tal.goal;
 function kTalAdd(t, d, now) { const td = kdayStr(now); if (t.td !== td) { t.td = td; t.tn = 0; } t.tn = Math.max(0, (t.tn | 0) + d); }   /* how many were added today */
-const kTalToday = (it, n) => it.tal && it.tal.k === 'amt' && it.tal.td === kdayStr(n) ? it.tal.tn | 0 : 0;
+const kTalToday = (it, n) => it.tal && it.tal.k === 'amt' && it.tal.td === kdayStr(n) ? Math.min(it.tal.tn | 0, it.tal.goal) : 0;
 const kTalLine = (it, c, n, pre) => { const sp = h('span', null, (pre || '') + kTalTxt(it, c, n)), d = kTalToday(it, n); if (d > 0) sp.append(' ', h('span', 'ktalday', '+' + d + ' today')); const ck = kTalTick(it, n); if (ck) { ck.title = 'Counted today'; sp.append(' ', ck); } return sp; };   /* the tally, with the day's additions in thin green beside it */
 const kTalTick = (it, n) => it.tal && it.tal.k === 'tap' && it.tal.last === kdayStr(n) ? h('span', 'ktalok', '✓') : null;   /* a check mark: today has been counted (it clears itself the next day) */
 const kTalLive = (c, it) => it.tal && (it.tal.k === 'amt' || kmode(c) === 'interval');   /* the day tallies only run on an interval card */
 function kTalSync(c, n) {   // an item whose tally has reached its goal checks itself off (once: unchecking it by hand sticks)
   let ch = false; kTalFix(c);
-  c.items.forEach(it => { const t = it.tal; if (!kTalLive(c, it) || t.fin || it.done) return; if (kTalN(it, c, n) >= t.goal) { it.done = true; it.dat = n; t.fin = true; ch = true; } });
+  c.items.forEach(it => { const t = it.tal; if (!kTalLive(c, it) || t.fin || t.man || it.done) return; if (kTalN(it, c, n) >= t.goal) { it.done = true; it.dat = n; t.fin = true; ch = true; } });
   return ch;
 }
 function kElapsedTxt(c) {   // the optional lines: days since a Done card's due date, days since an interval card's start date
@@ -2332,13 +2332,13 @@ function openKan(id) {
       const parts = [];
       if (t.k === 'amt') {
         const mi = h('button', 'ktalb', '−'), pl = h('button', 'ktalb', '+'); mi.type = pl.type = 'button'; mi.setAttribute('aria-label', 'Subtract one'); pl.setAttribute('aria-label', 'Add one');
-        mi.onclick = () => { if (t.n <= 0) return; t.n--; kTalAdd(t, -1, Date.now()); if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
-        pl.onclick = () => { if (t.n >= t.goal) return; t.n++; kTalAdd(t, 1, Date.now()); talChg(); };
+        mi.onclick = () => { if (t.n <= 0) return; t.n--; t.man = false; kTalAdd(t, -1, Date.now()); if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
+        pl.onclick = () => { if (t.n >= t.goal) return; t.n++; t.man = false; kTalAdd(t, 1, Date.now()); talChg(); };
         parts.push(mi, txt, pl);
       } else if (t.k === 'tap' && kTalLive(c, it)) {
         const today = kdayStr(Date.now()), tapped = t.last === today, tb = h('button', 'ktalb ktalgo', tapped ? '✓ Counted today' : '✓ Count today'), mi = h('button', 'ktalb', '−'); tb.type = mi.type = 'button'; tb.disabled = tapped || t.n >= t.goal; mi.setAttribute('aria-label', 'Take one day back');
-        tb.onclick = () => { t.n = Math.min(t.goal, t.n + 1); t.last = today; talChg(); };
-        mi.onclick = () => { if (t.n <= 0) return; t.n--; if (t.last === today) t.last = ''; if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
+        tb.onclick = () => { t.n = Math.min(t.goal, t.n + 1); t.last = today; t.man = false; talChg(); };
+        mi.onclick = () => { if (t.n <= 0) return; t.n--; t.man = false; if (t.last === today) t.last = ''; if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
         parts.push(mi, txt, tb);
       } else { parts.push(txt); if (!kTalLive(c, it)) parts.push(h('span', 'ktalgl', '(runs on an interval card)')); }
       if (tk0) { tk0.title = 'Counted today'; txt.append(' ', tk0); }
@@ -2346,7 +2346,7 @@ function openKan(id) {
     };
     talShow();
     const body = h('div', 'kbody', null, kLive(tx), kLive(cp), h('div', 'kitr', null, due, ...(it.time || it.date ? [bw] : [])), talEl); if (it.time || it.date) kanPop.push({ it, f: bf, rem: brem, g: bw });
-    cb.onchange = () => { it.done = cb.checked; it.dat = cb.checked ? Date.now() : 0; if (it.tal && it.tal.k !== 'auto') { if (cb.checked) { if (it.tal.k === 'amt') kTalAdd(it.tal, it.tal.goal - it.tal.n, Date.now()); it.tal.n = it.tal.goal; it.tal.fin = true; } else { it.tal.n = Math.min(it.tal.n, it.tal.goal - 1); it.tal.fin = false; } } else if (it.tal && cb.checked) it.tal.fin = true; kPopSettle(); };
+    cb.onchange = () => { it.done = cb.checked; it.dat = cb.checked ? Date.now() : 0; if (it.tal) it.tal.man = true; kPopSettle(); };   /* checking an item by hand never touches its tally */
     tx.oninput = () => grow(tx);
     tx.onchange = () => { it.text = tx.value.trim() || 'Item'; tx.value = it.text; sync(); };
     tx.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); tx.blur(); } });
