@@ -297,6 +297,14 @@ function kDescOne(c, d, onChange) {
   showView(); wrap.append(view, rib, ta, hint); wrap.edit = edit; return wrap;
 }
 /* ---------- the text boxes of a card (title, captions, checklist items): formatted until you click one, and the same inline shortcuts the descriptions have ---------- */
+/* a tap on a button inside a pop-up: let go of the text box that has the focus first, so the on-screen keyboard closing or a text box swapping to its formatted view cannot move the buttons under your finger */
+function kTapSafe(pan) {
+  pan.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('button')) e.preventDefault(); }, true);   /* the button no longer steals the focus (and so no layout shift) before the tap completes */
+  pan.addEventListener('click', e => {
+    if (!(e.target.closest && e.target.closest('button'))) return;
+    const a = pan.getRootNode().activeElement; if (a && a !== e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && pan.contains(a)) a.blur();
+  }, true);
+}
 function kInlineKeys(el) {
   const repl = (a, b, text, sa, sb) => {
     el.focus(); el.setSelectionRange(a, b); let ok = false; try { ok = document.execCommand('insertText', false, text); } catch (e) {}
@@ -702,8 +710,13 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kbar.kxh,.bar.kxh{background-image:repeating-linear-gradient(45deg,rgba(90,100,150,.38) 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,rgba(90,100,150,.38) 0 2px,transparent 2px 7px)}
 .kit.kxi{background-image:repeating-linear-gradient(135deg,rgba(120,130,175,.20) 0 6px,transparent 6px 13px);background-color:rgba(120,130,175,.06)}
 .kdli{margin:8px 0 2px}.kdlr{display:flex;align-items:flex-start;gap:6px;font-size:13px;padding:2px 0}.kdlc{color:#2fb344;font-weight:900}.kdlt{flex:1;min-width:0;text-decoration:line-through;opacity:.8;overflow-wrap:anywhere}
-.ktalw{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:13px}.ktalb{border:1px solid rgba(0,0,0,.2);background:#fff;color:#14173a;font-size:15px;line-height:1;border-radius:999px;min-width:30px;min-height:28px;padding:0 10px;font-weight:800;cursor:pointer}.ktalok{color:#1f9d55;font-weight:900}
+.ktalw{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:13px}.ktalb{border:1px solid rgba(0,0,0,.2);background:#fff;color:#14173a;font-size:15px;line-height:1;border-radius:999px;min-width:30px;min-height:28px;padding:0 10px;font-weight:800;cursor:pointer}.ktalcaps{flex-basis:100%;max-width:100%}.ktalcaps>summary{cursor:pointer;font-size:13px;font-weight:700}.ktalcaprow{display:flex;align-items:center;gap:6px;margin:3px 0}.ktalcaprow .ktalcap{flex:1}
+.ktalcp{font-weight:400;font-size:12px;opacity:.9}
+.ktalcap{width:130px;max-width:100%;min-width:0;font-size:12px;padding:3px 6px;border:1px solid rgba(0,0,0,.15);border-radius:8px;background:#fff;color:#14173a}
+.ktalok{color:#1f9d55;font-weight:900}
 .ktalday{color:#1f9d55;font-weight:400;font-size:12px;margin-left:2px}
+.kpan button,.kpan select,.kpan summary{touch-action:manipulation}
+@media (pointer:coarse){.kpan input,.kpan select,.kpan textarea,.kpan .ktalsel,.kpan .ktalgoal{font-size:16px!important}}   /* iOS Safari zooms the whole page in when a box smaller than 16px gets focus, which leaves the pop-up off screen and untouchable */
 .ktalrm{border:0;background:#e5484d;color:#fff;border-radius:999px;min-width:30px;min-height:28px;font-weight:900;font-size:14px;line-height:1;cursor:pointer}.ktalrm:hover{background:#c93338}.ktalrow{flex-basis:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ktalchk{font-size:13px;display:flex;align-items:center;gap:6px}.ktalbtns{display:inline-flex;gap:6px;align-items:center}
 .ktalb:disabled{opacity:.5;cursor:default}.ktalgo{background:#34c98a;color:#fff!important;font-size:13px!important;border-color:#34c98a}.ktalt{min-width:60px;text-align:center}.ktalsel{width:auto!important;font-size:13px;padding:4px 6px}.ktalgoal{width:80px!important;font-size:13px;padding:4px 6px}.ktalgl{font-size:12px;opacity:.75}
 .pmtlok{color:#2fb344;font-weight:900;margin-right:6px}
@@ -1902,9 +1915,13 @@ const kSecs = KCATS.map(cat => {
 let kanRefs = [], kanDay = '', kanLast = 0;
 /* ---------- tallies on checklist items: count to an amount, or count days up to a target day inside an interval (by a tap each day, or by itself) ---------- */
 const KTAL = { amt: 'Count to an amount', tap: 'Count days (tap once a day)', auto: 'Count days automatically' };
+function kTalCaps(o) {   /* the small caption of each count (count number -> text) */
+  const r = {}; if (o && typeof o === 'object') Object.keys(o).slice(0, 400).forEach(k => { const n = Math.floor(+k), v = String(o[k] == null ? '' : o[k]).trim().slice(0, 60); if (n >= 1 && n <= 9999 && v) r[n] = v; });
+  return r;
+}
 function kTalClean(t) {
   if (!t || !['amt', 'tap', 'auto'].includes(t.k)) return undefined;
-  return { k: t.k, all: !!t.all, from: /^\d{4}-\d\d-\d\d$/.test(t.from || '') ? t.from : '', goal: Math.max(1, Math.min(9999, Math.floor(+t.goal) || 1)), n: Math.max(0, Math.min(9999, Math.floor(+t.n) || 0)), last: /^\d{4}-\d\d-\d\d$/.test(t.last || '') ? t.last : '', fin: !!t.fin, man: !!t.man, td: /^\d{4}-\d\d-\d\d$/.test(t.td || '') ? t.td : '', tn: Math.max(0, Math.min(9999, Math.floor(+t.tn) || 0)) };
+  return { k: t.k, all: !!t.all, from: /^\d{4}-\d\d-\d\d$/.test(t.from || '') ? t.from : '', goal: Math.max(1, Math.min(9999, Math.floor(+t.goal) || 1)), n: Math.max(0, Math.min(9999, Math.floor(+t.n) || 0)), last: /^\d{4}-\d\d-\d\d$/.test(t.last || '') ? t.last : '', fin: !!t.fin, man: !!t.man, td: /^\d{4}-\d\d-\d\d$/.test(t.td || '') ? t.td : '', tn: Math.max(0, Math.min(9999, Math.floor(+t.tn) || 0)), caps: kTalCaps(t.caps) };
 }
 const kTalDay = (c, n) => kmode(c) === 'interval' && c.start ? Math.max(0, kdiff(c.start, kdayStr(n)) + 1) : 0;   /* which day of the interval it is: 1 on the start date */
 const kTalLen = c => kmode(c) === 'interval' && c.start && c.end ? Math.max(1, kdiff(c.start, c.end) + 1) : 0;   /* the days in the interval */
@@ -1913,7 +1930,8 @@ const kTalN = (it, c, n) => !it.tal ? 0 : it.tal.k === 'auto' ? Math.min(it.tal.
 const kTalTxt = (it, c, n) => !it.tal ? '' : it.tal.k === 'amt' ? kTalN(it, c, n) + ' / ' + it.tal.goal : it.tal.k === 'tap' ? kTalN(it, c, n) + ' / ' + it.tal.goal + ' days' : 'Day ' + kTalN(it, c, n) + ' of ' + it.tal.goal;
 function kTalAdd(t, d, now) { const td = kdayStr(now); if (t.td !== td) { t.td = td; t.tn = 0; } t.tn = Math.max(0, (t.tn | 0) + d); }   /* how many were added today */
 const kTalToday = (it, n) => it.tal && it.tal.k === 'amt' && it.tal.td === kdayStr(n) ? Math.min(it.tal.tn | 0, it.tal.goal) : 0;
-const kTalLine = (it, c, n, pre) => { const sp = h('span', null, (pre || '') + kTalTxt(it, c, n)), d = kTalToday(it, n); if (d > 0) sp.append(' ', h('span', 'ktalday', '+' + d + ' today')); const ck = kTalTick(it, n); if (ck) { ck.title = 'Counted today'; sp.append(' ', ck); } return sp; };   /* the tally, with the day's additions in thin green beside it */
+const kTalLine = (it, c, n, pre) => { const sp = h('span', null, (pre || '') + kTalTxt(it, c, n)), d = kTalToday(it, n); { const cp = it.tal.k === 'amt' && it.tal.caps ? it.tal.caps[kTalN(it, c, n)] : ''; if (cp) sp.append(' ', h('span', 'ktalcp', null, ...mdParse(cp))); }
+  if (d > 0) sp.append(' ', h('span', 'ktalday', '+' + d + ' today')); const ck = kTalTick(it, n); if (ck) { ck.title = 'Counted today'; sp.append(' ', ck); } return sp; };   /* the tally, with the day's additions in thin green beside it */
 const kTalTick = (it, n) => it.tal && it.tal.k === 'tap' && it.tal.last === kdayStr(n) ? h('span', 'ktalok', '✓') : null;   /* a check mark: today has been counted (it clears itself the next day) */
 const kTalLive = (c, it) => it.tal && (it.tal.k === 'amt' || kmode(c) === 'interval');   /* the day tallies only run on an interval card */
 function kTalSync(c, n) {   // an item whose tally has reached its goal checks itself off (once: unchecking it by hand sticks)
@@ -2053,7 +2071,7 @@ function kArchRender() {
   pan.replaceChildren(...kids); pan.scrollTop = keep;
 }
 function kArchOpen() {
-  if (kArchM) return; const m = h('div', 'kmod'), pan = h('div', 'kpan karch'); m.append(pan); kArchM = m; m.tabIndex = -1; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Archive'); pan.style.setProperty('--kc', '#8ea0d8');
+  if (kArchM) return; const m = h('div', 'kmod'), pan = h('div', 'kpan karch'); kTapSafe(pan); m.append(pan); kArchM = m; m.tabIndex = -1; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Archive'); pan.style.setProperty('--kc', '#8ea0d8');
   m.addEventListener('pointerdown', e => { if (e.target === m) kArchClose(); }); m.addEventListener('keydown', e => { if (e.key === 'Escape') kArchClose(); });
   shell.append(m); kArchRender(); m.focus(); requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('open')));
 }
@@ -2200,7 +2218,7 @@ function closeKan() { if (!kmod) return; const m = kmod; kmod = null; kanPop = [
 function openKan(id) {
   const c = kan.cards.find(x => x.id === id); if (!c) return;
   if (kmod) { kmod.remove(); kmod = null; }
-  const m = h('div', 'kmod'), pan = h('div', 'kpan'); m.append(pan); kmod = m; m.tabIndex = -1; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Card details');
+  const m = h('div', 'kmod'), pan = h('div', 'kpan'); kTapSafe(pan); m.append(pan); kmod = m; m.tabIndex = -1; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Card details');
   const col = () => pan.style.setProperty('--kc', kcat(c.cat).color); col();
   const sync = () => { saveKan(); kanRender(); build(); };
   const ti = mdArrow(h('input', 'kin kti')); ti.type = 'text'; ti.maxLength = 120; ti.value = c.title; ti.setAttribute('aria-label', 'Card text'); ti.onchange = () => { c.title = ti.value.trim() || 'Untitled'; ti.value = c.title; sync(); };
@@ -2306,8 +2324,15 @@ function openKan(id) {
       [['up', 'Tally up to the current day'], ['today', 'Start counting from the current day'], ['reset', 'Reset to zero (count from tomorrow)']].forEach(([v, t]) => { const o = h('option', null, t); o.value = v; st.append(o); });
       const pre = h('input', 'kin ktalgoal'); pre.type = 'number'; pre.min = '0'; pre.max = '9999'; pre.step = '1'; pre.inputMode = 'numeric'; pre.placeholder = '0'; pre.setAttribute('aria-label', 'Days already counted');
       const preRow = h('div', 'ktalrow', null, h('span', 'ktalgl', 'Days already counted:'), pre, h('span', 'ktalgl', '(leave empty to use the start option)'));
+      const capIn = {}, capBox = h('details', 'ktalcaps'), capList = h('div', 'ktalcaplist'); capBox.append(h('summary', null, 'Captions for each count (optional)'), capList);
+      const capRender = () => {   /* one small caption box for every count up to the goal (the first 50) */
+        const g = Math.min(50, Math.max(0, Math.floor(+gi.value) || 0)); capList.replaceChildren();
+        for (let i = 1; i <= g; i++) { let inp = capIn[i]; if (!inp) { inp = capIn[i] = h('input', 'ktalcap'); inp.type = 'text'; inp.maxLength = 60; inp.value = (it.tal && it.tal.caps && it.tal.caps[i]) || ''; inp.placeholder = 'caption for count ' + i; inp.setAttribute('aria-label', 'Caption for count ' + i); kInlineKeys(inp); } capList.append(h('label', 'ktalcaprow', null, h('span', 'ktalgl', String(i)), inp)); }
+        capBox.style.display = ks.value === 'amt' && g ? '' : 'none';
+      };
+      gi.addEventListener('input', capRender);
       const stRow = h('div', 'ktalrow', null, h('span', 'ktalgl', 'Start:'), st), allRow = h('div', 'ktalrow', null, allLab);
-      const lab = () => { const day = ks.value !== 'amt'; allRow.style.display = stRow.style.display = day && len ? '' : 'none'; preRow.style.display = ks.value === 'tap' ? '' : 'none'; gi.style.display = day && allCb.checked ? 'none' : ''; gl.style.display = day && allCb.checked ? 'none' : ''; gl.textContent = ks.value === 'amt' ? 'amount to reach' : ks.value === 'tap' ? 'days to tally' : 'target day of the interval' + (len ? ' (1 to ' + len + ')' : ''); gi.placeholder = ks.value === 'amt' ? 'e.g. 8' : 'e.g. 10'; }; ks.onchange = allCb.onchange = lab; lab();
+      const lab = () => { const day = ks.value !== 'amt'; allRow.style.display = stRow.style.display = day && len ? '' : 'none'; preRow.style.display = ks.value === 'tap' ? '' : 'none'; gi.style.display = day && allCb.checked ? 'none' : ''; gl.style.display = day && allCb.checked ? 'none' : ''; gl.textContent = ks.value === 'amt' ? 'amount to reach' : ks.value === 'tap' ? 'days to tally' : 'target day of the interval' + (len ? ' (1 to ' + len + ')' : ''); gi.placeholder = ks.value === 'amt' ? 'e.g. 8' : 'e.g. 10'; }; ks.onchange = allCb.onchange = () => { lab(); capRender(); }; lab(); capRender();
       const ok = h('button', 'pok', '✓'), no = h('button', 'pok pno', '✕'), rmv = h('button', 'ktalrm', '✕'); ok.type = no.type = rmv.type = 'button'; ok.title = 'Apply'; no.title = 'Cancel'; rmv.title = 'Remove the tally'; ok.setAttribute('aria-label', 'Apply the tally'); no.setAttribute('aria-label', 'Cancel'); rmv.setAttribute('aria-label', 'Remove the tally'); rmv.style.display = it.tal ? '' : 'none';
       ok.onclick = () => {
         const day = ks.value !== 'amt' && len, all = !!(day && allCb.checked), g = all ? len : Math.max(1, Math.min(9999, Math.floor(+gi.value) || 0)); if (!g) { gi.focus(); return; }
@@ -2319,11 +2344,12 @@ function openKan(id) {
           else { t.from = ''; t.n = Math.min(g, dn); t.last = dn ? today : ''; }
         } else if (ks.value !== 'amt') { t.n = 0; }
         if (ks.value === 'tap' && pre.value.trim() !== '') { t.n = Math.min(g, Math.max(0, Math.floor(+pre.value) || 0)); if (st.value !== 'reset') t.last = ''; }   /* the days you say were already counted */
+        t.caps = {}; if (ks.value === 'amt') { const old0 = (old && old.caps) || {}; for (let i = 1; i <= g; i++) { const v = i <= 50 ? (capIn[i] ? capIn[i].value.trim() : (old0[i] || '')) : (old0[i] || ''); if (v) t.caps[i] = v; } }
         it.tal = kTalClean(t); if (it.tal && it.done && kTalN(it, c, now) >= it.tal.goal) it.tal.fin = true; talChg();
       };
       no.onclick = () => renderList(); rmv.onclick = () => { delete it.tal; sync(); renderList(); };
       [gi].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); renderList(); } else if (e.key === 'Enter') ok.click(); }));
-      talEl.replaceChildren(ks, gi, gl, allRow, preRow, stRow, h('span', 'ktalbtns', null, ok, no, rmv)); gi.focus();
+      talEl.replaceChildren(ks, gi, gl, allRow, preRow, capBox, stRow, h('span', 'ktalbtns', null, ok, no, rmv)); if (!(window.matchMedia && matchMedia('(pointer:coarse)').matches)) gi.focus();   /* on a phone the keyboard would pop up and push everything around */
     };
     const talShow = () => {
       const t = it.tal, add = h('button', 'kdueat none', '+ tally'); add.type = 'button'; add.setAttribute('aria-label', 'Add a tally to this item');
@@ -2334,7 +2360,7 @@ function openKan(id) {
         const mi = h('button', 'ktalb', '−'), pl = h('button', 'ktalb', '+'); mi.type = pl.type = 'button'; mi.setAttribute('aria-label', 'Subtract one'); pl.setAttribute('aria-label', 'Add one');
         mi.onclick = () => { if (t.n <= 0) return; t.n--; t.man = false; kTalAdd(t, -1, Date.now()); if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
         pl.onclick = () => { if (t.n >= t.goal) return; t.n++; t.man = false; kTalAdd(t, 1, Date.now()); talChg(); };
-        parts.push(mi, txt, pl);
+        const cp = t.caps && t.caps[Math.min(t.n, t.goal)]; parts.push(mi, txt, pl, ...(t.n > 0 && cp ? [h('span', 'ktalcp', null, ...mdParse(cp))] : []));   /* the captions are preset in the tally settings (the pencil) */
       } else if (t.k === 'tap' && kTalLive(c, it)) {
         const today = kdayStr(Date.now()), tapped = t.last === today, tb = h('button', 'ktalb ktalgo', tapped ? '✓ Counted today' : '✓ Count today'), mi = h('button', 'ktalb', '−'); tb.type = mi.type = 'button'; tb.disabled = tapped || t.n >= t.goal; mi.setAttribute('aria-label', 'Take one day back');
         tb.onclick = () => { t.n = Math.min(t.goal, t.n + 1); t.last = today; t.man = false; talChg(); };
@@ -2982,7 +3008,12 @@ function addT(v, sc) {
   if (!planning && tracked.some(t => t.v === v && (t.sc | 0) === sc && (t.title || '') === title)) return;   // duplicates are allowed while re-planning
   const nt = { v, title, el: false }; if (sc) nt.sc = sc; tracked.push(nt); tIn.value = ''; save(); build();
   const nr = rows.find(z => z.t === nt);   // scroll the list to the new countdown and flash it so it is easy to spot
-  if (nr) { nr.row.scrollIntoView({ block: 'center', behavior: kReduce() ? 'auto' : 'smooth' }); nr.row.classList.remove('khl'); void nr.row.offsetWidth; nr.row.classList.add('khl'); setTimeout(() => nr.row.classList.remove('khl'), 3200); }
+  if (nr) {
+    /* centre the new countdown, then go a little deeper the longer the list is, and repeat while the layout settles so it is never left out of sight */
+    let moved = false; const stop = () => { moved = true; }; ['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => wrap.addEventListener(ev, stop, { once: true, passive: true }));
+    const seek = () => { if (moved || !nr.row.isConnected) return; nr.row.scrollIntoView({ block: 'center', behavior: 'auto' }); wrap.scrollTop += Math.min(tracked.length * 6, Math.round(wrap.clientHeight * 0.2)); };
+    seek(); requestAnimationFrame(seek); [90, 220, 450, 900].forEach(ms => setTimeout(seek, ms));
+    nr.row.classList.remove('khl'); void nr.row.offsetWidth; nr.row.classList.add('khl'); setTimeout(() => nr.row.classList.remove('khl'), 3200); }
 }
 addBtn.onclick = () => { if (!inp.value) return; const q = inp.value.split(':').map(Number); addT(q[0] * 60 + q[1]); };
 let chipKey = -1;
