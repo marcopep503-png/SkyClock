@@ -1930,7 +1930,7 @@ const kTalN = (it, c, n) => !it.tal ? 0 : it.tal.k === 'auto' ? Math.min(it.tal.
 const kTalTxt = (it, c, n) => !it.tal ? '' : it.tal.k === 'amt' ? kTalN(it, c, n) + ' / ' + it.tal.goal : it.tal.k === 'tap' ? kTalN(it, c, n) + ' / ' + it.tal.goal + ' days' : 'Day ' + kTalN(it, c, n) + ' of ' + it.tal.goal;
 function kTalAdd(t, d, now) { const td = kdayStr(now); if (t.td !== td) { t.td = td; t.tn = 0; } t.tn = Math.max(0, (t.tn | 0) + d); }   /* how many were added today */
 const kTalToday = (it, n) => it.tal && it.tal.k === 'amt' && it.tal.td === kdayStr(n) ? Math.min(it.tal.tn | 0, it.tal.goal) : 0;
-const kTalLine = (it, c, n, pre) => { const sp = h('span', null, (pre || '') + kTalTxt(it, c, n)), d = kTalToday(it, n); { const cp = it.tal.k === 'amt' && it.tal.caps ? it.tal.caps[kTalN(it, c, n)] : ''; if (cp) sp.append(' ', h('span', 'ktalcp', null, ...mdParse(cp))); }
+const kTalLine = (it, c, n, pre) => { const sp = h('span', null, (pre || '') + kTalTxt(it, c, n)), d = kTalToday(it, n); { const cp = it.tal.k === 'amt' && it.tal.caps && kTalN(it, c, n) < it.tal.goal ? it.tal.caps[kTalN(it, c, n) + 1] : ''; if (cp) sp.append(' ', h('span', 'ktalcp', null, ...mdParse(cp))); }
   if (d > 0) sp.append(' ', h('span', 'ktalday', '+' + d + ' today')); const ck = kTalTick(it, n); if (ck) { ck.title = 'Counted today'; sp.append(' ', ck); } return sp; };   /* the tally, with the day's additions in thin green beside it */
 const kTalTick = (it, n) => it.tal && it.tal.k === 'tap' && it.tal.last === kdayStr(n) ? h('span', 'ktalok', '✓') : null;   /* a check mark: today has been counted (it clears itself the next day) */
 const kTalLive = (c, it) => it.tal && (it.tal.k === 'amt' || kmode(c) === 'interval');   /* the day tallies only run on an interval card */
@@ -2360,7 +2360,7 @@ function openKan(id) {
         const mi = h('button', 'ktalb', '−'), pl = h('button', 'ktalb', '+'); mi.type = pl.type = 'button'; mi.setAttribute('aria-label', 'Subtract one'); pl.setAttribute('aria-label', 'Add one');
         mi.onclick = () => { if (t.n <= 0) return; t.n--; t.man = false; kTalAdd(t, -1, Date.now()); if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
         pl.onclick = () => { if (t.n >= t.goal) return; t.n++; t.man = false; kTalAdd(t, 1, Date.now()); talChg(); };
-        const cp = t.caps && t.caps[Math.min(t.n, t.goal)]; parts.push(mi, txt, pl, ...(t.n > 0 && cp ? [h('span', 'ktalcp', null, ...mdParse(cp))] : []));   /* the captions are preset in the tally settings (the pencil) */
+        const cp = t.caps && t.n < t.goal ? t.caps[t.n + 1] : ''; parts.push(mi, txt, pl, ...(cp ? [h('span', 'ktalcp', null, ...mdParse(cp))] : []));   /* the captions are preset in the tally settings (the pencil) */
       } else if (t.k === 'tap' && kTalLive(c, it)) {
         const today = kdayStr(Date.now()), tapped = t.last === today, tb = h('button', 'ktalb ktalgo', tapped ? '✓ Counted today' : '✓ Count today'), mi = h('button', 'ktalb', '−'); tb.type = mi.type = 'button'; tb.disabled = tapped || t.n >= t.goal; mi.setAttribute('aria-label', 'Take one day back');
         tb.onclick = () => { t.n = Math.min(t.goal, t.n + 1); t.last = today; t.man = false; talChg(); };
