@@ -702,6 +702,8 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kbar.kxh,.bar.kxh{background-image:repeating-linear-gradient(45deg,rgba(90,100,150,.38) 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,rgba(90,100,150,.38) 0 2px,transparent 2px 7px)}
 .kit.kxi{background-image:repeating-linear-gradient(135deg,rgba(120,130,175,.20) 0 6px,transparent 6px 13px);background-color:rgba(120,130,175,.06)}
 .kdli{margin:8px 0 2px}.kdlr{display:flex;align-items:flex-start;gap:6px;font-size:13px;padding:2px 0}.kdlc{color:#2fb344;font-weight:900}.kdlt{flex:1;min-width:0;text-decoration:line-through;opacity:.8;overflow-wrap:anywhere}
+.ktalw{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:13px}.ktalb{border:1px solid rgba(0,0,0,.2);background:#fff;color:#14173a;font-size:15px;line-height:1;border-radius:999px;min-width:30px;min-height:28px;padding:0 10px;font-weight:800;cursor:pointer}.ktalrm{border:0;background:#e5484d;color:#fff;border-radius:999px;min-width:30px;min-height:28px;font-weight:900;font-size:14px;line-height:1;cursor:pointer}.ktalrm:hover{background:#c93338}.ktalrow{flex-basis:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ktalchk{font-size:13px;display:flex;align-items:center;gap:6px}.ktalbtns{display:inline-flex;gap:6px;align-items:center}
+.ktalb:disabled{opacity:.5;cursor:default}.ktalgo{background:#34c98a;color:#fff!important;font-size:13px!important;border-color:#34c98a}.ktalt{min-width:60px;text-align:center}.ktalsel{width:auto!important;font-size:13px;padding:4px 6px}.ktalgoal{width:80px!important;font-size:13px;padding:4px 6px}.ktalgl{font-size:12px;opacity:.75}
 .pmtlok{color:#2fb344;font-weight:900;margin-right:6px}
 .klvw{display:contents}.klv{cursor:text;overflow-wrap:anywhere;min-height:1.6em}.klv:focus-visible{outline:2px solid #3b4cc0}.klvh{display:none!important}
 .kdview{padding:8px 10px;border-radius:10px;border:1.5px dashed rgba(20,23,58,.3);background:rgba(255,255,255,.75);color:#14173a;cursor:text;min-height:1.6em;overflow-wrap:anywhere;font-size:13px;line-height:1.4}
@@ -1734,7 +1736,7 @@ const KD = /^\d{4}-\d{2}-\d{2}$/, KT = /^\d{2}:\d{2}$/, kok = (s, re) => typeof 
 const kdayStr = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.find(x => x.type === t).value; return g('year') + '-' + p2(g('month')) + '-' + p2(g('day')); };
 const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || '').slice(0, 120), descs: (() => { const a = (Array.isArray(c.descs) ? c.descs : c.desc ? [{ text: c.desc }] : []).filter(d => d && String(d.text || '').trim()).slice(0, 30).map(d => { const mk = +d.made || Date.now(); return { id: String(d.id || kid()), text: String(d.text).slice(0, 20000), made: mk, edited: Math.max(mk, +d.edited || mk), pin: !!d.pin }; }); let seen = false; a.forEach(d => { if (d.pin) { if (seen) d.pin = false; seen = true; } }); return a; })(), cap: String(c.cap || '').slice(0, 160), cat: KCATS.some(k => k.id === c.cat) ? c.cat : 'backlog', due: kok(c.due, KD) ? c.due : '', time: kok(c.time, KT) ? c.time : '', assigned: kok(c.assigned, KD) ? c.assigned : kdayStr(Date.now()),
   mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', dn: (Array.isArray(c.dn) ? c.dn.filter(s => typeof s === 'string').slice(0, 200) : undefined), auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), emo: typeof c.emo === 'string' ? c.emo.trim().slice(0, 8) : '', g1: /^#[0-9a-f]{6}$/i.test(c.g1) ? c.g1 : '', g2: /^#[0-9a-f]{6}$/i.test(c.g2) ? c.g2 : '', ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
-  items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0) })) });
+  items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0), tal: kTalClean(i.tal) })) });
 const kArchClean = a => (Array.isArray(a) ? a : []).filter(x => x && x.id).slice(0, 200).map(x => ({ id: String(x.id), name: String(x.name || 'Album').slice(0, 60), cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && c.id).map(kclean), at: Math.max(0, +x.at || 0) }));
 let kan = { cards: [], inc: false, rem: false, side: 'time', sp: {}, dsd: false, iss: false, arch: [] };   // dsd / iss: show the days since the due date (Done cards) / since the start date (interval cards); arch: the archive's albums   // sp: the saved progress-bar spans of Kanban times on the Time until side, kept with the cards
 try { const v = JSON.parse(GM_getValue('kanban', 'null')); if (v && Array.isArray(v.cards)) kan = { cards: v.cards.filter(c => c && c.id).map(kclean), inc: !!v.inc, rem: !!v.rem, dsd: !!v.dsd, iss: !!v.iss, arch: kArchClean(v.arch), side: v.side === 'kanban' ? 'kanban' : 'time', sp: v.sp && typeof v.sp === 'object' && !Array.isArray(v.sp) ? v.sp : {} }; } catch (e) {}
@@ -1896,6 +1898,23 @@ const kSecs = KCATS.map(cat => {
   box.style.setProperty('--kc', cat.color); box.setAttribute('role', 'group'); box.setAttribute('aria-label', cat.name); return { cat, cnt, list, box, apply, tpl: kTpl(cat.id) };
 });
 let kanRefs = [], kanDay = '', kanLast = 0;
+/* ---------- tallies on checklist items: count to an amount, or count days up to a target day inside an interval (by a tap each day, or by itself) ---------- */
+const KTAL = { amt: 'Count to an amount', tap: 'Count days (tap once a day)', auto: 'Count days automatically' };
+function kTalClean(t) {
+  if (!t || !['amt', 'tap', 'auto'].includes(t.k)) return undefined;
+  return { k: t.k, all: !!t.all, from: /^\d{4}-\d\d-\d\d$/.test(t.from || '') ? t.from : '', goal: Math.max(1, Math.min(9999, Math.floor(+t.goal) || 1)), n: Math.max(0, Math.min(9999, Math.floor(+t.n) || 0)), last: /^\d{4}-\d\d-\d\d$/.test(t.last || '') ? t.last : '', fin: !!t.fin };
+}
+const kTalDay = (c, n) => kmode(c) === 'interval' && c.start ? Math.max(0, kdiff(c.start, kdayStr(n)) + 1) : 0;   /* which day of the interval it is: 1 on the start date */
+const kTalLen = c => kmode(c) === 'interval' && c.start && c.end ? Math.max(1, kdiff(c.start, c.end) + 1) : 0;   /* the days in the interval */
+const kTalFix = c => c.items.forEach(it => { if (it.tal && it.tal.all && it.tal.k !== 'amt') { const l = kTalLen(c); if (l) it.tal.goal = Math.min(9999, l); } });   /* "every day of the interval" follows the interval if it changes */
+const kTalN = (it, c, n) => !it.tal ? 0 : it.tal.k === 'auto' ? Math.min(it.tal.goal, it.tal.from ? Math.max(0, kdiff(it.tal.from, kdayStr(n)) + 1) : kTalDay(c, n)) : Math.min(it.tal.n, it.tal.goal);
+const kTalTxt = (it, c, n) => !it.tal ? '' : it.tal.k === 'amt' ? kTalN(it, c, n) + ' / ' + it.tal.goal : it.tal.k === 'tap' ? kTalN(it, c, n) + ' / ' + it.tal.goal + ' days' : 'Day ' + kTalN(it, c, n) + ' of ' + it.tal.goal;
+const kTalLive = (c, it) => it.tal && (it.tal.k === 'amt' || kmode(c) === 'interval');   /* the day tallies only run on an interval card */
+function kTalSync(c, n) {   // an item whose tally has reached its goal checks itself off (once: unchecking it by hand sticks)
+  let ch = false; kTalFix(c);
+  c.items.forEach(it => { const t = it.tal; if (!kTalLive(c, it) || t.fin || it.done) return; if (kTalN(it, c, n) >= t.goal) { it.done = true; it.dat = n; t.fin = true; ch = true; } });
+  return ch;
+}
 function kElapsedTxt(c) {   // the optional lines: days since a Done card's due date, days since an interval card's start date
   const t = kdayStr(Date.now()), out = [], dn = n => n + ' day' + (n === 1 ? '' : 's');
   if (kan.dsd && c.cat === 'done') { const d = kdd(c, Date.now()); if (d) { const n = kdiff(d, t); out.push(n > 0 ? '⏳ ' + dn(n) + ' since the due date' : n === 0 ? '⏳ The due date is today' : '⏳ Due in ' + dn(-n)); } }
@@ -1903,13 +1922,14 @@ function kElapsedTxt(c) {   // the optional lines: days since a Done card's due 
   return out;
 }
 function kCard(c) {
+  kTalFix(c);
   const box = h('div', 'kcard'); box.dataset.kid = c.id; box.style.setProperty('--kc', kcat(c.cat).color); box.tabIndex = 0; box.setAttribute('role', 'button'); box.setAttribute('aria-label', 'Open card: ' + c.title);
   let pctF = null; const dd = h('span', 'kd'), tmr = h('span', 'kcy'), ov = h('span', 'kov'), elp = h('span', 'kov bad'), done = c.items.filter(i => i.done).length, pct = c.items.length ? Math.round(100 * done / c.items.length) : null;
   const dt = h('div', 'kdt', kdtText(c)), ipf = h('div', 'kfill'), ipt = h('span'), ipb = h('div', 'kprog', null, h('div', 'kbar', null, ipf), ipt); ipb.style.display = 'none';
   const nm = kanNo.get(c.id), kt = h('div', 'kt md'); const np = nm ? kpill(nm) : null; if (np) kPillLink(np, c.id); kt.replaceChildren(...(np ? [np] : []), ...mdParse(c.title || 'Untitled'));   // the card's # in its colour, then the title: the same number the Time until list shows
   const kel = kElapsedTxt(c); box.append(kt, ...(c.cap ? [mdSet(h('div', 'kcap md'), c.cap)] : []), h('div', 'kdue', null, dd, tmr, ov, elp), dt, ...(kel.length ? [h('div', 'kel', kel.join('\n'))] : []), ipb);   // the title formatted, and the small caption under it
   if (pct != null) { const f = h('div', 'kfill'); pctF = f; f.style.width = pct + '%'; const kb0 = h('div', 'kbar', null, f); kb0.classList.toggle('kxh', c.cat === 'done' && done < c.items.length); const sg = kSegBar(kb0); sg.upd(c.items.length, done); box.append(h('div', 'kprog', null, sg, h('span', null, pct + '% · ' + done + '/' + c.items.length))); }
-  const itRefs = [], isDn = c.cat === 'done', timed = c.items.filter(i => (i.time || i.date) ? (!isDn || i.done) : i.done);   /* a Done card lists only what was completed; the hatch on the bar stands for the rest */
+  const itRefs = [], isDn = c.cat === 'done', timed = c.items.filter(i => (i.time || i.date) ? (!isDn || i.done) : (i.done || (!isDn && i.tal)));   /* a Done card lists only what was completed; the hatch on the bar stands for the rest */
   if (timed.length) {   // a small labelled section: each checklist item's due time (gradient border) beside its own progress bar
     const cl = h('div', 'kcl'), carr = h('span', 'karr'), chd = h('div', 'kcll kclh', null, carr, h('span', null, '☑ Checklist due times · ' + timed.length));
     chd.tabIndex = 0; chd.setAttribute('role', 'button');   // tapping the heading collapses or expands the list (without opening the card)
@@ -1917,7 +1937,7 @@ function kCard(c) {
     const cflip = () => { kColl['cl:' + c.id] = !kColl['cl:' + c.id]; saveColl(); capply(); };
     chd.onclick = e => { e.stopPropagation(); cflip(); }; chd.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cflip(); } });
     cl.append(chd); capply();
-    timed.forEach(it => { if (!(it.time || it.date)) { cl.append(h('div', 'kclrow done', null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclr', '✓ done'))); return; } const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclb', null, ...kPills(it), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
+    timed.forEach(it => { if (!(it.time || it.date)) { cl.append(h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclr', it.done ? '✓ done' + (it.tal ? ' · 🔢 ' + kTalTxt(it, c, Date.now()) : '') : '🔢 ' + kTalTxt(it, c, Date.now())))); return; } const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), ...(it.tal ? [h('div', 'kcap kclcap', '🔢 ' + kTalTxt(it, c, Date.now()))] : []), h('div', 'kclb', null, ...kPills(it), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
     box.append(cl);
   }
   if (c.tags.length) box.append(h('div', 'ktagrow', null, ...c.tags.map(t => h('span', 'ktag', t))));
@@ -2130,6 +2150,7 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
   kanRefs.forEach(({ c }) => {   // first: a card with no due date (or a repeating one) starts over by itself; then freeze or unfreeze each card's main countdown
     if (kOrganize(c, n)) { regroup = true; rolled = true; }
     if (kReset(c, n)) { regroup = true; rolled = true; }
+    if (kTalSync(c, n)) { regroup = true; rolled = true; }
     const fr = kFrozen(c);
     if (fr && !c.fz) { c.fz = n; rolled = true; fzChanged = true; } else if (!fr && c.fz) { c.fz = 0; rolled = true; fzChanged = true; }
   });
@@ -2268,8 +2289,54 @@ function openKan(id) {
     due.setAttribute('aria-label', it.time || it.date ? 'Change the due date and time' : 'Add a due date or time');
     const bf = h('div', 'kfill'), brem = h('span', 'kclr'), bw = h('div', 'kitb', null, h('div', 'kbar', null, bf), brem);   // the due time with its progress bar beside it
     const cp = kWrapTa(mdArrow(h('textarea', 'kin kitcap'))); cp.maxLength = 160; cp.value = it.cap || ''; cp.placeholder = 'Caption (optional)'; cp.setAttribute('aria-label', 'Item caption'); cp.onchange = () => { it.cap = cp.value.trim(); cp.value = it.cap; sync(); }; cp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cp.blur(); } });
-    const body = h('div', 'kbody', null, kLive(tx), kLive(cp), h('div', 'kitr', null, due, ...(it.time || it.date ? [bw] : []))); if (it.time || it.date) kanPop.push({ it, f: bf, rem: brem, g: bw });
-    cb.onchange = () => { it.done = cb.checked; it.dat = cb.checked ? Date.now() : 0; kPopSettle(); };
+    kTalFix(c); const talEl = h('span', 'ktalw');
+    const talChg = () => { kTalSync(c, Date.now()); kPopSettle(); };
+    const talEdit = () => {   // pick the kind of tally, its goal and where it starts counting
+      const ks = h('select', 'kin ktalsel'), gi = h('input', 'kin ktalgoal'), gl = h('span', 'ktalgl'); ks.setAttribute('aria-label', 'Kind of tally'); gi.type = 'number'; gi.min = '1'; gi.max = '9999'; gi.step = '1'; gi.inputMode = 'numeric'; gi.setAttribute('aria-label', 'Goal');
+      Object.keys(KTAL).filter(k => k === 'amt' || kmode(c) === 'interval').forEach(k => { const o = h('option', null, KTAL[k]); o.value = k; ks.append(o); });
+      ks.value = it.tal ? it.tal.k : 'amt'; if (ks.value !== (it.tal ? it.tal.k : 'amt')) ks.value = 'amt'; gi.value = it.tal && !it.tal.all ? it.tal.goal : '';
+      const len = kTalLen(c), allCb = h('input'), allLab = h('label', 'ktalchk', null, allCb, ' Goal: every day of the interval (' + len + ' days)'); allCb.type = 'checkbox'; allCb.checked = !!(it.tal && it.tal.all);
+      const st = h('select', 'kin ktalsel'); st.setAttribute('aria-label', 'Where the tally starts');
+      [['up', 'Tally up to the current day'], ['today', 'Start counting from the current day'], ['reset', 'Reset to zero (count from tomorrow)']].forEach(([v, t]) => { const o = h('option', null, t); o.value = v; st.append(o); });
+      const stRow = h('div', 'ktalrow', null, h('span', 'ktalgl', 'Start:'), st), allRow = h('div', 'ktalrow', null, allLab);
+      const lab = () => { const day = ks.value !== 'amt'; allRow.style.display = stRow.style.display = day && len ? '' : 'none'; gi.style.display = day && allCb.checked ? 'none' : ''; gl.style.display = day && allCb.checked ? 'none' : ''; gl.textContent = ks.value === 'amt' ? 'amount to reach' : ks.value === 'tap' ? 'days to tally' : 'target day of the interval' + (len ? ' (1 to ' + len + ')' : ''); gi.placeholder = ks.value === 'amt' ? 'e.g. 8' : 'e.g. 10'; }; ks.onchange = allCb.onchange = lab; lab();
+      const ok = h('button', 'pok', '✓'), no = h('button', 'pok pno', '✕'), rmv = h('button', 'ktalrm', '✕'); ok.type = no.type = rmv.type = 'button'; ok.title = 'Apply'; no.title = 'Cancel'; rmv.title = 'Remove the tally'; ok.setAttribute('aria-label', 'Apply the tally'); no.setAttribute('aria-label', 'Cancel'); rmv.setAttribute('aria-label', 'Remove the tally'); rmv.style.display = it.tal ? '' : 'none';
+      ok.onclick = () => {
+        const day = ks.value !== 'amt' && len, all = !!(day && allCb.checked), g = all ? len : Math.max(1, Math.min(9999, Math.floor(+gi.value) || 0)); if (!g) { gi.focus(); return; }
+        const old = it.tal, same = old && old.k === ks.value, now = Date.now(), today = kdayStr(now), dn = kTalDay(c, now);
+        const t = { k: ks.value, goal: g, all, n: same ? old.n : 0, last: same ? old.last : '', fin: false, from: '' };
+        if (day) {   // where the count starts
+          if (st.value === 'today') { t.from = today; t.n = 0; t.last = ''; }
+          else if (st.value === 'reset') { t.from = kaddDays(today, 1); t.n = 0; t.last = today; }
+          else { t.from = ''; t.n = Math.min(g, dn); t.last = dn ? today : ''; }
+        } else if (ks.value !== 'amt') { t.n = 0; }
+        it.tal = kTalClean(t); if (it.tal && it.done && kTalN(it, c, now) >= it.tal.goal) it.tal.fin = true; talChg();
+      };
+      no.onclick = () => renderList(); rmv.onclick = () => { delete it.tal; sync(); renderList(); };
+      [gi].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); renderList(); } else if (e.key === 'Enter') ok.click(); }));
+      talEl.replaceChildren(ks, gi, gl, allRow, stRow, h('span', 'ktalbtns', null, ok, no, rmv)); gi.focus();
+    };
+    const talShow = () => {
+      const t = it.tal, add = h('button', 'kdueat none', '+ tally'); add.type = 'button'; add.setAttribute('aria-label', 'Add a tally to this item');
+      if (!t) { add.onclick = talEdit; talEl.replaceChildren(add); return; }
+      const txt = h('b', 'ktalt', kTalTxt(it, c, Date.now())), edb = h('button', 'ktalb', '✎'); edb.type = 'button'; edb.title = 'Change the tally'; edb.setAttribute('aria-label', 'Change the tally'); edb.onclick = talEdit;
+      const parts = [];
+      if (t.k === 'amt') {
+        const mi = h('button', 'ktalb', '−'), pl = h('button', 'ktalb', '+'); mi.type = pl.type = 'button'; mi.setAttribute('aria-label', 'Subtract one'); pl.setAttribute('aria-label', 'Add one');
+        mi.onclick = () => { if (t.n <= 0) return; t.n--; if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
+        pl.onclick = () => { if (t.n >= t.goal) return; t.n++; talChg(); };
+        parts.push(mi, txt, pl);
+      } else if (t.k === 'tap' && kTalLive(c, it)) {
+        const today = kdayStr(Date.now()), tapped = t.last === today, tb = h('button', 'ktalb ktalgo', tapped ? '✓ Counted today' : '✓ Count today'), mi = h('button', 'ktalb', '−'); tb.type = mi.type = 'button'; tb.disabled = tapped || t.n >= t.goal; mi.setAttribute('aria-label', 'Take one day back');
+        tb.onclick = () => { t.n = Math.min(t.goal, t.n + 1); t.last = today; talChg(); };
+        mi.onclick = () => { if (t.n <= 0) return; t.n--; if (t.last === today) t.last = ''; if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
+        parts.push(mi, txt, tb);
+      } else { parts.push(txt); if (!kTalLive(c, it)) parts.push(h('span', 'ktalgl', '(runs on an interval card)')); }
+      talEl.replaceChildren('🔢 ', ...parts, edb);
+    };
+    talShow();
+    const body = h('div', 'kbody', null, kLive(tx), kLive(cp), h('div', 'kitr', null, due, ...(it.time || it.date ? [bw] : [])), talEl); if (it.time || it.date) kanPop.push({ it, f: bf, rem: brem, g: bw });
+    cb.onchange = () => { it.done = cb.checked; it.dat = cb.checked ? Date.now() : 0; if (it.tal && it.tal.k !== 'auto') { if (cb.checked) { it.tal.n = it.tal.goal; it.tal.fin = true; } else { it.tal.n = Math.min(it.tal.n, it.tal.goal - 1); it.tal.fin = false; } } else if (it.tal && cb.checked) it.tal.fin = true; kPopSettle(); };
     tx.oninput = () => grow(tx);
     tx.onchange = () => { it.text = tx.value.trim() || 'Item'; tx.value = it.text; sync(); };
     tx.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); tx.blur(); } });
