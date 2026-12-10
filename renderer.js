@@ -702,7 +702,8 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kbar.kxh,.bar.kxh{background-image:repeating-linear-gradient(45deg,rgba(90,100,150,.38) 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,rgba(90,100,150,.38) 0 2px,transparent 2px 7px)}
 .kit.kxi{background-image:repeating-linear-gradient(135deg,rgba(120,130,175,.20) 0 6px,transparent 6px 13px);background-color:rgba(120,130,175,.06)}
 .kdli{margin:8px 0 2px}.kdlr{display:flex;align-items:flex-start;gap:6px;font-size:13px;padding:2px 0}.kdlc{color:#2fb344;font-weight:900}.kdlt{flex:1;min-width:0;text-decoration:line-through;opacity:.8;overflow-wrap:anywhere}
-.ktalw{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:13px}.ktalb{border:1px solid rgba(0,0,0,.2);background:#fff;color:#14173a;font-size:15px;line-height:1;border-radius:999px;min-width:30px;min-height:28px;padding:0 10px;font-weight:800;cursor:pointer}.ktalday{color:#1f9d55;font-weight:400;font-size:12px;margin-left:2px}
+.ktalw{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:13px}.ktalb{border:1px solid rgba(0,0,0,.2);background:#fff;color:#14173a;font-size:15px;line-height:1;border-radius:999px;min-width:30px;min-height:28px;padding:0 10px;font-weight:800;cursor:pointer}.ktalok{color:#1f9d55;font-weight:900}
+.ktalday{color:#1f9d55;font-weight:400;font-size:12px;margin-left:2px}
 .ktalrm{border:0;background:#e5484d;color:#fff;border-radius:999px;min-width:30px;min-height:28px;font-weight:900;font-size:14px;line-height:1;cursor:pointer}.ktalrm:hover{background:#c93338}.ktalrow{flex-basis:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ktalchk{font-size:13px;display:flex;align-items:center;gap:6px}.ktalbtns{display:inline-flex;gap:6px;align-items:center}
 .ktalb:disabled{opacity:.5;cursor:default}.ktalgo{background:#34c98a;color:#fff!important;font-size:13px!important;border-color:#34c98a}.ktalt{min-width:60px;text-align:center}.ktalsel{width:auto!important;font-size:13px;padding:4px 6px}.ktalgoal{width:80px!important;font-size:13px;padding:4px 6px}.ktalgl{font-size:12px;opacity:.75}
 .pmtlok{color:#2fb344;font-weight:900;margin-right:6px}
@@ -1912,7 +1913,8 @@ const kTalN = (it, c, n) => !it.tal ? 0 : it.tal.k === 'auto' ? Math.min(it.tal.
 const kTalTxt = (it, c, n) => !it.tal ? '' : it.tal.k === 'amt' ? kTalN(it, c, n) + ' / ' + it.tal.goal : it.tal.k === 'tap' ? kTalN(it, c, n) + ' / ' + it.tal.goal + ' days' : 'Day ' + kTalN(it, c, n) + ' of ' + it.tal.goal;
 function kTalAdd(t, d, now) { const td = kdayStr(now); if (t.td !== td) { t.td = td; t.tn = 0; } t.tn = Math.max(0, (t.tn | 0) + d); }   /* how many were added today */
 const kTalToday = (it, n) => it.tal && it.tal.k === 'amt' && it.tal.td === kdayStr(n) ? it.tal.tn | 0 : 0;
-const kTalLine = (it, c, n, pre) => { const sp = h('span', null, (pre || '') + kTalTxt(it, c, n)), d = kTalToday(it, n); if (d > 0) sp.append(' ', h('span', 'ktalday', '+' + d + ' today')); return sp; };   /* the tally, with the day's additions in thin green beside it */
+const kTalLine = (it, c, n, pre) => { const sp = h('span', null, (pre || '') + kTalTxt(it, c, n)), d = kTalToday(it, n); if (d > 0) sp.append(' ', h('span', 'ktalday', '+' + d + ' today')); const ck = kTalTick(it, n); if (ck) { ck.title = 'Counted today'; sp.append(' ', ck); } return sp; };   /* the tally, with the day's additions in thin green beside it */
+const kTalTick = (it, n) => it.tal && it.tal.k === 'tap' && it.tal.last === kdayStr(n) ? h('span', 'ktalok', '✓') : null;   /* a check mark: today has been counted (it clears itself the next day) */
 const kTalLive = (c, it) => it.tal && (it.tal.k === 'amt' || kmode(c) === 'interval');   /* the day tallies only run on an interval card */
 function kTalSync(c, n) {   // an item whose tally has reached its goal checks itself off (once: unchecking it by hand sticks)
   let ch = false; kTalFix(c);
@@ -2326,7 +2328,7 @@ function openKan(id) {
     const talShow = () => {
       const t = it.tal, add = h('button', 'kdueat none', '+ tally'); add.type = 'button'; add.setAttribute('aria-label', 'Add a tally to this item');
       if (!t) { add.onclick = talEdit; talEl.replaceChildren(add); return; }
-      const txt = h('b', 'ktalt', kTalTxt(it, c, Date.now())), edb = h('button', 'ktalb', '✎'); edb.type = 'button'; edb.title = 'Change the tally'; edb.setAttribute('aria-label', 'Change the tally'); edb.onclick = talEdit;
+      const txt = h('b', 'ktalt', kTalTxt(it, c, Date.now())), tk0 = kTalTick(it, Date.now()),  edb = h('button', 'ktalb', '✎'); edb.type = 'button'; edb.title = 'Change the tally'; edb.setAttribute('aria-label', 'Change the tally'); edb.onclick = talEdit;
       const parts = [];
       if (t.k === 'amt') {
         const mi = h('button', 'ktalb', '−'), pl = h('button', 'ktalb', '+'); mi.type = pl.type = 'button'; mi.setAttribute('aria-label', 'Subtract one'); pl.setAttribute('aria-label', 'Add one');
@@ -2339,6 +2341,7 @@ function openKan(id) {
         mi.onclick = () => { if (t.n <= 0) return; t.n--; if (t.last === today) t.last = ''; if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
         parts.push(mi, txt, tb);
       } else { parts.push(txt); if (!kTalLive(c, it)) parts.push(h('span', 'ktalgl', '(runs on an interval card)')); }
+      if (tk0) { tk0.title = 'Counted today'; txt.append(' ', tk0); }
       const dayN = kTalToday(it, Date.now()); talEl.replaceChildren('🔢 ', ...parts, edb, ...(dayN > 0 ? [h('span', 'ktalday', '+' + dayN + ' today')] : []));
     };
     talShow();
