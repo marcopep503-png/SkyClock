@@ -1909,7 +1909,7 @@ function kCard(c) {
   const nm = kanNo.get(c.id), kt = h('div', 'kt md'); const np = nm ? kpill(nm) : null; if (np) kPillLink(np, c.id); kt.replaceChildren(...(np ? [np] : []), ...mdParse(c.title || 'Untitled'));   // the card's # in its colour, then the title: the same number the Time until list shows
   const kel = kElapsedTxt(c); box.append(kt, ...(c.cap ? [mdSet(h('div', 'kcap md'), c.cap)] : []), h('div', 'kdue', null, dd, tmr, ov, elp), dt, ...(kel.length ? [h('div', 'kel', kel.join('\n'))] : []), ipb);   // the title formatted, and the small caption under it
   if (pct != null) { const f = h('div', 'kfill'); pctF = f; f.style.width = pct + '%'; const kb0 = h('div', 'kbar', null, f); kb0.classList.toggle('kxh', c.cat === 'done' && done < c.items.length); const sg = kSegBar(kb0); sg.upd(c.items.length, done); box.append(h('div', 'kprog', null, sg, h('span', null, pct + '% · ' + done + '/' + c.items.length))); }
-  const itRefs = [], isDn = c.cat === 'done', timed = c.items.filter(i => (i.time || i.date) && (!isDn || i.done));   /* a Done card lists only what was completed; the hatch on the bar stands for the rest */
+  const itRefs = [], isDn = c.cat === 'done', timed = c.items.filter(i => (i.time || i.date) ? (!isDn || i.done) : i.done);   /* a Done card lists only what was completed; the hatch on the bar stands for the rest */
   if (timed.length) {   // a small labelled section: each checklist item's due time (gradient border) beside its own progress bar
     const cl = h('div', 'kcl'), carr = h('span', 'karr'), chd = h('div', 'kcll kclh', null, carr, h('span', null, '☑ Checklist due times · ' + timed.length));
     chd.tabIndex = 0; chd.setAttribute('role', 'button');   // tapping the heading collapses or expands the list (without opening the card)
@@ -1917,10 +1917,9 @@ function kCard(c) {
     const cflip = () => { kColl['cl:' + c.id] = !kColl['cl:' + c.id]; saveColl(); capply(); };
     chd.onclick = e => { e.stopPropagation(); cflip(); }; chd.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cflip(); } });
     cl.append(chd); capply();
-    timed.forEach(it => { const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclb', null, ...kPills(it), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
+    timed.forEach(it => { if (!(it.time || it.date)) { cl.append(h('div', 'kclrow done', null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclr', '✓ done'))); return; } const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclb', null, ...kPills(it), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
     box.append(cl);
   }
-  { const pl = isDn ? c.items.filter(i => i.done && !(i.time || i.date)) : []; if (pl.length) box.append(h('div', 'kdli', null, ...pl.map(i => h('div', 'kdlr', null, h('span', 'kdlc', '✓'), mdSet(h('div', 'kdlt md'), i.text))))); }   // the completed items with no due time
   if (c.tags.length) box.append(h('div', 'ktagrow', null, ...c.tags.map(t => h('span', 'ktag', t))));
   if (kwarn(c)) box.append(h('div', null, null, c.rep ? h('span', 'kfriend', '💌 Friendly reminder: you made this card in ' + kmonthName(c.assigned) + ' (' + kdate(c.assigned) + ')') : h('span', 'kwarn', '⚠ Assigned in ' + kmonthName(c.assigned))));   // a repeating card gets a friendly note instead of the warning
   const tu = h('button', 'ktu', '⏱'); tu.type = 'button'; tu.classList.toggle('on', !!(c.tu || kan.inc));
