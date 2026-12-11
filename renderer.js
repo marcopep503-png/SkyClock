@@ -2531,7 +2531,7 @@ const kbanHex = v => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '
 let kbanSig = '', kbanFirst = true;
 function kbanMake(c) {
   const e = h('button', 'kbane', c.emo || kbanDef), t = h('span', 'kbant', null, (c.title || 'Untitled').trim().slice(0, 60), ...(c.time ? [h('span', 'kbantm', ' · ' + ktime(c.time))] : [])), x = h('button', 'kbanx', '✕'), bar = h('div', 'kban', null, e, h('span', 'kbanl', 'Due today:'), t, x);
-  t.style.cursor = 'pointer'; t.title = 'Tap for confetti'; t.onclick = () => skyConfetti();
+  t.style.cursor = 'pointer'; t.title = 'Tap for confetti and to jump to this card'; t.onclick = () => { skyConfetti(); try { kanGoto(c.id); } catch (e) {} };   /* the confetti, then the board flips over and scrolls to the card */
   bar.setAttribute('role', 'status'); bar.style.setProperty('--b1', kbanHex(c.g1) || '#ffd84d'); bar.style.setProperty('--b2', kbanHex(c.g2) || '#ff7a3d');
   e.type = x.type = 'button'; e.title = 'Click to change this card\'s emoji'; e.setAttribute('aria-label', 'Change the emoji'); x.title = 'Close this notification for today'; x.setAttribute('aria-label', 'Close the notification for ' + (c.title || 'this card'));
   x.onclick = () => { const td = kdayStr(Date.now()); if (kbanX.d !== td) kbanX = { d: td, ids: [] }; if (!kbanX.ids.includes(c.id)) kbanX.ids.push(c.id); kbanXsave(); kbanSig = ''; kbanUpd(Date.now()); };
