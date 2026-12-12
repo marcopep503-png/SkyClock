@@ -1972,7 +1972,7 @@ const dsdSw = mkSw('Done cards: show the days since the due date', true), issSw 
 dsdSw.i.onchange = () => { kan.dsd = dsdSw.i.checked; setSw(dsdSw.i, kan.dsd); saveKan(); kanRender(); };
 issSw.i.onchange = () => { kan.iss = issSw.i.checked; setSw(issSw.i, kan.iss); saveKan(); kanRender(); };
 incSw.i.onchange = () => { kan.inc = incSw.i.checked; incSw.i.setAttribute('aria-checked', String(kan.inc)); saveKan(); build(); };
-const REP_TIP = 'A repeating card with a deadline starts over when the deadline arrives: its checklist and tallies reset and the next cycle begins (an interval keeps its length, a due date repeats after the same number of days it was given). Finished before the deadline, it waits for it. Overdue, it waits with a golden glow until you finish it or press the button to start the next cycle. A small record counts the cycles completed on time, completed late and left late.';
+const REP_TIP = 'A repeating card with a deadline starts over when the deadline arrives: its checklist and tallies reset and the next cycle begins (an interval keeps its length, a due date repeats after the same number of days it was given). Finished before the deadline, it waits for it. Overdue, it waits with a golden glow until you finish it or press the button to start the next cycle. A small record counts the cycles completed on time, completed late and left late. On a due-by-day card, switching this on also resets the tallies each time the card is active again.';
 const kTip = (el, text) => { el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') showTip(el, text); }); el.addEventListener('pointerleave', hideTip); };   // hover pop-up (computers only)
 function kTpl(catId) {   // the dashed template for a new card
   const t = mdArrow(h('input')); t.type = 'text'; t.maxLength = 120; t.placeholder = '+ New card…'; t.setAttribute('aria-label', 'New card text, ' + kcat(catId).name);
@@ -2233,8 +2233,8 @@ function kwNext(c, n) {   // the next due day (today counts until its due time h
   return '';
 }
 function kMoved(c) { c.park = false; if (kmode(c) === 'weekly') c.free = kdayStr(Date.now()); }   // you moved it yourself: the card stays put until the day ends (or until you switch auto-organize back on)
-function kWkFresh(c, n) {   // a due-by-day card is active again: every checklist box is unchecked, and the tallies are left exactly as they are
-  c.items.forEach(i => { if (i.tal && i.tal.k !== 'auto' && !i.tal.fin && !i.tal.man && kTalN(i, c, n) >= i.tal.goal) i.tal.fin = true; i.done = false; i.dat = 0; });   /* (a tally already at its goal will not tick the box again by itself) */
+function kWkFresh(c, n) {   // a due-by-day card is active again: every checklist box is unchecked. The tallies are left exactly as they are, unless Repeating card is switched on: then they start over too
+  c.items.forEach(i => { const t = i.tal; if (t) { if (c.rep) { t.n = 0; t.last = ''; t.fin = false; t.man = false; t.td = ''; t.tn = 0; if (t.k === 'auto') t.from = ''; } else if (t.k !== 'auto' && !t.fin && !t.man && kTalN(i, c, n) >= t.goal) t.fin = true; } i.done = false; i.dat = 0; });   /* (without Repeating, a tally already at its goal will not tick the box again by itself) */
   c.auto = []; c.dn = undefined;
 }
 function kOrganize(c, n, force) {   // returns true when something changed
