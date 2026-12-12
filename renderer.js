@@ -1093,6 +1093,16 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .khl{animation:khl 1.1s ease-in-out 3;outline:3px solid #ffd84d;outline-offset:2px;border-radius:10px}
 @keyframes khl{0%,100%{box-shadow:0 0 0 0 rgba(255,216,77,0)}50%{box-shadow:0 0 18px 6px rgba(255,216,77,.85)}}
 @media (prefers-reduced-motion:reduce){.khl{animation:none}}
+.kgold{box-shadow:0 0 0 2px #ffcf3a,0 0 14px 3px rgba(255,196,40,.7);animation:kgold 2.2s ease-in-out infinite}
+@keyframes kgold{0%,100%{box-shadow:0 0 0 2px #ffcf3a,0 0 9px 2px rgba(255,196,40,.5)}50%{box-shadow:0 0 0 2px #ffe27a,0 0 26px 8px rgba(255,200,40,.95)}}
+.krbow{animation:krbow 2.4s linear infinite}
+@keyframes krbow{0%,100%{box-shadow:0 0 0 3px #ff3b3b,0 0 20px 5px rgba(255,59,59,.8)}16%{box-shadow:0 0 0 3px #ff9a1f,0 0 20px 5px rgba(255,154,31,.8)}33%{box-shadow:0 0 0 3px #ffe433,0 0 20px 5px rgba(255,228,51,.8)}50%{box-shadow:0 0 0 3px #35d46a,0 0 20px 5px rgba(53,212,106,.8)}66%{box-shadow:0 0 0 3px #2bb5ff,0 0 20px 5px rgba(43,181,255,.8)}83%{box-shadow:0 0 0 3px #8f5bff,0 0 20px 5px rgba(143,91,255,.8)}}
+@media (prefers-reduced-motion:reduce){.kgold{animation:none}.krbow{animation:none;box-shadow:0 0 0 3px #8f5bff,0 0 14px 4px #2bb5ff}}
+.krecs{display:flex;flex-wrap:nowrap;gap:4px;margin-top:8px;overflow:hidden}
+.krec{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;line-height:1.5;border:1px solid}
+.krec.ok{color:#0b6b4a;background:#d3f5e6;border-color:#7fd8b0}.krec.late{color:#8a4b00;background:#ffe9c2;border-color:#f0b95c}.krec.left{color:#9b1d5a;background:#fbd3e6;border-color:#ee8fbc}
+.kskipw{margin-top:8px}.kskipw button{font:inherit;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer;border:1.5px solid #e0a800;background:#fff3c4;color:#6b4a00}.kskipw .kskipy{background:#e0a800;color:#2b1d00}.kskipw .kskipn{background:#fff;color:#14173a;border-color:#9aa3c7}
+.kskipc{padding:8px;border-radius:8px;background:#fff3c4;border:1.5px solid #e0a800;color:#4a3300;font-size:12px;font-weight:600;line-height:1.35}.kskipb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .kcll{margin-bottom:6px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;opacity:.7}
 .kclrow{margin:8px 0 10px}
 .kclt{margin-bottom:5px;font-size:12.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
@@ -1750,7 +1760,7 @@ const KTAGS = [["🏠 Home", ["🧹 Cleaning", "🧺 Laundry", "🍽️ Dishes",
 const KD = /^\d{4}-\d{2}-\d{2}$/, KT = /^\d{2}:\d{2}$/, kok = (s, re) => typeof s === 'string' && re.test(s);
 const kdayStr = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.find(x => x.type === t).value; return g('year') + '-' + p2(g('month')) + '-' + p2(g('day')); };
 const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || '').slice(0, 120), descs: (() => { const a = (Array.isArray(c.descs) ? c.descs : c.desc ? [{ text: c.desc }] : []).filter(d => d && String(d.text || '').trim()).slice(0, 30).map(d => { const mk = +d.made || Date.now(); return { id: String(d.id || kid()), text: String(d.text).slice(0, 20000), made: mk, edited: Math.max(mk, +d.edited || mk), pin: !!d.pin }; }); let seen = false; a.forEach(d => { if (d.pin) { if (seen) d.pin = false; seen = true; } }); return a; })(), cap: String(c.cap || '').slice(0, 160), cat: KCATS.some(k => k.id === c.cat) ? c.cat : 'backlog', due: kok(c.due, KD) ? c.due : '', time: kok(c.time, KT) ? c.time : '', assigned: kok(c.assigned, KD) ? c.assigned : kdayStr(Date.now()),
-  mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', dn: (Array.isArray(c.dn) ? c.dn.filter(s => typeof s === 'string').slice(0, 200) : undefined), auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), emo: typeof c.emo === 'string' ? c.emo.trim().slice(0, 8) : '', g1: /^#[0-9a-f]{6}$/i.test(c.g1) ? c.g1 : '', g2: /^#[0-9a-f]{6}$/i.test(c.g2) ? c.g2 : '', ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
+  mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', dn: (Array.isArray(c.dn) ? c.dn.filter(s => typeof s === 'string').slice(0, 200) : undefined), auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), emo: typeof c.emo === 'string' ? c.emo.trim().slice(0, 8) : '', g1: /^#[0-9a-f]{6}$/i.test(c.g1) ? c.g1 : '', g2: /^#[0-9a-f]{6}$/i.test(c.g2) ? c.g2 : '', ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, rec: kRecClean(c.rec), per: Math.max(0, Math.min(3650, Math.floor(+c.per) || 0)), dl: kok(c.dl, KD) ? c.dl : '', rnew: !!c.rnew, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
   items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0), tal: kTalClean(i.tal) })) });
 const kArchClean = a => (Array.isArray(a) ? a : []).filter(x => x && x.id).slice(0, 200).map(x => ({ id: String(x.id), name: String(x.name || 'Album').slice(0, 60), cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && c.id).map(kclean), at: Math.max(0, +x.at || 0) }));
 let kan = { cards: [], inc: false, rem: false, side: 'time', sp: {}, dsd: false, iss: false, arch: [] };   // dsd / iss: show the days since the due date (Done cards) / since the start date (interval cards); arch: the archive's albums   // sp: the saved progress-bar spans of Kanban times on the Time until side, kept with the cards
@@ -1775,6 +1785,7 @@ const kdn = ds => { const [y, m, d] = ds.split('-').map(Number); return Date.UTC
 const kaddDays = (ds, n) => { const t = new Date(kdn(ds) + n * 864e5); return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()); };
 const kdiff = (a, b) => Math.round((kdn(b) - kdn(a)) / 864e5);
 function kRoll(c, n) {   // a repeating interval that has run out starts over, the same length
+  if (kRepOn(c)) return false;   // (a repeating card with a deadline is handled by kRepTick)
   if (!c.rep || kmode(c) !== 'interval' || !c.start || !c.end || c.cat === 'done') return false;
   const len = Math.max(0, kdiff(c.start, c.end)); let moved = false, guard = 0;
   if (!c.ro && kdue(c) != null && kdue(c) <= n) c.ro = { s: c.start, e: c.end, y: c.cycle || 1 };   /* remember the dates from before the first automatic roll, so switching Repeating off can bring them back */
@@ -1822,6 +1833,7 @@ function kitUpd(x, n, dk) {   // one checklist item: the day countdown (when it 
 const kFrozen = c => !c.park && c.cat === 'done';   /* only the card's own check mark freezes it: a fully checked list keeps running */   // a weekly card parked in Done because today is not its day keeps counting down to its next day   // checked off as complete, or its checklist is 100%: the main countdown stands still
 function kBoundary(c) {   // when a frozen card starts over by itself: only a card with no due date (each day) or a repeating interval card. Every other card stays frozen until you uncheck it.
   if (kmode(c) === 'weekly') return 0;   // a weekly card is handled by the auto-organizer
+  if (kRepOn(c)) return 0;   // so is a repeating card with a deadline (kRepTick)
   if (kmode(c) === 'interval') return c.rep && c.start && c.end ? kdue(c) : 0;
   if (kdd(c)) return 0;
   const d = kdayStr(c.fz);
@@ -1834,6 +1846,75 @@ function kReset(c, n) {   // unchecks the card and its checklist and starts the 
   c.items.forEach(i => { i.done = false; i.dat = 0; });
   if (c.cat === 'done') c.cat = c.pcat && c.pcat !== 'done' ? c.pcat : 'backlog';
   c.auto = []; c.fz = 0; c.rst = kdayStr(n); return true;
+}
+/* ---------- repeating cards with a deadline: they start over when the deadline arrives, keep a record of how each cycle went, and wait (with a golden glow) while overdue ---------- */
+function kRecClean(r) { const g = k => Math.max(0, Math.min(99999, Math.floor(+(r && r[k])) || 0)); return { ot: g('ot'), lt: g('lt'), ll: g('ll') }; }
+function kRepOn(c) {   // a repeating card that has a deadline (a weekly card keeps its own day-by-day routine)
+  if (!c.rep) return false; const m = kmode(c);
+  if (m === 'interval') return !!(c.start && c.end);
+  if (m === 'date') return !!(c.due || c.time);
+  if (m === 'none') return !!c.time;
+  return false;
+}
+function kRepD(c, n) {   // the deadline of the cycle it is in now
+  const m = kmode(c), tt = c.time || '23:59';
+  if (m === 'interval') return zonedMs(c.end, tt);
+  if (m === 'date' && c.due) return zonedMs(c.due, tt);
+  if (!c.dl) { const td = kdayStr(n); c.dl = zonedMs(td, c.time) > n ? td : kaddDays(td, 1); kanDirty = true; }   /* only a due time: it is due every day at that time */
+  return zonedMs(c.dl, c.time);
+}
+function kRepDoneAt(c, n) {   // when it was completed (the card marked done, or every checklist item checked), or 0
+  const t = [];
+  if (c.cat === 'done') t.push(c.fz || n);
+  if (c.items.length && c.items.every(i => i.done)) t.push(Math.max(...c.items.map(i => i.dat || 0)) || n);
+  return t.length ? Math.min(...t) : 0;
+}
+const kRepOver = (c, n) => kRepOn(c) && n >= kRepD(c, n) && !kRepDoneAt(c, n);
+function kRepAdvance(c, n) {   // moves the deadline to the first one still ahead of now; returns how many days it moved
+  const m = kmode(c), tt = c.time || '23:59'; let moved = 0, g = 0;
+  if (m === 'interval') { const len = Math.max(0, kdiff(c.start, c.end)); if (!c.ro) c.ro = { s: c.start, e: c.end, y: c.cycle || 1 }; while (zonedMs(c.end, tt) <= n && g++ < 800) { c.start = kaddDays(c.end, 1); c.end = kaddDays(c.start, len); c.cycle = (c.cycle || 1) + 1; moved += len + 1; } }
+  else if (m === 'date' && c.due) { const per = c.per || Math.max(1, kdiff(c.assigned, c.due)); c.per = per; while (zonedMs(c.due, tt) <= n && g++ < 800) { c.due = kaddDays(c.due, per); moved += per; } }   /* a due date repeats after the same number of days it was given: from the day it was made to its due date */
+  else { if (!c.dl) c.dl = kdayStr(n); do { c.dl = kaddDays(c.dl, 1); moved++; } while (zonedMs(c.dl, c.time) <= n && g++ < 800); }
+  return moved;
+}
+function kRepReset(c, n, kind) {   // the checklist and tallies start over, the deadline moves on, and one is added to the record
+  const moved = kRepAdvance(c, n);
+  c.items.forEach(i => { i.done = false; i.dat = 0; if (i.date && moved) i.date = kaddDays(i.date, moved); const t = i.tal; if (t) { t.n = 0; t.last = ''; t.fin = false; t.man = false; t.td = ''; t.tn = 0; if (t.k === 'auto') t.from = ''; } });
+  c.auto = []; c.dn = undefined; c.fz = 0; c.park = false; c.rst = kdayStr(n);
+  if (c.cat === 'done') c.cat = c.pcat && c.pcat !== 'done' ? c.pcat : 'proactive';
+  kTalFix(c); c.rec = kRecClean(c.rec); c.rec[kind]++;
+}
+function kRepTick(c, n) {   // at the deadline a finished card starts over; an unfinished one waits (overdue) until it is finished or skipped
+  if (!kRepOn(c)) return false;
+  const D = kRepD(c, n); if (n < D) return false;   // a card finished early simply waits for its deadline
+  const tc = kRepDoneAt(c, n); if (!tc) return false;
+  if (tc < D) { kRepReset(c, n, 'ot'); c.rnew = true; } else { kRepReset(c, n, 'lt'); c._rb = n + 9000; }
+  return true;
+}
+let kPopRef = null, kPopTk = null, kRepRT = 0;
+function kRepSkip(c) {   // the button on an overdue card: start the next cycle anyway, recorded as left late
+  if (!kRepOn(c)) return; const n = Date.now(); kRepReset(c, n, 'll'); c._rb = n + 9000; saveKan(); kanRender(); build(); if (kPopRef) kPopRef();
+}
+function kRepReveal() {   // a card that has just started over: the board turns to it, glides to it and wraps it in an animated rainbow outline
+  const list = kan.cards.filter(c => c.rnew); if (!list.length) return;
+  const now = Date.now(); list.forEach(c => { c.rnew = false; c._rb = now + 9000; }); saveKan(); kanRender();
+  if (kmod || kArchM) return;   // a pop-up is open: the outline alone, no scrolling
+  kanGoto(list[0].id);
+}
+function kRecRow(c) {   // small coloured badges, on one line: cycles completed on time, completed late, left late (each appears once it is at least 1)
+  const r = c.rec; if (!r || !(r.ot || r.lt || r.ll)) return null;
+  const bd = (cls, txt, tip) => { const s = h('span', 'krec ' + cls, txt); s.title = tip; return s; };
+  return h('div', 'krecs', null, ...(r.ot ? [bd('ok', 'on time: ' + r.ot, 'Cycles completed on time: ' + r.ot)] : []), ...(r.lt ? [bd('late', 'late: ' + r.lt, 'Cycles completed late: ' + r.lt)] : []), ...(r.ll ? [bd('left', 'left late: ' + r.ll, 'Cycles left late: ' + r.ll)] : []));
+}
+function kRepSkipUI(c) {   // the button that only shows while the card is overdue, with an are-you-sure step
+  const wrap = h('div', 'kskipw'), b = h('button', 'kskip', '⏭ Start the next cycle (counts as left late)'), yes = h('button', 'kskipy', 'Yes, start the next cycle'), no = h('button', 'kskipn', 'Keep this cycle');
+  b.type = yes.type = no.type = 'button';
+  const conf = h('div', 'kskipc', null, h('span', null, 'Are you sure? The checklist and tallies reset, and this cycle is recorded as “left late”.'), h('div', 'kskipb', null, yes, no)); conf.style.display = 'none';
+  const stop = e => e.stopPropagation(); wrap.addEventListener('click', stop); wrap.addEventListener('keydown', stop);
+  b.onclick = () => { b.style.display = 'none'; conf.style.display = ''; no.focus(); };
+  no.onclick = () => { conf.style.display = 'none'; b.style.display = ''; };
+  yes.onclick = () => kRepSkip(c);
+  wrap.append(b, conf); wrap.style.display = 'none'; return wrap;
 }
 const knext = (c, n) => { const td = kdayStr(n); let ms = zonedMs(td, c.time); if (ms <= n) ms = zonedMs(kaddDays(td, 1), c.time); return ms; };   // the next time this clock time comes round
 const kdtText = c => {   // the small line under a card's title
@@ -1891,7 +1972,7 @@ const dsdSw = mkSw('Done cards: show the days since the due date', true), issSw 
 dsdSw.i.onchange = () => { kan.dsd = dsdSw.i.checked; setSw(dsdSw.i, kan.dsd); saveKan(); kanRender(); };
 issSw.i.onchange = () => { kan.iss = issSw.i.checked; setSw(issSw.i, kan.iss); saveKan(); kanRender(); };
 incSw.i.onchange = () => { kan.inc = incSw.i.checked; incSw.i.setAttribute('aria-checked', String(kan.inc)); saveKan(); build(); };
-const REP_TIP = 'A repeating card starts over by itself instead of being finished once. An interval card begins a new cycle of the same length as soon as its end date passes, and the cycle number goes up. It never shows the ⚠ old-month warning; you get a friendly reminder of when it was made instead.';
+const REP_TIP = 'A repeating card with a deadline starts over when the deadline arrives: its checklist and tallies reset and the next cycle begins (an interval keeps its length, a due date repeats after the same number of days it was given). Finished before the deadline, it waits for it. Overdue, it waits with a golden glow until you finish it or press the button to start the next cycle. A small record counts the cycles completed on time, completed late and left late.';
 const kTip = (el, text) => { el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') showTip(el, text); }); el.addEventListener('pointerleave', hideTip); };   // hover pop-up (computers only)
 function kTpl(catId) {   // the dashed template for a new card
   const t = mdArrow(h('input')); t.type = 'text'; t.maxLength = 120; t.placeholder = '+ New card…'; t.setAttribute('aria-label', 'New card text, ' + kcat(catId).name);
@@ -1954,6 +2035,9 @@ function kCard(c) {
   const kel = kElapsedTxt(c); box.append(kt, ...(c.cap ? [mdSet(h('div', 'kcap md'), c.cap)] : []), h('div', 'kdue', null, dd, tmr, ov, elp), dt, ...(kel.length ? [h('div', 'kel', kel.join('\n'))] : []), ipb);   // the title formatted, and the small caption under it
   if (pct != null) { const f = h('div', 'kfill'); pctF = f; f.style.width = pct + '%'; const kb0 = h('div', 'kbar', null, f); kb0.classList.toggle('kxh', c.cat === 'done' && done < c.items.length); const sg = kSegBar(kb0); sg.upd(c.items.length, done); box.append(h('div', 'kprog', null, sg, h('span', null, pct + '% · ' + done + '/' + c.items.length))); }
   const itRefs = [], isDn = c.cat === 'done', timed = c.items.filter(i => (i.time || i.date) ? (!isDn || i.done) : (i.done || (!isDn && i.tal)));   /* a Done card lists only what was completed; the hatch on the bar stands for the rest */
+  const rOn = kRepOn(c), rec = kRecRow(c), skip = rOn ? kRepSkipUI(c) : null;
+  box.classList.toggle('kgold', rOn && kRepOver(c, Date.now()));
+  if ((c._rb || 0) > Date.now()) { box.classList.add('krbow'); setTimeout(() => { c._rb = 0; kanSec.querySelectorAll('.kcard').forEach(e => { if (e.dataset.kid === c.id) e.classList.remove('krbow'); }); }, c._rb - Date.now() + 50); }
   if (timed.length) {   // a small labelled section: each checklist item's due time (gradient border) beside its own progress bar
     const cl = h('div', 'kcl'), carr = h('span', 'karr'), chd = h('div', 'kcll kclh', null, carr, h('span', null, '☑ Checklist due times · ' + timed.length));
     chd.tabIndex = 0; chd.setAttribute('role', 'button');   // tapping the heading collapses or expands the list (without opening the card)
@@ -1962,8 +2046,9 @@ function kCard(c) {
     chd.onclick = e => { e.stopPropagation(); cflip(); }; chd.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cflip(); } });
     cl.append(chd); capply();
     timed.forEach(it => { if (!(it.time || it.date)) { cl.append(h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclr', null, it.done ? (it.tal ? kTalLine(it, c, Date.now(), '✓ done · 🔢 ') : '✓ done') : kTalLine(it, c, Date.now(), '🔢 ')))); return; } const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), ...(it.tal ? [h('div', 'kcap kclcap', null, kTalLine(it, c, Date.now(), '🔢 '))] : []), h('div', 'kclb', null, ...kPills(it), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
-    box.append(cl);
-  }
+    if (rec) box.append(rec); box.append(cl);
+  } else if (rec) box.append(rec);
+  if (skip) box.append(skip);
   if (c.tags.length) box.append(h('div', 'ktagrow', null, ...c.tags.map(t => h('span', 'ktag', t))));
   if (kwarn(c)) box.append(h('div', null, null, c.rep ? h('span', 'kfriend', '💌 Friendly reminder: you made this card in ' + kmonthName(c.assigned) + ' (' + kdate(c.assigned) + ')') : h('span', 'kwarn', '⚠ Assigned in ' + kmonthName(c.assigned))));   // a repeating card gets a friendly note instead of the warning
   const tu = h('button', 'ktu', '⏱'); tu.type = 'button'; tu.classList.toggle('on', !!(c.tu || kan.inc));
@@ -1975,8 +2060,9 @@ function kCard(c) {
   if (c.auto && c.auto.length) { const ab = h('button', 'kautob', '↶ Reverse auto-completed checklist (' + c.auto.length + ')'); ab.type = 'button'; ab.onclick = e => { e.stopPropagation(); kFlight(c, () => { kReverseAuto(c); saveKan(); kanRender(); build(); }); }; ab.addEventListener('keydown', e => e.stopPropagation()); box.append(h('div', null, null, ab)); }
   box.onclick = () => openKan(c.id); box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKan(c.id); } });
   if (kDescMain(c)) box.append(kDescBoard(c));
-  kanRefs.push({ c, dd, tmr, ov, elp, dt, pf: pctF, ip: { box: ipb, f: ipf, t: ipt }, its: itRefs }); return box;
+  kanRefs.push({ c, el: box, ob: skip, dd, tmr, ov, elp, dt, pf: pctF, ip: { box: ipb, f: ipf, t: ipt }, its: itRefs }); return box;
 }
+setTimeout(() => { try { kRepReveal(); } catch (e) {} }, 1500);   // a repeating card that started over while the app was closed
 function kanToTime(cid) {   // the # pill on a card: flip over to Time until, then glide to that card's countdown and highlight it (the same motion kanGoto uses going the other way)
   const calm = kReduce();
   flipTo('time');
@@ -2147,16 +2233,20 @@ function kwNext(c, n) {   // the next due day (today counts until its due time h
   return '';
 }
 function kMoved(c) { c.park = false; if (kmode(c) === 'weekly') c.free = kdayStr(Date.now()); }   // you moved it yourself: the card stays put until the day ends (or until you switch auto-organize back on)
+function kWkFresh(c, n) {   // a due-by-day card is active again: every checklist box is unchecked, and the tallies are left exactly as they are
+  c.items.forEach(i => { if (i.tal && i.tal.k !== 'auto' && !i.tal.fin && !i.tal.man && kTalN(i, c, n) >= i.tal.goal) i.tal.fin = true; i.done = false; i.dat = 0; });   /* (a tally already at its goal will not tick the box again by itself) */
+  c.auto = []; c.dn = undefined;
+}
 function kOrganize(c, n, force) {   // returns true when something changed
   if (kmode(c) !== 'weekly' || !(c.days && c.days.length)) return false;
   const td = kdayStr(n); if (c.free === td) return false;   // placed by you today: left alone until the day ends
   const due = c.days.includes(kdow(td)), target = due ? 'proactive' : 'done', newDay = c.wd !== td && !force;
   let ch = c.wd !== td; c.wd = td;
-  if (newDay && due && c.items.some(i => i.done)) { c.items.forEach(i => { i.done = false; i.dat = 0; }); c.auto = []; c.fz = 0; c.rst = td; ch = true; }   // every due day starts with a fresh checklist
+  if (newDay && due && c.items.some(i => i.done)) { kWkFresh(c, n); c.fz = 0; c.rst = td; ch = true; }   // every due day starts with a fresh checklist
   if (newDay && !due && c.cat === 'done' && !c.park) { c.park = true; c.fz = 0; ch = true; }   // a card finished on its due day stops being frozen once the day is over
   if (c.cat !== target) {
     if (target === 'done') { c.pcat = c.cat; c.park = true; }
-    else { c.park = false; if (c.items.length && c.items.every(i => i.done)) { c.items.forEach(i => { i.done = false; i.dat = 0; }); c.auto = []; } }
+    else { c.park = false; if (c.items.some(i => i.done)) kWkFresh(c, n); }
     c.cat = target; c.fz = 0; ch = true;
   }
   return ch;
@@ -2170,17 +2260,19 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
   kbanUpd(n);
   const dk = kdayStr(n);
   if (dk !== kanDay) { kanDay = dk; kMonth.textContent = MONTH_ICON[+dk.slice(5, 7) - 1] + ' ' + new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'long', year: 'numeric' }).format(new Date(n)); if (!force) { kanRender(); return; } }
-  let rolled = false, fzChanged = false, regroup = false; kanDirty = false;
+  let rolled = false, fzChanged = false, regroup = false, repHit = false; kanDirty = false;
   kanRefs.forEach(({ c }) => {   // first: a card with no due date (or a repeating one) starts over by itself; then freeze or unfreeze each card's main countdown
     if (kOrganize(c, n)) { regroup = true; rolled = true; }
+    if (kRepTick(c, n)) { regroup = true; rolled = true; repHit = true; }
     if (kReset(c, n)) { regroup = true; rolled = true; }
     if (kTalSync(c, n)) { regroup = true; rolled = true; }
     const fr = kFrozen(c);
     if (fr && !c.fz) { c.fz = n; rolled = true; fzChanged = true; } else if (!fr && c.fz) { c.fz = 0; rolled = true; fzChanged = true; }
   });
-  if (regroup) { saveKan(); kanRender(); build(); return; }
+  if (regroup) { saveKan(); kanRender(); build(); if (repHit) { clearTimeout(kRepRT); kRepRT = setTimeout(kRepReveal, 1200); } if (kPopRef) kPopRef(); return; }
   kanRefs.forEach(r => r.its.forEach(x => kitUpd(x, n, dk))); kanPop.forEach(x => kitUpd(x, n, dk));
-  kanRefs.forEach(({ c, dd, tmr, ov, elp, dt, ip, pf }) => {
+  kanRefs.forEach(({ c, el: cardEl, ob, dd, tmr, ov, elp, dt, ip, pf }) => {
+    { const ovd = !!ob && kRepOver(c, n); if (ob) ob.style.display = ovd ? '' : 'none'; if (cardEl) cardEl.classList.toggle('kgold', ovd); }   // overdue: the golden glow and the button to move on
     if (kRoll(c, n)) rolled = true;
     const nF = c.fz || n, dF = kdayStr(nF);
     kGrad(tmr, c.fz); kGrad(ov, c.fz); kGrad(ip.f, c.fz); kGrad(pf, c.fz);   // a completed card keeps the gradient of the moment it was completed   // a complete card shows its countdown as it was when it was completed
@@ -2208,13 +2300,14 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
     const st = kmode(c) === 'interval' && c.start ? kst(c) : null;
     if (st != null && ms > st) { const fr = Math.max(0, Math.min(1, (nF - st) / (ms - st))); ip.box.style.display = ''; ip.f.style.width = (fr * 100) + '%'; ip.t.textContent = Math.round(fr * 100) + '% of this interval'; }
   });
+  if (kPopTk) kPopTk(n);
   if (rolled || kanDirty) saveKan();
   if (fzChanged) build();   // the Time until rows pick up the frozen / running state
 }
 
 // ---- the animated pop-up with a card's details and checklist
 let kmod = null, kanPop = [];
-function closeKan() { if (!kmod) return; const m = kmod; kmod = null; kanPop = []; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
+function closeKan() { if (!kmod) return; const m = kmod; kmod = null; kPopRef = kPopTk = null; kanPop = []; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
 function openKan(id) {
   const c = kan.cards.find(x => x.id === id); if (!c) return;
   if (kmod) { kmod.remove(); kmod = null; }
@@ -2248,11 +2341,11 @@ function openKan(id) {
     }));
   }
   aoSw.i.onchange = () => { const on = aoSw.i.checked; aoSw.i.setAttribute('aria-checked', String(on)); kPopSync(() => { if (on) { c.free = ''; kOrganize(c, Date.now(), true); } else c.free = kdayStr(Date.now()); }, false); };   // on: organize this card now; off: it stays where you put it until the day ends   // the thin borders follow the category right away
-  const di = h('input', 'kin'); di.type = 'date'; di.value = c.due; di.onchange = () => { c.due = di.value; sync(); showMode(); };
+  const di = h('input', 'kin'); di.type = 'date'; di.value = c.due; di.onchange = () => { c.due = di.value; c.per = 0; sync(); showMode(); };
   const tm = h('input', 'kin'); tm.type = 'time'; tm.value = c.time;
   const tmOk = h('button', 'pok', '✓'); tmOk.type = 'button'; tmOk.title = 'Apply this time'; tmOk.setAttribute('aria-label', 'Apply the due time'); tmOk.style.display = 'none';   // applied only when you press the check mark, not while the picker is still moving
   tm.oninput = tm.onchange = () => { tmOk.style.display = tm.value !== c.time ? '' : 'none'; }; tmOk.onclick = () => { c.time = tm.value; tmOk.style.display = 'none'; sync(); };
-  const ai = h('input', 'kin'); ai.type = 'date'; ai.value = c.assigned; ai.onchange = () => { if (ai.value) { c.assigned = ai.value; sync(); } };
+  const ai = h('input', 'kin'); ai.type = 'date'; ai.value = c.assigned; ai.onchange = () => { if (ai.value) { c.assigned = ai.value; c.per = 0; sync(); } };
   const fld = (lab, el) => h('label', 'kfld', null, h('span', null, lab), el);
   // deadline type: a due date, an interval (from one date to the next), or none at all (a running timer counts up from when the card was made)
   const mSel = h('select', 'kin'); mSel.setAttribute('aria-label', 'Deadline type');
@@ -2263,7 +2356,7 @@ function openKan(id) {
   const tnote = h('span', 'ksub', 'No due date: repeats every day'), tlab = h('span', null, 'Due time'), fDue = fld('Due date', di), fTime = h('label', 'kfld', null, tlab, h('span', 'pedit', null, tm, tmOk), tnote), fStart = fld('Starts', si), fEnd = fld('Ends', ei);
   const qk = h('div', 'kq', null, h('span', 'ksub', 'Quick length:'), ...[['1 week', 7], ['2 weeks', 14], ['1 month', 30]].map(([l, dn]) => { const b = h('button', 'cf', l); b.type = 'button'; b.onclick = () => { if (!c.start) { c.start = kdayStr(Date.now()); si.value = c.start; } c.end = kaddDays(c.start, dn - 1); c.ro = null; ei.value = c.end; sync(); }; return b; }));
   const repSw = mkSw('🔁 Repeating card', true); setSw(repSw.i, c.rep); kTip(repSw.lab, REP_TIP);
-  const repNote = h('p', 'knote', 'A repeating card never shows the ⚠ warning. When it was made in an earlier month, you get a friendly reminder of when instead, and an interval starts over (the same length) each time it ends.');
+  const repNote = h('p', 'knote', 'With a deadline, a repeating card starts over at the deadline (checklist and tallies reset). Overdue, it waits with a golden glow until it is finished or you start the next cycle. It never shows the ⚠ warning; when it was made in an earlier month you get a friendly reminder instead.');
   repSw.i.onchange = () => { c.rep = repSw.i.checked; if (!c.rep && c.ro) { c.start = c.ro.s; c.end = c.ro.e; c.cycle = c.ro.y; c.ro = null; si.value = c.start; ei.value = c.end; } repSw.i.setAttribute('aria-checked', String(c.rep)); sync(); };
   function showMode() { const m = kmode(c); tnote.style.display = (m === 'date' && !c.due) || m === 'none' || m === 'weekly' ? '' : 'none'; tnote.textContent = m === 'none' ? 'Optional: due every day at this time, beside the running timer' : m === 'weekly' ? 'Optional: due at this time on those days' : 'No due date: repeats every day'; fDue.style.display = m === 'date' ? '' : 'none'; fStart.style.display = fEnd.style.display = qk.style.display = m === 'interval' ? '' : 'none'; fDays.style.display = aoRow.style.display = fNote.style.display = m === 'weekly' ? '' : 'none'; if (m === 'weekly') renderDays(); fTime.style.display = ''; tlab.textContent = m === 'interval' ? 'Ends at (time)' : 'Due time'; mSel.value = m; }
   mSel.onchange = () => { const pm0 = kmode(c); c.mode = mSel.value; if (c.mode === 'interval') { if (pm0 === 'date' && c.due) { c.end = c.due; if (!c.start || c.start > c.end) { const t = kdayStr(Date.now()); c.start = t <= c.end ? t : c.end; } c.ro = null; } if (!c.start) c.start = kdayStr(Date.now()); if (!c.end) c.end = kaddDays(c.start, 6); si.value = c.start; ei.value = c.end; } else if (c.mode === 'date' && pm0 === 'interval' && c.end) { c.due = c.end; di.value = c.due; }   /* the due date and the interval's end date follow each other when you switch between the two */ if (c.mode !== 'weekly') { c.park = false; c.free = ''; } showMode(); if (c.mode === 'weekly') kPopSync(() => { c.free = ''; kOrganize(c, Date.now(), true); }, false); else sync(); };
@@ -2430,9 +2523,14 @@ function openKan(id) {
   del.onclick = () => { del.style.display = 'none'; conf.style.display = 'flex'; }; no.onclick = () => { conf.style.display = 'none'; del.style.display = ''; };
   yes.onclick = () => { kDel.push({ c, cat: c.cat, idx: Math.max(0, kSortD(c.cat).indexOf(c)) }); kan.cards = kan.cards.filter(z => z !== c); closeKan(); sync(); };
   const ab = h('button', 'kclose karchb', '🗃'); ab.type = 'button'; ab.title = 'Put this card in an archive album'; ab.setAttribute('aria-label', 'Archive this card'); ab.setAttribute('aria-expanded', 'false'); const apk = kArchPicker(c); apk.style.display = 'none'; ab.onclick = () => { const on = apk.style.display === 'none'; apk.style.display = on ? '' : 'none'; ab.setAttribute('aria-expanded', String(on)); };
-  pan.append(h('div', 'kphd', null, kLive(ti), ab, xb), apk, kLive(ci), h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fNote, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), aoRow, qk, repSw.lab, repNote,
-    tuSw.lab, remSw.lab, h('div', 'kchead', null, h('span', null, '🏷 Tags'), tagCnt), tagSel, tagDD, h('div', 'kchead', null, h('span', null, '☑ Checklist'), psub), h('div', 'kpr', null, ptxt, pseg), list, kundo, addWrap, kDescEditor(c), del, conf);
+  const recSlot = h('div', 'krecslot'), mSkip = kRepSkipUI(c);
+  pan.append(h('div', 'kphd', null, kLive(ti), ab, xb), apk, kLive(ci), h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fNote, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), mSkip, aoRow, qk, repSw.lab, repNote,
+    tuSw.lab, remSw.lab, h('div', 'kchead', null, h('span', null, '🏷 Tags'), tagCnt), tagSel, tagDD, recSlot, h('div', 'kchead', null, h('span', null, '☑ Checklist'), psub), h('div', 'kpr', null, ptxt, pseg), list, kundo, addWrap, kDescEditor(c), del, conf);
   renderList(); renderTags(); showMode(); showAuto();
+  const recUpd = () => { const r = kRecRow(c); recSlot.replaceChildren(...(r ? [r] : [])); };
+  kPopRef = () => { sel.value = c.cat; col(); renderList(); showMode(); showAuto(); recUpd(); kPopTk(Date.now()); };
+  kPopTk = n => { const ov = kRepOn(c) && kRepOver(c, n); mSkip.style.display = ov ? '' : 'none'; pan.classList.toggle('kgold', ov); };
+  recUpd(); kPopTk(Date.now());
   m.addEventListener('keydown', e => { if (e.key === 'Escape') closeKan(); });
   m.addEventListener('pointerdown', e => { if (e.target === m) closeKan(); });
   shell.append(m); m.focus(); requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('open')));
