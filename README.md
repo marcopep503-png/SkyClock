@@ -5,7 +5,7 @@ Sky clock is an analogue utility stationed inside of your device, condensing the
 # Sky Clock for Windows
 
 A desktop version of the Sky Clock widget: Eastern-time clock, Tallahassee day/night tracker (Dawn, Day, Dusk, Night),
-a Custom wake time with auto-reset, time zones with work-culture notes, tracked times, and an alarm timer.
+a Custom wake time with auto-reset, time zones with work-culture notes, tracked times, and an alarm timer. A private, no-signup countdown clock with a Kanban board on the back, built for people who struggle with time blindness.
 
 
 ## What it does that the browser version can't
