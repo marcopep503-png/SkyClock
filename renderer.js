@@ -2244,6 +2244,11 @@ function kwNext(c, n) {   // the next due day (today counts until its due time h
   for (let i = 0; i < 8; i++) { const d = kaddDays(td, i); if (ds.includes(kdow(d)) && (i > 0 || zonedMs(d, endT) > now)) return d; }
   return '';
 }
+function kWkOver(c, n) {   // a due-by-day card whose due day is today, with its due time gone by and the card not finished: that due moment, else 0
+  if (kmode(c) !== 'weekly' || !(c.days && c.days.length) || c.cat === 'done' || (c.items.length && c.items.every(i => i.done))) return 0;
+  const td = kdayStr(n); if (!c.days.includes(kdow(td))) return 0;
+  const t = zonedMs(td, c.time || '23:59'); return n >= t ? t : 0;
+}
 function kMoved(c) { c.park = false; if (kmode(c) === 'weekly') c.free = kdayStr(Date.now()); }   // you moved it yourself: the card stays put until the day ends (or until you switch auto-organize back on)
 function kWkFresh(c, n) {   // a due-by-day card is active again: every checklist box is unchecked. The tallies are left exactly as they are, unless Repeating card is switched on: then they start over too
   c.items.forEach(i => { const t = i.tal; if (t) { if (c.rep) { t.n = 0; t.last = ''; t.fin = false; t.man = false; t.td = ''; t.tn = 0; if (t.k === 'auto') t.from = ''; } else if (t.k !== 'auto' && !t.fin && !t.man && kTalN(i, c, n) >= t.goal) t.fin = true; } i.done = false; i.dat = 0; });   /* (without Repeating, a tally already at its goal will not tick the box again by itself) */
@@ -2292,6 +2297,8 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
     const ms = kdue(c, nF);
     let el = '';   // due daily at a clock time with no due date: once today's time has passed, the elapsed time is added to the red text (the countdown to the next one keeps running)
     if (!kdd(c) && c.time && kmode(c) !== 'interval' && kmode(c) !== 'weekly') { const tm = zonedMs(dF, c.time); if (nF >= tm) el = 'overdue ' + fmt(Math.floor((nF - tm) / 1000)) + ' since ' + ktime(c.time); }
+    const wkOd = kmode(c) === 'weekly' ? kWkOver(c, nF) : 0;
+    if (wkOd) { const nx = kwNext(c, nF); el = 'overdue ' + fmt(Math.floor((nF - wkOd) / 1000)) + ' since ' + (c.time ? ktime(c.time) : 'end of day') + (nx ? ' · tracks again ' + (nx === kaddDays(dF, 1) ? 'tomorrow' : kdatew(nx)) : ''); }   /* a due-by-day card keeps counting to its next due day, whichever day that is */
     elp.textContent = el;   // the red elapsed text sits beside the countdown, outside its border
     if (kmode(c) === 'none') {   // no due date: it counts up from when the card was made
       if (c.time) { dd.textContent = ''; tmr.style.display = 'none'; ov.textContent = 'Due in ' + fmt(Math.round((knext(c, nF) - nF) / 1000)) + ''; ov.className = 'kov kdi'; return; }   // a due time: the "due in" text replaces the timer
@@ -2309,6 +2316,7 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
     dd.textContent = (rem < 0 && dayN ? '−' : '') + dayN + (dayN === 1 ? ' day' : ' days'); tmr.style.display = '';
     tmr.textContent = p2(Math.floor(cyc / 3600)) + ':' + p2(Math.floor(cyc % 3600 / 60)) + ':' + p2(cyc % 60);
     ov.textContent = rem < 0 ? 'overdue' : kdd(c) === dF ? 'due today' : !kdd(c) ? 'daily' : ''; ov.className = 'kov' + (rem < 0 ? ' bad' : '');
+    if (wkOd) { ov.textContent = 'overdue'; ov.className = 'kov bad'; }
     const st = kmode(c) === 'interval' && c.start ? kst(c) : null;
     if (st != null && ms > st) { const fr = Math.max(0, Math.min(1, (nF - st) / (ms - st))); ip.box.style.display = ''; ip.f.style.width = (fr * 100) + '%'; ip.t.textContent = Math.round(fr * 100) + '% of this interval'; }
   });
