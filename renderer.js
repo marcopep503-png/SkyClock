@@ -3380,6 +3380,7 @@ function savePm() {
   if (ks.length) { const oldest = ks[0]; pm.log = (pm.log || []).filter(e => e.day >= oldest).slice(-400); }   // the session log follows the same four months
   try { GM_setValue('pomo', JSON.stringify(pm)); } catch (e) {}
 }
+const pmTlLen = (ms, ap) => pmLen(ap ? Math.floor(ms / 6e4) * 6e4 : ms);   // an estimate (~) is shown rounded down to the whole minute, so it never promises more work than was done
 const pmLen = ms => { const m = Math.round(ms / 6e4), H = Math.floor(m / 60), M = m % 60; return H ? H + 'h' + (M ? ' ' + M + 'm' : '') : M + ' min'; };   // planned length of the running pomodoro, e.g. 25 min or 1h 30m (display only, never stored)
 
 // click the session heading in full screen / the small window to add or take away the running pomodoro's allotted time (a tally of time worked); only that heading shows the tally, the normal-size card is unchanged
@@ -3391,7 +3392,7 @@ const pmTlAddedTxt = s => s && s.cur && s.cur.tlA > 0 ? ' (' + pmLen(s.cur.tlA) 
 const pmTlOk = s => (s.full || 0) >= 1 || !!s.carried;   // time can only be added once the session's first pomodoro has been completed
 function pmTlChange(sign) {   // adds the running pomodoro's allotted time to its tally once (sign > 0), or takes that back (sign < 0); the buttons and the shortcuts both come here
   const s = pm.session; if (!s || !s.cur) return false; const d = s.cur.dur, on = s.cur.tlA > 0; let ch = false, fl = d;
-  if (sign > 0 && !on && pmTlOk(s)) { const base = pmTlTally(s); s.cur.tlAp = s.tlApprox ? 1 : 0; s.tlApprox = false; const dl = pmRules.d * 6e4; let credit = d; s.cur.tlPen = 0;
+  if (sign > 0 && !on && pmTlOk(s)) { const base = pmTlTally(s); s.cur.tlAp = s.tlApprox ? 1 : 0; s.tlApprox = !!s.tlAct; const dl = pmRules.d * 6e4; let credit = d; s.cur.tlPen = 0;
     if (dl > 0) { const full = Math.min(d, Math.max(0, dl - base)); credit = Math.max(1, Math.round(full + (d - full) * pmRules.r / 100)); if (d - full > 0) s.cur.tlPen = 1; }   // up to the deadline an add counts in full; whatever goes past it is credited at the overtime rate
     s.cur.tlA = credit; s.tlAdd = pmTlAdded(s) + credit; s.tlT = base + credit; fl = credit; ch = true; } else if (sign < 0 && on) { s.tlT = Math.max(0, pmTlTally(s) - s.cur.tlA); s.tlAdd = Math.max(0, pmTlAdded(s) - s.cur.tlA); if (s.cur.tlAp) s.tlApprox = true; fl = s.cur.tlA; delete s.cur.tlA; delete s.cur.tlAp; delete s.cur.tlPen; ch = true; }   // the tally belongs to the session; only what was added in this pomodoro can be taken back
   if (!ch) return false; savePm();
@@ -3400,7 +3401,7 @@ function pmTlChange(sign) {   // adds the running pomodoro's allotted time to it
   return true;
 }
 addEventListener('pm-tally', e => pmTlChange(+(e.detail || 0)));   // the desktop app's shortcuts arrive as this event
-const pmTlText = (txt, s) => s && s.cur && (s.tlApprox || pmTlTally(s) !== s.cur.dur) ? txt.replace(' · ' + pmLen(s.cur.dur), ' · ' + (s.tlApprox ? '~' : '') + pmLen(pmTlTally(s))) : txt;   // a ~ marks a tally that follows a pomodoro finished early   // the length shown only grows when you add time in THIS pomodoro; nothing is added to a new one for you
+const pmTlText = (txt, s) => s && s.cur && (s.tlApprox || pmTlTally(s) !== s.cur.dur) ? txt.replace(' · ' + pmLen(s.cur.dur), ' · ' + (s.tlApprox ? '~' : '') + pmTlLen(pmTlTally(s), s.tlApprox)) : txt;   // a ~ marks a tally that follows a pomodoro finished early   // the length shown only grows when you add time in THIS pomodoro; nothing is added to a new one for you
 function pmTlHook(head, host, onOpen, tickFn, leftAlign) {
   const box = h('div', 'pmtlc'), minus = h('button', 'pmtlb'), plus = h('button', 'pmtlb'); minus.type = plus.type = 'button'; box.append(minus, plus); box.style.display = 'none';
   try { if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; } catch (e) {}
@@ -3478,7 +3479,7 @@ function pmEndCur(kind, endMs) {
     if (slip) { if (c.tlAp) s.tlApprox = true; s.tlT = Math.max(0, base - c.tlA); s.tlAdd = Math.max(0, pmTlAdded(s) - c.tlA); }   // discarded: the time added to the tally is taken back
     else if (kind === 'early') { s.tlApprox = true; const keep = Math.round(c.tlA * Math.min(1, done / plan)); s.tlT = Math.max(0, base - c.tlA + keep); s.tlAdd = Math.max(0, pmTlAdded(s) - c.tlA + keep); }   // done early: only the part of the added time you actually worked is kept
   }
-  if (kind === 'early' && secs >= PM_SLIP) s.tlApprox = true;   // finished early (not a slip): the tally from here on is marked with a ~
+  if (kind === 'early' && secs >= PM_SLIP) { s.tlApprox = true; if (s.n === 1 && !s.carried && s.tlT === c.dur) { s.tlT = done * 1000; s.tlAct = 1; } }   /* finished early (not a slip): the tally from here on is marked with a ~, and the first pomodoro counts as the time actually worked (12m 38s of 25m), so adding the next 25 minutes gives about 37 minutes, not 50 */
   if (s.pk && s.pauseAt) { pmPSettle(s, endMs); s.pk = 0; s.pauseAt = endMs; }   // ended during a keep-running pause: credit the pause so far; from here on it is an ordinary pause
   s.cur = null; s.lastTl = tlKept; s.lastKind = kind; s.endedAt = endMs; s.lastDur = c.dur; s.extra = 0; s.ot1 = 0; s.ot2 = 0; s.mark = pmKeep && !s.pauseAt ? endMs : null;
   if (kind === 'discard' || (kind !== 'full' && secs < PM_SLIP)) {                 // a slip or a discard: not recorded and it does not use up one of the 7
@@ -3526,7 +3527,7 @@ function pmStart(minutes) {
   const now = Date.now(); unlockAudio(true);
   const carryIn = !pm.session && pm.carry && pm.carry.yes ? pm.carry : null; if (!pm.session) pm.carry = null;
   if (!s) s = pm.session = { day: pmDay(now), startAt: now, n: 0, worked: 0, full: 0, part: 0, cur: null, extra: 0, mark: null, pauseAt: null, pausedTotal: 0 };
-  if (carryIn && s.n === 0) { s.tlT = carryIn.tlT; s.tlApprox = carryIn.ap; s.carried = 1; }   // the previous session's tally carries on (and can be added to from the very first pomodoro)
+  if (carryIn && s.n === 0) { s.tlT = carryIn.tlT; s.tlApprox = carryIn.ap; s.tlAct = carryIn.ap ? 1 : 0; s.carried = 1; }   // the previous session's tally carries on (and can be added to from the very first pomodoro)
   if (s.n >= PM_MAX) return;
   if (s.pauseAt) { s.pausedTotal = (s.pausedTotal || 0) + (now - s.pauseAt); s.pauseAt = null; s.pk = 0; }   // starting the next one ends a pause
   sndStopFile('pomo'); s.worked += pmSettle(s, now); s.extra = 0; s.mark = null; s.endedAt = null;
@@ -4052,13 +4053,13 @@ function pmStatsRender() {
 function pmRender() {                                  // layout: which parts are visible right now
   const s = pm.session, running = !!(s && s.cur), between = !!(s && !s.cur), paused = !!(s && s.pauseAt);
   pmCtl.style.display = running ? 'none' : 'block';
-  { const c = pm.carry, show = !s && !!c; pmCarryBox.style.display = show ? '' : 'none'; if (show) { const t = (c.ap ? '~' : '') + pmLen(c.tlT); pmCarryTxt.textContent = c.yes ? 'Your time tally of ' + t + ' will carry into your next session (the first pomodoro can be added to as usual).' : (c.all ? 'You finished all ' + PM_MAX + ' pomodoros. ' : 'Your session ended early. ') + 'Carry your time tally (' + t + ') over to the new session?'; pmCarryY.style.display = c.yes ? 'none' : ''; pmCarryN.textContent = c.yes ? 'Never mind' : 'No, start fresh'; } }
+  { const c = pm.carry, show = !s && !!c; pmCarryBox.style.display = show ? '' : 'none'; if (show) { const t = (c.ap ? '~' : '') + pmTlLen(c.tlT, c.ap); pmCarryTxt.textContent = c.yes ? 'Your time tally of ' + t + ' will carry into your next session (the first pomodoro can be added to as usual).' : (c.all ? 'You finished all ' + PM_MAX + ' pomodoros. ' : 'Your session ended early. ') + 'Carry your time tally (' + t + ') over to the new session?'; pmCarryY.style.display = c.yes ? 'none' : ''; pmCarryN.textContent = c.yes ? 'Never mind' : 'No, start fresh'; } }
   pmLbl.textContent = between ? 'Start pomodoro ' + (s.n + 1) + ' of ' + PM_MAX : 'Start a pomodoro (a session is up to ' + PM_MAX + ')';
   pmRunBox.style.display = s ? 'block' : 'none';
   pmHeadTxt.textContent = !s ? '' : 'Pomodoro ' + s.n + ' of ' + PM_MAX + (running ? ' · ' + pmLen(s.cur.dur) : (s.lastKind === 'quit' ? ' stopped early' : s.lastKind === 'discard' ? ' · the last one was discarded' : ' complete') + (s.lastDur ? ' · ' + pmLen(s.lastDur) : '') + pmWorkedNote(s));
   if (s && !running && s.lastTl && s.lastKind !== 'discard') { const ok = h('span', 'pmtlok', '✔'); ok.setAttribute('aria-label', 'Time was added to the tally'); ok.title = 'You added time to the tally in this pomodoro'; pmHeadTxt.prepend(ok); }   // the planned length shows while it runs and after it ends
   pmBar.style.display = running ? '' : 'none';
-  { const added = running && s.cur.tlA > 0; /* only what you added in THIS pomodoro */ pmTlLine.style.display = running ? '' : 'none'; if (running) { pmTlLine.textContent = 'Time tally: ' + (s.tlApprox ? '~' : '') + pmLen(pmTlTally(s)) + pmTlAddedTxt(s); pmTlLine.classList.toggle('pmtly', pmTlOver(s)); pmTlLine.title = 'Add / take back: see Keyboard shortcuts (also by clicking the heading in the small window)'; } }   // only the normal card shows this line
+  { const added = running && s.cur.tlA > 0; /* only what you added in THIS pomodoro */ pmTlLine.style.display = running ? '' : 'none'; if (running) { pmTlLine.textContent = 'Time tally: ' + (s.tlApprox ? '~' : '') + pmTlLen(pmTlTally(s), s.tlApprox) + pmTlAddedTxt(s); pmTlLine.classList.toggle('pmtly', pmTlOver(s)); pmTlLine.title = 'Add / take back: see Keyboard shortcuts (also by clicking the heading in the small window)'; } }   // only the normal card shows this line
   pmKeepBox.style.display = between ? '' : 'none';                       // only after a pomodoro has finished
   setSw(pmKeepSw.i, pmKeep);
   pmKeepTxt.textContent = pmKeep ? 'Counting: the time since it ended is added to your total. Overtime has a penalty (set it under ⚙ Overtime rules at the very bottom of the app). Press End session & see total to stop it.' : 'Not counting: your time stopped when the pomodoro ended.';
