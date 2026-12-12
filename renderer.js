@@ -1978,7 +1978,7 @@ function kTpl(catId) {   // the dashed template for a new card
   const t = mdArrow(h('input')); t.type = 'text'; t.maxLength = 120; t.placeholder = '+ New card…'; t.setAttribute('aria-label', 'New card text, ' + kcat(catId).name);
   const d = h('input'); d.type = 'date'; d.setAttribute('aria-label', 'Due date'); const tm = h('input'); tm.type = 'time'; tm.setAttribute('aria-label', 'Due time');
   const add = h('button', 'add sm2', 'Add card'), rp = catId === 'proactive' ? mkSw('🔁 Repeating card', true) : null; if (rp) kTip(rp.lab, REP_TIP);
-  const go = () => { const title = t.value.trim(); if (!title) { t.focus(); return; } kan.cards.push({ id: kid(), title, cat: catId, due: d.value || '', time: tm.value || '', assigned: kdayStr(Date.now()), mode: '', rep: !!(rp && rp.i.checked), start: '', end: '', cycle: 1, tags: [], items: [] }); t.value = ''; d.value = ''; tm.value = ''; if (rp) setSw(rp.i, false); saveKan(); kanRender(); if (kan.inc) build(); };
+  const go = () => { const title = t.value.trim(); if (!title) { t.focus(); return; } const nid = kid(); kan.cards.push({ id: nid, title, cat: catId, due: d.value || '', time: tm.value || '', assigned: kdayStr(Date.now()), mode: '', rep: !!(rp && rp.i.checked), start: '', end: '', cycle: 1, tags: [], items: [] }); t.value = ''; d.value = ''; tm.value = ''; if (rp) setSw(rp.i, false); saveKan(); kanRender(); if (kan.inc) build(); kanPin(nid); };
   add.onclick = go; t.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   return h('div', 'ktpl', null, t, h('div', 'ktr', null, d, tm, add), ...(rp ? [h('div', 'ktr', null, rp.lab)] : []));
 }
@@ -2078,6 +2078,18 @@ function kPillLink(p, cid) {   // makes a card's # pill a button that takes you 
   p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = (p.title || '').replace(/ in the Time until list.*$/, '') + ' · tap to see it in the Time until list'; p.setAttribute('aria-label', 'Go to this card in the Time until list');
   p.onclick = e => { e.stopPropagation(); kanToTime(cid); };
   p.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kanToTime(cid); } });
+}
+function kanPin(id) {   // a card that has just been made: the board glides to it and flashes it, the way a new Time until entry is shown
+  const c = kan.cards.find(z => z.id === id); if (!c) return;
+  if (kColl['sec:' + c.cat]) { kColl['sec:' + c.cat] = false; saveColl(); kSecs.forEach(s => s.box.classList.toggle('kcol', !!kColl['sec:' + s.cat.id])); kanRender(); }   // a collapsed section is opened so the new card can be seen
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, until = Date.now() + 3200; let moved = false;
+  const stop = () => { moved = true; }; ['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => kanSec.addEventListener(ev, stop, { once: true, passive: true }));
+  const seek = () => {   /* one smooth glide to the card, re-aimed while the layout settles; it flashes until the highlight has run its course */
+    const el = [...kanSec.querySelectorAll('.kcard')].find(e => e.dataset.kid === id); if (!el) return;
+    if (!moved) el.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+    if (Date.now() < until && !el.classList.contains('khl')) { el.classList.add('khl'); setTimeout(() => el.classList.remove('khl'), Math.max(300, until - Date.now())); }
+  };
+  seek(); [120, 400, 900].forEach(ms => setTimeout(seek, ms));
 }
 function kanGoto(id) {   // the 🗂 icon on a Time until row: flip to the Kanban board, scroll to that card (or checklist item) and highlight it
   const [cid, iid] = String(id || '').split(':'), c = kan.cards.find(z => z.id === cid);
