@@ -337,7 +337,9 @@ function kLive(el) {
   el.addEventListener('blur', () => setTimeout(sync, 0));
   w.append(view, el); sync(); return w;
 }
-const kDescMain = c => { const a = (c.descs || []).filter(d => d.text && d.text.trim()); return a.find(d => d.pin) || a[0] || null; };   // the main description: the pinned one, else the newest
+let kDescOld = false; try { kDescOld = GM_getValue('descOld', false) === true; } catch (e) {}   // false: the newest description first (the default); true: the oldest first
+const kDescSorted = c => { const a = (c.descs || []).map((d, i) => ({ d, i })).sort((x, y) => { const dm = (y.d.made || 0) - (x.d.made || 0); return (kDescOld ? -dm : dm) || (kDescOld ? y.i - x.i : x.i - y.i); }).map(z => z.d); return [...a.filter(d => d.pin), ...a.filter(d => !d.pin)]; };   // by the day each was made; the pinned one always stays on top
+const kDescMain = c => { const a = (c.descs || []).filter(d => d.text && d.text.trim()); return a.find(d => d.pin) || a.slice().sort((x, y) => (y.made || 0) - (x.made || 0))[0] || null; };   // the main description: the pinned one, else the newest (whichever way the list is ordered)
 const kDescStamp = d => { const f = ms => { const x = new Date(ms); return x.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ', ' + hl(x.getHours(), x.getMinutes()); }; return 'Made ' + f(d.made) + (d.edited > d.made ? ' · Edited ' + f(d.edited) : ''); };
 function kDescEditor(c) {   // the card's descriptions: any number of them, each with its dates, one can be pinned as the main one
   if (!Array.isArray(c.descs)) c.descs = [];
@@ -345,7 +347,7 @@ function kDescEditor(c) {   // the card's descriptions: any number of them, each
   const ents = new Map();
   const render = () => {
     cnt.textContent = c.descs.length ? String(c.descs.length) : ''; ents.clear(); const anyPin = c.descs.some(z => z.pin);   // while one is pinned, only that one shows a pin (to unpin it)
-    list.replaceChildren(...[...c.descs.filter(d => d.pin), ...c.descs.filter(d => !d.pin)].map(d => {
+    list.replaceChildren(...kDescSorted(c).map(d => {
       const stamp = h('span', 'kdstamp', kDescStamp(d)), pin = h('button', 'kdpin' + (d.pin ? ' on' : ''), '📌'); pin.type = 'button';
       pin.title = d.pin ? 'Pinned: this is the main description. Tap to unpin it.' : 'Pin it: make this the main description'; pin.setAttribute('aria-label', pin.title); pin.setAttribute('aria-pressed', String(!!d.pin));
       pin.onclick = () => { const was = d.pin; c.descs.forEach(z => { z.pin = false; }); d.pin = !was; saveKan(); kanRender(); render(); };
@@ -357,8 +359,11 @@ function kDescEditor(c) {   // the card's descriptions: any number of them, each
     }));
     add.disabled = c.descs.length >= 30;
   };
-  add.onclick = () => { if (c.descs.length >= 30) return; const now = Date.now(), d = { id: kid(), text: '', made: now, edited: now, pin: false }; c.descs.unshift(d); render(); const ed = ents.get(d); if (ed) ed.edit(); };
-  render(); sec.append(h('div', 'kchead', null, h('span', null, '📝 Descriptions'), cnt), add, list); return sec;
+  add.onclick = () => { if (c.descs.length >= 30) return; const now = Date.now(), d = { id: kid(), text: '', made: now, edited: now, pin: false }; c.descs.unshift(d); render(); const ed = ents.get(d); if (ed) ed.edit(); if (kDescOld && ed) setTimeout(() => { try { ed.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }, 60); };
+  const ord = h('button', 'add sm2 kdord', ''); ord.type = 'button';
+  const ordSet = () => { ord.textContent = kDescOld ? '⇅ Oldest first' : '⇅ Newest first'; ord.title = 'Which descriptions come first: ' + (kDescOld ? 'the oldest at the top. Tap for the newest at the top.' : 'the newest at the top. Tap for the oldest at the top.') + ' A pinned description always stays on top.'; ord.setAttribute('aria-label', ord.title); };
+  ord.onclick = () => { kDescOld = !kDescOld; try { GM_setValue('descOld', kDescOld); } catch (e) {} ordSet(); render(); };
+  ordSet(); render(); sec.append(h('div', 'kchead', null, h('span', null, '📝 Descriptions'), cnt), h('div', 'kdtools', null, add, ord), list); return sec;
 }
 const mdArrow = el => { el.addEventListener('input', e => { if (e.isComposing) return; const v = el.value; if (!v.includes('->')) return; const f = x => x.replace(/(?<!\\)->/g, '→'), pos = el.selectionStart; el.value = f(v); if (pos != null) { const q = f(v.slice(0, pos)).length; try { el.setSelectionRange(q, q); } catch (e2) {} } }); return el; };   // typing -> turns it into an arrow right away (a backslash before it keeps the two characters)
 function mdPlain(s) {   // the same text without the symbols (notifications, tooltips, screen-reader labels); spoilers stay hidden
@@ -750,6 +755,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kdpin.on{filter:none;opacity:1;background:#fff3c4;border-color:#d9a400}
 .kdxd.arm{background:#b3122a;color:#fff;filter:none;opacity:1;font-size:12px}
 .kdcnt{font-size:11px;opacity:.7}
+.kdtools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .kdsec:has(.kdesc.editing){padding-bottom:45vh}   /* room below, so even the last description can be scrolled to the middle */
 .kdxd{display:none}
 .kdent:has(.kdesc.editing) .kdxd{display:inline-block}   /* the delete button only shows while you are editing that description */
@@ -949,6 +955,8 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kt{font-weight:700;font-size:13px;word-break:break-word}
 .kdue{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-top:5px}
 .kd{font-weight:800;font-size:13px;color:#000}
+.kdsm{display:block;font-size:.78em;line-height:1.15;font-style:italic;font-weight:400;color:#6f6f6f}
+.shell.mini .kdsm{color:#b4b9d8}
 .kcy{font:700 11px ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;color:#000;background:#fff;border:1px solid rgba(0,0,0,.3);border-radius:99px;padding:1px 8px}
 .kov{font-size:10.5px;font-weight:700;color:#14173a;opacity:.8}
 .kov.bad{color:#b3122a;opacity:1}
@@ -1814,21 +1822,39 @@ function kGrad(el, ms, both) {   // ms set: pin this element's gradient to that 
 }
 const kitT = it => it.time || (it.date ? '23:59' : '');   // a due date on its own counts down to the end of that day
 const kdayWord = d => d + (d === 1 ? ' day' : ' days');
+/* days left, in the biggest calendar unit that fits: up to 7 days stay days, more than that is weeks, a whole calendar month (28 to 31 days, whatever that month holds) is months, and a whole year (365 or 366 days) is years. The exact days are kept beside it in small grey italics */
+const kAddMo = (ds, m) => { const [y, mo, da] = ds.split('-').map(Number), t = y * 12 + (mo - 1) + m, ny = Math.floor(t / 12), nm = t % 12, last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate(); return ny + '-' + p2(nm + 1) + '-' + p2(Math.min(da, last)); };
+function kSpan(from, to) {
+  const days = kdiff(from, to); if (days <= 7) return { n: days, u: 'day', days };
+  const f = from.split('-').map(Number), t = to.split('-').map(Number);
+  let mo = (t[0] - f[0]) * 12 + (t[1] - f[1]); while (mo > 0 && kAddMo(from, mo) > to) mo--;   // whole calendar months from the first date to the second
+  if (mo >= 12) return { n: Math.floor(mo / 12), u: 'year', days };
+  if (mo >= 1) return { n: mo, u: 'month', days };
+  return { n: Math.floor(days / 7), u: 'week', days };
+}
+const kSpanTxt = s => s.n + ' ' + s.u + (s.n === 1 ? '' : 's');
+const kLeftNodes = (from, to) => { const s = kSpan(from, to); return s.u === 'day' ? [kdayWord(s.n)] : [kSpanTxt(s), h('span', 'kdsm', ' ' + kdayWord(s.days))]; };   // the words (and, for weeks / months / years, the small grey day count)
+function kSetDays(el, s) {   // the big counter on a card; only rebuilt when the number changes, because it is called every second
+  const key = s.u + s.n + '|' + s.days; if (el._ks === key && el.childNodes.length === 2) return;
+  el._ks = key; el.replaceChildren(kSpanTxt(s), h('span', 'kdsm', ' ' + kdayWord(s.days)));
+}
+const kFlat = el => { const out = []; const walk = n => { if (n.nodeType === 3) out.push(document.createTextNode(n.textContent)); else if (n.nodeType === 1) { if (n.classList.contains('kdsm')) out.push(n.cloneNode(true)); else n.childNodes.forEach(walk); } }; el.childNodes.forEach(walk); return out; };   // a copy of a counter for the small window / full screen: plain text, but the grey day count keeps its look
 const kPills = it => [h('span', 'kitp', it.time ? '⏰ ' + ktime(it.time) : '⏰ end of day'), ...(it.date ? [h('span', 'kitp', '📅 ' + kdatew(it.date))] : [])];   // the due time and due date pills of a checklist item
 function kitUpd(x, n, dk) {   // one checklist item: the day countdown (when it has a due date) beside the running countdown to its due time
   const it = x.it; let nn = n, dd = dk;
   if (it.done) { if (!it.dat) { it.dat = n; kanDirty = true; } nn = it.dat; dd = kdayStr(nn); }   // a checked item is frozen at the moment it was checked; unchecking it lets it jump back to where it would be now
   kGrad(x.g, it.done ? nn : 0);   // a checked item keeps the gradient of the moment it was checked
-  const t = kitT(it), due = zonedMs(dd, t), st = zonedMs(dd, '00:00'), day = [], tm = [];
+  const t = kitT(it), due = zonedMs(dd, t), st = zonedMs(dd, '00:00'), day = [], tm = []; let sub = null;
   if (it.date) {   // the day countdown stays plain until the due date has passed. Checked off in time it is green, checked off late it is orange, still open and late it is red
     const dueMs = zonedMs(it.date, t), over = nn >= dueMs, late = Math.max(0, kdiff(it.date, dd))   /* whole calendar days past the due date */, left = kdiff(dd, it.date);
-    const txt = over ? 'overdue' + (late > 0 ? ' −' + kdayWord(late) : '') : left <= 0 ? 'due today' : kdayWord(left) + ' left';
+    const txt = over ? 'overdue' + (late > 0 ? ' −' + kdayWord(late) : '') : left <= 0 ? 'due today' : null, sp = txt == null ? kSpan(dd, it.date) : null, nodes = txt != null ? [txt] : [(sp.u === 'day' ? kdayWord(sp.n) : kSpanTxt(sp)) + ' left'];
+    if (sp && sp.u !== 'day') sub = h('span', 'kdsm', kdayWord(sp.days));
     const cls = it.done ? (over ? 'kodue kodone' : 'kogood') : over ? 'kodue' : '';
-    day.push(cls ? h('span', cls, txt) : txt);
+    day.push(...(cls ? [h('span', cls, null, ...nodes)] : nodes));
   }
   if (nn >= due) { x.f.style.width = '100%'; tm.push('Time passed · ', h('span', it.done ? 'kodue kodone' : 'kodue', 'overdue -' + fmt(Math.floor((nn - due) / 1000))), it.done ? '' : ' · tracks again tomorrow'); }
   else { x.f.style.width = (due > st ? Math.max(0, Math.min(100, 100 * (nn - st) / (due - st))) : 100) + '%'; tm.push(it.done ? h('span', 'kogood', fmt(Math.round((due - nn) / 1000)) + ' left when checked') : fmt(Math.round((due - nn) / 1000)) + ' left today'); }
-  x.rem.replaceChildren(...(it.done ? ['✓ done · '] : []), ...day, ...(day.length ? [' · '] : []), ...tm);
+  x.rem.replaceChildren(...(it.done ? ['✓ done · '] : []), ...day, ...(day.length ? [' · '] : []), ...tm); if (sub) x.rem.append(sub);
 }
 const kFrozen = c => !c.park && c.cat === 'done';   /* only the card's own check mark freezes it: a fully checked list keeps running */   // a weekly card parked in Done because today is not its day keeps counting down to its next day   // checked off as complete, or its checklist is 100%: the main countdown stands still
 function kBoundary(c) {   // when a frozen card starts over by itself: only a card with no due date (each day) or a repeating interval card. Every other card stays frozen until you uncheck it.
@@ -2022,8 +2048,8 @@ function kTalSync(c, n) {   // an item whose tally has reached its goal checks i
 }
 function kElapsedTxt(c) {   // the optional lines: days since a Done card's due date, days since an interval card's start date
   const t = kdayStr(Date.now()), out = [], dn = n => n + ' day' + (n === 1 ? '' : 's');
-  if (kan.dsd && c.cat === 'done') { const d = kdd(c, Date.now()); if (d) { const n = kdiff(d, t); out.push(n > 0 ? '⏳ ' + dn(n) + ' since the due date' : n === 0 ? '⏳ The due date is today' : '⏳ Due in ' + dn(-n)); } }
-  if (kan.iss && kmode(c) === 'interval' && c.start) { const n = kdiff(c.start, t); out.push(n > 0 ? '▶ ' + dn(n) + ' since the start date (Day ' + (n + 1) + ')' : n === 0 ? '▶ Started today (Day 1)' : '▶ Starts in ' + dn(-n)); }
+  if (kan.dsd && c.cat === 'done') { const d = kdd(c, Date.now()); if (d) { const n = kdiff(d, t); out.push(n > 0 ? ['⏳ ' + dn(n) + ' since the due date'] : n === 0 ? ['⏳ The due date is today'] : ['⏳ Due in ', ...kLeftNodes(t, d)]); } }
+  if (kan.iss && kmode(c) === 'interval' && c.start) { const n = kdiff(c.start, t); out.push(n > 0 ? ['▶ ' + dn(n) + ' since the start date (Day ' + (n + 1) + ')'] : n === 0 ? ['▶ Started today (Day 1)'] : ['▶ Starts in ', ...kLeftNodes(t, c.start)]); }
   return out;
 }
 function kCard(c) {
@@ -2032,7 +2058,7 @@ function kCard(c) {
   let pctF = null; const dd = h('span', 'kd'), tmr = h('span', 'kcy'), ov = h('span', 'kov'), elp = h('span', 'kov bad'), done = c.items.filter(i => i.done).length, pct = c.items.length ? Math.round(100 * done / c.items.length) : null;
   const dt = h('div', 'kdt', kdtText(c)), ipf = h('div', 'kfill'), ipt = h('span'), ipb = h('div', 'kprog', null, h('div', 'kbar', null, ipf), ipt); ipb.style.display = 'none';
   const nm = kanNo.get(c.id), kt = h('div', 'kt md'); const np = nm ? kpill(nm) : null; if (np) kPillLink(np, c.id); kt.replaceChildren(...(np ? [np] : []), ...mdParse(c.title || 'Untitled'));   // the card's # in its colour, then the title: the same number the Time until list shows
-  const kel = kElapsedTxt(c); box.append(kt, ...(c.cap ? [mdSet(h('div', 'kcap md'), c.cap)] : []), h('div', 'kdue', null, dd, tmr, ov, elp), dt, ...(kel.length ? [h('div', 'kel', kel.join('\n'))] : []), ipb);   // the title formatted, and the small caption under it
+  const kel = kElapsedTxt(c); box.append(kt, ...(c.cap ? [mdSet(h('div', 'kcap md'), c.cap)] : []), h('div', 'kdue', null, dd, tmr, ov, elp), dt, ...(kel.length ? [h('div', 'kel', null, ...kel.map(l => h('div', null, null, ...l)))] : []), ipb);   // the title formatted, and the small caption under it
   if (pct != null) { const f = h('div', 'kfill'); pctF = f; f.style.width = pct + '%'; const kb0 = h('div', 'kbar', null, f); kb0.classList.toggle('kxh', c.cat === 'done' && done < c.items.length); const sg = kSegBar(kb0); sg.upd(c.items.length, done); box.append(h('div', 'kprog', null, sg, h('span', null, pct + '% · ' + done + '/' + c.items.length))); }
   const itRefs = [], isDn = c.cat === 'done', timed = c.items.filter(i => (i.time || i.date) ? (!isDn || i.done) : (i.done || (!isDn && i.tal)));   /* a Done card lists only what was completed; the hatch on the bar stands for the rest */
   const rOn = kRepOn(c), rec = kRecRow(c), skip = rOn ? kRepSkipUI(c) : null;
@@ -2313,7 +2339,8 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
       dayN = calL; cyc = Math.max(0, Math.floor((tn - nF) / 1000));
       elp.textContent = nF >= t0 ? 'overdue ' + fmt(Math.floor((nF - t0) / 1000)) + ' since ' + (c.time ? ktime(c.time) : 'end of day') + ' · tracks again tomorrow' : '';
     }
-    dd.textContent = (rem < 0 && dayN ? '−' : '') + dayN + (dayN === 1 ? ' day' : ' days'); tmr.style.display = '';
+    if (rem >= 0 && calL > 7) kSetDays(dd, kSpan(dF, d0)); else dd.textContent = (rem < 0 && dayN ? '−' : '') + dayN + (dayN === 1 ? ' day' : ' days');
+    tmr.style.display = '';
     tmr.textContent = p2(Math.floor(cyc / 3600)) + ':' + p2(Math.floor(cyc % 3600 / 60)) + ':' + p2(cyc % 60);
     ov.textContent = rem < 0 ? 'overdue' : kdd(c) === dF ? 'due today' : !kdd(c) ? 'daily' : ''; ov.className = 'kov' + (rem < 0 ? ' bad' : '');
     if (wkOd) { ov.textContent = 'overdue'; ov.className = 'kov bad'; }
@@ -2841,9 +2868,9 @@ function miniTick() {
     const ref = kanRefs.find(z => z.c === m.c);
     if (ref) {
       if (m.dt) m.dt.textContent = ref.dt.textContent; if (m.pf) mnGrad(m.pf, ref.pf);
-      m.cl.textContent = [ref.dd.textContent, ref.tmr.style.display === 'none' ? '' : ref.tmr.textContent, ref.ov.textContent, ref.elp.textContent].filter(Boolean).join(' · ');
+      { const nodes = []; let sub = null; [ref.dd, ref.tmr.style.display === 'none' ? null : ref.tmr, ref.ov, ref.elp].filter(e => e && e.textContent).forEach((e, i) => { if (i) nodes.push(document.createTextNode(' · ')); kFlat(e).forEach(z => { if (z.nodeType === 1 && z.classList.contains('kdsm')) sub = z; else nodes.push(z); }); }); if (sub) nodes.push(sub); m.cl.replaceChildren(...nodes); }
       if (m.ip) { const on = ref.ip.box.style.display !== 'none'; m.ip.box.style.display = on ? '' : 'none'; if (on) { m.ip.f.style.width = ref.ip.f.style.width; mnGrad(m.ip.f, ref.ip.f); m.ip.t.textContent = '📅 ' + ref.ip.t.textContent; } }   // the interval bar and its percentage
-      m.items.forEach(x => { const y = ref.its.find(z => z.it === x.it); if (y) { x.rem.textContent = y.rem.textContent; x.f.style.width = y.f.style.width; mnGrad(x.f, y.f); } });
+      m.items.forEach(x => { const y = ref.its.find(z => z.it === x.it); if (y) { x.rem.replaceChildren(...kFlat(y.rem)); x.f.style.width = y.f.style.width; mnGrad(x.f, y.f); } });
     }
   }
 }
