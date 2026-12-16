@@ -1822,10 +1822,10 @@ function kGrad(el, ms, both) {   // ms set: pin this element's gradient to that 
 }
 const kitT = it => it.time || (it.date ? '23:59' : '');   // a due date on its own counts down to the end of that day
 const kdayWord = d => d + (d === 1 ? ' day' : ' days');
-/* days left, in the biggest calendar unit that fits: up to 7 days stay days, more than that is weeks, a whole calendar month (28 to 31 days, whatever that month holds) is months, and a whole year (365 or 366 days) is years. The exact days are kept beside it in small grey italics */
+/* days left, in the biggest calendar unit that fits, the moment it is reached: under 7 days stay days, 7 days or more is weeks, a whole calendar month (28 to 31 days, whatever that month holds) is months, and a whole year (365 or 366 days) is years. The exact days are kept beside it in small grey italics */
 const kAddMo = (ds, m) => { const [y, mo, da] = ds.split('-').map(Number), t = y * 12 + (mo - 1) + m, ny = Math.floor(t / 12), nm = t % 12, last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate(); return ny + '-' + p2(nm + 1) + '-' + p2(Math.min(da, last)); };
 function kSpan(from, to) {
-  const days = kdiff(from, to); if (days <= 7) return { n: days, u: 'day', days };
+  const days = kdiff(from, to); if (days < 7) return { n: days, u: 'day', days };   // a unit shows the moment it is reached: 7 days is already 1 week
   const f = from.split('-').map(Number), t = to.split('-').map(Number);
   let mo = (t[0] - f[0]) * 12 + (t[1] - f[1]); while (mo > 0 && kAddMo(from, mo) > to) mo--;   // whole calendar months from the first date to the second
   if (mo >= 12) return { n: Math.floor(mo / 12), u: 'year', days };
@@ -2049,7 +2049,10 @@ function kTalSync(c, n) {   // an item whose tally has reached its goal checks i
 function kElapsedTxt(c) {   // the optional lines: days since a Done card's due date, days since an interval card's start date
   const t = kdayStr(Date.now()), out = [], dn = n => n + ' day' + (n === 1 ? '' : 's');
   if (kan.dsd && c.cat === 'done') { const d = kdd(c, Date.now()); if (d) { const n = kdiff(d, t); out.push(n > 0 ? ['⏳ ' + dn(n) + ' since the due date'] : n === 0 ? ['⏳ The due date is today'] : ['⏳ Due in ', ...kLeftNodes(t, d)]); } }
-  if (kan.iss && kmode(c) === 'interval' && c.start) { const n = kdiff(c.start, t); out.push(n > 0 ? ['▶ ' + dn(n) + ' since the start date (Day ' + (n + 1) + ')'] : n === 0 ? ['▶ Started today (Day 1)'] : ['▶ Starts in ', ...kLeftNodes(t, c.start)]); }
+  if (kan.iss && kmode(c) === 'interval' && c.start) {
+    const n = kdiff(c.start, t), s = n > 0 ? kSpan(c.start, t) : null;   // since the start date: weeks / months / years like the days left, with the exact days in small grey italics under the line
+    out.push(n > 0 ? (s.u === 'day' ? ['▶ ' + dn(n) + ' since the start date (Day ' + (n + 1) + ')'] : ['▶ ' + kSpanTxt(s) + ' since the start date (Day ' + (n + 1) + ')', h('span', 'kdsm', ' ' + kdayWord(s.days))]) : n === 0 ? ['▶ Started today (Day 1)'] : ['▶ Starts in ', ...kLeftNodes(t, c.start)]);
+  }
   return out;
 }
 function kCard(c) {
@@ -2334,7 +2337,7 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
       dayN = calL; cyc = Math.max(0, Math.floor((tn - nF) / 1000));
       elp.textContent = nF >= t0 ? 'overdue ' + fmt(Math.floor((nF - t0) / 1000)) + ' since ' + (c.time ? ktime(c.time) : 'end of day') + ' · tracks again tomorrow' : '';
     }
-    if (rem >= 0 && calL > 7) kSetDays(dd, kSpan(dF, d0)); else dd.textContent = (rem < 0 && dayN ? '−' : '') + dayN + (dayN === 1 ? ' day' : ' days');
+    if (rem >= 0 && calL >= 7) kSetDays(dd, kSpan(dF, d0)); else dd.textContent = (rem < 0 && dayN ? '−' : '') + dayN + (dayN === 1 ? ' day' : ' days');
     tmr.style.display = '';
     tmr.textContent = p2(Math.floor(cyc / 3600)) + ':' + p2(Math.floor(cyc % 3600 / 60)) + ':' + p2(cyc % 60);
     ov.textContent = rem < 0 ? 'overdue' : kdd(c) === dF ? 'due today' : !kdd(c) ? 'daily' : ''; ov.className = 'kov' + (rem < 0 ? ' bad' : '');
