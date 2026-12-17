@@ -1127,6 +1127,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 
 .mini{display:none;position:relative;flex:none}
 .shell.mini>.hd,.shell.mini>.wrap{display:none}
+.shell.mini>.kbanbox{display:none!important}   /* the Kanban reminder banners stay out of the small window: it is exactly one card (they come back with the full window) */
 .shell.mini>.mini{display:block}
 .shell.mini{box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
 .mnbody{padding:10px 12px 10px;cursor:pointer;position:relative}
@@ -1768,7 +1769,7 @@ const KTAGS = [["🏠 Home", ["🧹 Cleaning", "🧺 Laundry", "🍽️ Dishes",
 const KD = /^\d{4}-\d{2}-\d{2}$/, KT = /^\d{2}:\d{2}$/, kok = (s, re) => typeof s === 'string' && re.test(s);
 const kdayStr = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.find(x => x.type === t).value; return g('year') + '-' + p2(g('month')) + '-' + p2(g('day')); };
 const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || '').slice(0, 120), descs: (() => { const a = (Array.isArray(c.descs) ? c.descs : c.desc ? [{ text: c.desc }] : []).filter(d => d && String(d.text || '').trim()).slice(0, 30).map(d => { const mk = +d.made || Date.now(); return { id: String(d.id || kid()), text: String(d.text).slice(0, 20000), made: mk, edited: Math.max(mk, +d.edited || mk), pin: !!d.pin }; }); let seen = false; a.forEach(d => { if (d.pin) { if (seen) d.pin = false; seen = true; } }); return a; })(), cap: String(c.cap || '').slice(0, 160), cat: KCATS.some(k => k.id === c.cat) ? c.cat : 'backlog', due: kok(c.due, KD) ? c.due : '', time: kok(c.time, KT) ? c.time : '', assigned: kok(c.assigned, KD) ? c.assigned : kdayStr(Date.now()),
-  mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', dn: (Array.isArray(c.dn) ? c.dn.filter(s => typeof s === 'string').slice(0, 200) : undefined), auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), emo: typeof c.emo === 'string' ? c.emo.trim().slice(0, 8) : '', g1: /^#[0-9a-f]{6}$/i.test(c.g1) ? c.g1 : '', g2: /^#[0-9a-f]{6}$/i.test(c.g2) ? c.g2 : '', ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, rec: kRecClean(c.rec), cyd: kok(c.cyd, KD) ? c.cyd : '', per: Math.max(0, Math.min(3650, Math.floor(+c.per) || 0)), dl: kok(c.dl, KD) ? c.dl : '', rnew: !!c.rnew, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
+  mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, wk: c.wk ? true : undefined, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', dn: (Array.isArray(c.dn) ? c.dn.filter(s => typeof s === 'string').slice(0, 200) : undefined), auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), emo: typeof c.emo === 'string' ? c.emo.trim().slice(0, 8) : '', g1: /^#[0-9a-f]{6}$/i.test(c.g1) ? c.g1 : '', g2: /^#[0-9a-f]{6}$/i.test(c.g2) ? c.g2 : '', ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, rec: kRecClean(c.rec), cyd: kok(c.cyd, KD) ? c.cyd : '', per: Math.max(0, Math.min(3650, Math.floor(+c.per) || 0)), dl: kok(c.dl, KD) ? c.dl : '', rnew: !!c.rnew, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
   items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0), tal: kTalClean(i.tal) })) });
 const kArchClean = a => (Array.isArray(a) ? a : []).filter(x => x && x.id).slice(0, 200).map(x => ({ id: String(x.id), name: String(x.name || 'Album').slice(0, 60), cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && c.id).map(kclean), at: Math.max(0, +x.at || 0) }));
 let kan = { cards: [], inc: false, rem: false, side: 'time', sp: {}, dsd: false, iss: false, arch: [] };   // dsd / iss: show the days since the due date (Done cards) / since the start date (interval cards); arch: the archive's albums   // sp: the saved progress-bar spans of Kanban times on the Time until side, kept with the cards
@@ -1834,9 +1835,9 @@ function kSpan(from, to) {
 }
 const kSpanTxt = s => s.n + ' ' + s.u + (s.n === 1 ? '' : 's');
 const kLeftNodes = (from, to) => { const s = kSpan(from, to); return s.u === 'day' ? [kdayWord(s.n)] : [kSpanTxt(s), h('span', 'kdsm', ' ' + kdayWord(s.days))]; };   // the words (and, for weeks / months / years, the small grey day count)
-function kSetDays(el, s) {   // the big counter on a card; only rebuilt when the number changes, because it is called every second
-  const key = s.u + s.n + '|' + s.days; if (el._ks === key && el.childNodes.length === 2) return;
-  el._ks = key; el.replaceChildren(kSpanTxt(s), h('span', 'kdsm', ' ' + kdayWord(s.days)));
+function kSetDays(el, s, sign) {   // the big counter on a card; only rebuilt when the number changes, because it is called every second. sign: '−' for days past the due date
+  sign = sign || ''; const key = sign + s.u + s.n + '|' + s.days; if (el._ks === key && el.childNodes.length === 2) return;
+  el._ks = key; el.replaceChildren(sign + kSpanTxt(s), h('span', 'kdsm', ' ' + kdayWord(s.days)));
 }
 const kFlat = el => { const out = []; const walk = n => { if (n.nodeType === 3) out.push(document.createTextNode(n.textContent)); else if (n.nodeType === 1) { if (n.classList.contains('kdsm')) out.push(n.cloneNode(true)); else n.childNodes.forEach(walk); } }; el.childNodes.forEach(walk); return out; };   // a copy of a counter for the small window / full screen: plain text, but the grey day count keeps its look
 const kPills = it => [h('span', 'kitp', it.time ? '⏰ ' + ktime(it.time) : '⏰ end of day'), ...(it.date ? [h('span', 'kitp', '📅 ' + kdatew(it.date))] : [])];   // the due time and due date pills of a checklist item
@@ -1847,8 +1848,8 @@ function kitUpd(x, n, dk) {   // one checklist item: the day countdown (when it 
   const t = kitT(it), due = zonedMs(dd, t), st = zonedMs(dd, '00:00'), day = [], tm = []; let sub = null;
   if (it.date) {   // the day countdown stays plain until the due date has passed. Checked off in time it is green, checked off late it is orange, still open and late it is red
     const dueMs = zonedMs(it.date, t), over = nn >= dueMs, late = Math.max(0, kdiff(it.date, dd))   /* whole calendar days past the due date */, left = kdiff(dd, it.date);
-    const txt = over ? 'overdue' + (late > 0 ? ' −' + kdayWord(late) : '') : left <= 0 ? 'due today' : null, sp = txt == null ? kSpan(dd, it.date) : null, nodes = txt != null ? [txt] : [(sp.u === 'day' ? kdayWord(sp.n) : kSpanTxt(sp)) + ' left'];
-    if (sp && sp.u !== 'day') sub = h('span', 'kdsm', kdayWord(sp.days));
+    const lsp = over && late >= 7 ? kSpan(it.date, dd) : null, txt = over ? 'overdue' + (late > 0 ? ' −' + (lsp && lsp.u !== 'day' ? kSpanTxt(lsp) : kdayWord(late)) : '') : left <= 0 ? 'due today' : null, sp = txt == null ? kSpan(dd, it.date) : null, nodes = txt != null ? [txt] : [(sp.u === 'day' ? kdayWord(sp.n) : kSpanTxt(sp)) + ' left'];
+    if (sp && sp.u !== 'day') sub = h('span', 'kdsm', kdayWord(sp.days)); else if (lsp && lsp.u !== 'day') sub = h('span', 'kdsm', kdayWord(lsp.days));
     const cls = it.done ? (over ? 'kodue kodone' : 'kogood') : over ? 'kodue' : '';
     day.push(...(cls ? [h('span', cls, null, ...nodes)] : nodes));
   }
@@ -1946,8 +1947,13 @@ const knext = (c, n) => { const td = kdayStr(n); let ms = zonedMs(td, c.time); i
 const kdtText = c => {   // the small line under a card's title
   const m = kmode(c), rp = c.rep ? ' · 🔁 repeats' : '', at = c.time ? ktime(c.time) : 'end of day';
   if (m === 'weekly') return (c.days && c.days.length ? 'Every ' + c.days.map(d => KDOW[d]).join(', ') + ' · ' + at + ' · ' + (c.days.includes(kdow(kdayStr(Date.now()))) ? 'today is a due day' : 'next ' + kdatew(kwNext(c))) : 'Pick the days of the week') + (c.free === kdayStr(Date.now()) ? ' · ✋ placed by you today' : ' · 🧭 auto-organized');
-  if (m === 'interval') return (c.start && c.end ? kdatew(c.start) + ' → ' + kdatew(c.end) + ' · ' + at : 'Set the start and end dates') + (c.rep ? ' · 🔁 cycle ' + (c.cycle || 1) : '');
-  if (m === 'none') return 'No due date · running since ' + kdate(c.assigned) + (c.time ? ' · due daily at ' + ktime(c.time) : '') + rp;
+  if (m === 'interval') {
+    const td = kdayStr(Date.now()), ok = c.start && c.end, nx = c.wk && ok && c.days && c.days.length ? kwNext(c) : '';
+    return (ok ? kdatew(c.start) + ' → ' + kdatew(c.end) + ' · ' + at : 'Set the start and end dates')
+      + (c.wk ? ' · 🔔 ' + (c.days && c.days.length ? 'Remind ' + c.days.map(d => KDOW[d]).join(', ') + (ok ? ' · ' + (kDueDay(c, td) ? 'today is a reminder day' : nx ? 'next ' + kdatew(nx) : 'no more reminders') + (c.free === td ? ' · ✋ placed by you today' : ' · 🧭 auto-organized') : '') : 'Pick the reminder days') : '')
+      + (c.rep ? ' · 🔁 cycle ' + (c.cycle || 1) : '');
+  }
+  if (m === 'none') return 'No due date · running since ' + kdatew(c.assigned) + (c.time ? ' · due daily at ' + ktime(c.time) : '') + rp;
   return (c.due ? kdatew(c.due) + ' · ' + at : c.time ? 'No due date · every day at ' + ktime(c.time) : 'No due date') + rp;
 };
 const kwarn = c => c.cat !== 'done' && c.assigned && c.assigned.slice(0, 7) < kdayStr(Date.now()).slice(0, 7);   // assigned in an earlier month than this one
@@ -2048,7 +2054,7 @@ function kTalSync(c, n) {   // an item whose tally has reached its goal checks i
 }
 function kElapsedTxt(c) {   // the optional lines: days since a Done card's due date, days since an interval card's start date
   const t = kdayStr(Date.now()), out = [], dn = n => n + ' day' + (n === 1 ? '' : 's');
-  if (kan.dsd && c.cat === 'done') { const d = kdd(c, Date.now()); if (d) { const n = kdiff(d, t); out.push(n > 0 ? ['⏳ ' + dn(n) + ' since the due date'] : n === 0 ? ['⏳ The due date is today'] : ['⏳ Due in ', ...kLeftNodes(t, d)]); } }
+  if (kan.dsd && c.cat === 'done') { const d = kdd(c, Date.now()); if (d) { const n = kdiff(d, t); const s = n > 0 ? kSpan(d, t) : null; out.push(n > 0 ? (s.u === 'day' ? ['⏳ ' + dn(n) + ' since the due date'] : ['⏳ ' + kSpanTxt(s) + ' since the due date', h('span', 'kdsm', ' ' + kdayWord(s.days))]) : n === 0 ? ['⏳ The due date is today'] : ['⏳ Due in ', ...kLeftNodes(t, d)]); } }
   if (kan.iss && kmode(c) === 'interval' && c.start) {
     const n = kdiff(c.start, t), s = n > 0 ? kSpan(c.start, t) : null;   // since the start date: weeks / months / years like the days left, with the exact days in small grey italics under the line
     out.push(n > 0 ? (s.u === 'day' ? ['▶ ' + dn(n) + ' since the start date (Day ' + (n + 1) + ')'] : ['▶ ' + kSpanTxt(s) + ' since the start date (Day ' + (n + 1) + ')', h('span', 'kdsm', ' ' + kdayWord(s.days))]) : n === 0 ? ['▶ Started today (Day 1)'] : ['▶ Starts in ', ...kLeftNodes(t, c.start)]);
@@ -2262,10 +2268,19 @@ function kToggleDone(id) { const c = kan.cards.find(z => z.id === id); if (!c) r
 // ---- weekly cards: no due date, but due on certain days of the week. Proactive on those days, Done on every other day.
 const KDOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const kdow = ds => new Date(kdn(ds)).getUTCDay();
-function kwNext(c, n) {   // the next due day (today counts until its due time has passed)
+const kWkOn = c => kmode(c) === 'weekly' || (kmode(c) === 'interval' && !!c.wk);   // a card with reminder days: a due-by-day card, or an interval card with its reminder switch on
+function kDueDay(c, ds) {   // is this day one of the card's due / reminder days? Due-by-day: each picked weekday. Interval: a picked weekday inside the interval, and always the interval's end date
+  if (!(c.days && c.days.length)) return false;
+  if (kmode(c) !== 'interval') return c.days.includes(kdow(ds));
+  return !!(c.start && c.end) && ds >= c.start && ds <= c.end && (c.days.includes(kdow(ds)) || ds === c.end);
+}
+function kUnpark(c) { if (c.park && c.cat === 'done') c.cat = c.pcat && c.pcat !== 'done' ? c.pcat : 'backlog'; c.park = false; c.free = ''; c.fz = 0; }   // the reminder days are switched off: a card parked in Done comes back to where it was
+function kwNext(c, n) {   // the next due day (today counts until its due time has passed); an interval card's reminder days stay inside its interval and its end date always counts
   const ds = c.days || []; if (!ds.length) return '';
-  const now = n == null ? Date.now() : n, td = kdayStr(now), endT = c.time || '23:59';
-  for (let i = 0; i < 8; i++) { const d = kaddDays(td, i); if (ds.includes(kdow(d)) && (i > 0 || zonedMs(d, endT) > now)) return d; }
+  const now = n == null ? Date.now() : n, td = kdayStr(now), endT = c.time || '23:59', iv = kmode(c) === 'interval';
+  if (iv && !(c.start && c.end)) return '';
+  const base = iv && c.start > td ? c.start : td;
+  for (let i = 0; i < 8; i++) { const d = kaddDays(base, i); if (iv && d > c.end) break; if (kDueDay(c, d) && (d > td || zonedMs(d, endT) > now)) return d; }
   return '';
 }
 function kWkOver(c, n) {   // a due-by-day card whose due day is today, with its due time gone by and the card not finished: that due moment, else 0
@@ -2273,28 +2288,35 @@ function kWkOver(c, n) {   // a due-by-day card whose due day is today, with its
   const td = kdayStr(n); if (!c.days.includes(kdow(td))) return 0;
   const t = zonedMs(td, c.time || '23:59'); return n >= t ? t : 0;
 }
-function kMoved(c) { c.park = false; if (kmode(c) === 'weekly') c.free = kdayStr(Date.now()); }   // you moved it yourself: the card stays put until the day ends (or until you switch auto-organize back on)
+function kMoved(c) { c.park = false; if (kWkOn(c)) c.free = kdayStr(Date.now()); }   // you moved it yourself: the card stays put until the day ends (or until you switch auto-organize back on)
 function kWkFresh(c, n) {   // a due-by-day card is active again: every checklist box is unchecked. The tallies are left exactly as they are, unless Repeating card is switched on: then they start over too
   c.items.forEach(i => { const t = i.tal; if (t) { if (c.rep) { t.n = 0; t.last = ''; t.fin = false; t.man = false; t.td = ''; t.tn = 0; if (t.k === 'auto') t.from = ''; } else if (t.k !== 'auto' && !t.fin && !t.man && kTalN(i, c, n) >= t.goal) t.fin = true; } i.done = false; i.dat = 0; });   /* (without Repeating, a tally already at its goal will not tick the box again by itself) */
   c.auto = []; c.dn = undefined;
 }
 function kOrganize(c, n, force) {   // returns true when something changed
-  if (kmode(c) !== 'weekly' || !(c.days && c.days.length)) return false;
+  if (!kWkOn(c) || !(c.days && c.days.length)) return false;
+  const iv = kmode(c) === 'interval'; if (iv && !(c.start && c.end)) return false;
   const td = kdayStr(n); if (c.free === td) return false;   // placed by you today: left alone until the day ends
-  const due = c.days.includes(kdow(td)), target = due ? 'proactive' : 'done', newDay = c.wd !== td && !force;
+  if (iv && c.cat === 'done' && !c.park) return false;   // an interval card you finished stays finished (its checklist is never reset by the days)
+  if (iv && td > c.end) {   // the interval is over: a card parked in Done on a day it was not due comes back, and it is left where it is from then on
+    let ch = c.wd !== td; c.wd = td;
+    if (c.cat === 'done' && c.park) { c.park = false; c.cat = c.pcat && c.pcat !== 'done' ? c.pcat : 'proactive'; c.fz = 0; ch = true; }
+    return ch;
+  }
+  const due = kDueDay(c, td), target = due ? 'proactive' : 'done', newDay = c.wd !== td && !force;
   let ch = c.wd !== td; c.wd = td;
-  if (newDay && due && c.items.some(i => i.done)) { kWkFresh(c, n); c.fz = 0; c.rst = td; ch = true; }   // every due day starts with a fresh checklist
-  if (newDay && !due && c.cat === 'done' && !c.park) { c.park = true; c.fz = 0; ch = true; }   // a card finished on its due day stops being frozen once the day is over
+  if (!iv && newDay && due && c.items.some(i => i.done)) { kWkFresh(c, n); c.fz = 0; c.rst = td; ch = true; }   // every due day starts with a fresh checklist (an interval card keeps its progress)
+  if (!iv && newDay && !due && c.cat === 'done' && !c.park) { c.park = true; c.fz = 0; ch = true; }   // a card finished on its due day stops being frozen once the day is over
   if (c.cat !== target) {
     if (target === 'done') { c.pcat = c.cat; c.park = true; }
-    else { c.park = false; if (c.items.some(i => i.done)) kWkFresh(c, n); }
+    else { c.park = false; if (!iv && c.items.some(i => i.done)) kWkFresh(c, n); }
     c.cat = target; c.fz = 0; ch = true;
   }
   return ch;
 }
 function kOver(c, n, dd, tmr, ov) {   // no due date: it counts as overdue since the card was made, so the elapsed time counts up
   const a = Math.max(0, n - kam(c)), d0 = Math.floor(a / 864e5), s = Math.floor(a % 864e5 / 1000);
-  dd.textContent = d0 + (d0 === 1 ? ' day' : ' days'); tmr.style.display = ''; tmr.textContent = p2(Math.floor(s / 3600)) + ':' + p2(Math.floor(s % 3600 / 60)) + ':' + p2(s % 60); ov.textContent = 'overdue'; ov.className = 'kov bad';
+  const sp = d0 >= 7 ? kSpan(c.rst || c.assigned, kdayStr(n)) : null; if (sp && sp.u !== 'day') kSetDays(dd, sp); else dd.textContent = d0 + (d0 === 1 ? ' day' : ' days'); tmr.style.display = ''; tmr.textContent = p2(Math.floor(s / 3600)) + ':' + p2(Math.floor(s % 3600 / 60)) + ':' + p2(s % 60); ov.textContent = 'overdue'; ov.className = 'kov bad';
 }
 function kanTick(n, force) {   // the days-left counters and their small 24-hour cycle timers
   if (!force && n - kanLast < 1000) return; kanLast = n;
@@ -2337,7 +2359,7 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
       dayN = calL; cyc = Math.max(0, Math.floor((tn - nF) / 1000));
       elp.textContent = nF >= t0 ? 'overdue ' + fmt(Math.floor((nF - t0) / 1000)) + ' since ' + (c.time ? ktime(c.time) : 'end of day') + ' · tracks again tomorrow' : '';
     }
-    if (rem >= 0 && calL >= 7) kSetDays(dd, kSpan(dF, d0)); else dd.textContent = (rem < 0 && dayN ? '−' : '') + dayN + (dayN === 1 ? ' day' : ' days');
+    if (rem >= 0 && calL >= 7) kSetDays(dd, kSpan(dF, d0)); else if (rem < 0 && d0 && days >= 7) kSetDays(dd, kSpan(d0, dF), '−'); else dd.textContent = (rem < 0 && dayN ? '−' : '') + dayN + (dayN === 1 ? ' day' : ' days');
     tmr.style.display = '';
     tmr.textContent = p2(Math.floor(cyc / 3600)) + ':' + p2(Math.floor(cyc % 3600 / 60)) + ':' + p2(cyc % 60);
     ov.textContent = rem < 0 ? 'overdue' : kdd(c) === dF ? 'due today' : !kdd(c) ? 'daily' : ''; ov.className = 'kov' + (rem < 0 ? ' bad' : '');
@@ -2377,7 +2399,11 @@ function openKan(id) {
   nC1.oninput = () => { c.g1 = nC1.value; nSv(); }; nC2.oninput = () => { c.g2 = nC2.value; nSv(); };
   nRs.type = 'button'; nRs.onclick = () => { c.emo = ''; c.g1 = ''; c.g2 = ''; nEm.value = kbanDef; nC1.value = '#ffd84d'; nC2.value = '#ff7a3d'; nSv(); };
   const fNote = h('div', 'kfld', null, h('span', null, 'Top notification on its due days (emoji and outline gradient)'), h('div', 'knfld', null, nEm, nC1, nC2, nRs)); fNote.style.gridColumn = '1 / -1';
-  const daysRow = h('div', 'ktgb'), fDays = h('div', 'kfld', null, h('span', null, 'Due on these days'), daysRow); fDays.style.gridColumn = '1 / -1';
+  const daysRow = h('div', 'ktgb'), dLab = h('span', null, 'Due on these days'), fDays = h('div', 'kfld', null, dLab, daysRow); fDays.style.gridColumn = '1 / -1';
+  // interval cards: the same reminder days as a due-by-day card (top notification, auto-organize), inside the interval
+  const wkSw = mkSw('🔔 Remind me on certain days of the week (like a due-by-day card)', true), wkNote = h('p', 'knote', 'On the days you pick (and always on the end date) the card shows the top notification and moves to Proactive; on the other days it waits in Done. Its checklist is never reset: the progress carries across the whole interval.'), wkRow = h('div', null, null, wkSw.lab, wkNote); wkRow.style.gridColumn = '1 / -1';
+  setSw(wkSw.i, c.wk); kTip(wkSw.lab, 'An interval card can remind you on certain days of the week, like a due-by-day card: the top notification appears on those days (and on the end date), and with auto-organize the card is Proactive on them and parked in Done on the other days. Unlike a due-by-day card, its checklist keeps its progress for the whole interval.');
+  wkSw.i.onchange = () => { const on = wkSw.i.checked; wkSw.i.setAttribute('aria-checked', String(on)); kPopSync(() => { c.wk = on ? true : undefined; if (on) { c.free = ''; kOrganize(c, Date.now(), true); } else kUnpark(c); }, false); };
   function renderDays() {
     daysRow.replaceChildren(...KDOW.map((nm, d) => {
       const on = (c.days || []).includes(d), b = h('button', 'kpick' + (on ? ' on' : ''), nm); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
@@ -2403,8 +2429,8 @@ function openKan(id) {
   const repSw = mkSw('🔁 Repeating card', true); setSw(repSw.i, c.rep); kTip(repSw.lab, REP_TIP);
   const repNote = h('p', 'knote', 'With a deadline, a repeating card starts over at the deadline (checklist and tallies reset). Overdue, it waits with a golden glow until it is finished or you start the next cycle. It never shows the ⚠ warning; when it was made in an earlier month you get a friendly reminder instead.');
   repSw.i.onchange = () => { c.rep = repSw.i.checked; if (!c.rep && c.ro) { if (!c.cyd) { c.start = c.ro.s; c.end = c.ro.e; c.cycle = c.ro.y; si.value = c.start; ei.value = c.end; } c.ro = null; }   /* once a cycle has been run on purpose, switching off keeps the dates it moved to: the old, expired ones are not brought back */ repSw.i.setAttribute('aria-checked', String(c.rep)); sync(); };
-  function showMode() { const m = kmode(c); tnote.style.display = (m === 'date' && !c.due) || m === 'none' || m === 'weekly' ? '' : 'none'; tnote.textContent = m === 'none' ? 'Optional: due every day at this time, beside the running timer' : m === 'weekly' ? 'Optional: due at this time on those days' : 'No due date: repeats every day'; fDue.style.display = m === 'date' ? '' : 'none'; fStart.style.display = fEnd.style.display = qk.style.display = m === 'interval' ? '' : 'none'; fDays.style.display = aoRow.style.display = fNote.style.display = m === 'weekly' ? '' : 'none'; if (m === 'weekly') renderDays(); fTime.style.display = ''; tlab.textContent = m === 'interval' ? 'Ends at (time)' : 'Due time'; mSel.value = m; }
-  mSel.onchange = () => { const pm0 = kmode(c); c.mode = mSel.value; if (c.mode === 'interval') { if (pm0 === 'date' && c.due) { c.end = c.due; if (!c.start || c.start > c.end) { const t = kdayStr(Date.now()); c.start = t <= c.end ? t : c.end; } c.ro = null; } if (!c.start) c.start = kdayStr(Date.now()); if (!c.end) c.end = kaddDays(c.start, 6); si.value = c.start; ei.value = c.end; } else if (c.mode === 'date' && pm0 === 'interval' && c.end) { c.due = c.end; di.value = c.due; }   /* the due date and the interval's end date follow each other when you switch between the two */ if (c.mode !== 'weekly') { c.park = false; c.free = ''; } showMode(); if (c.mode === 'weekly') kPopSync(() => { c.free = ''; kOrganize(c, Date.now(), true); }, false); else sync(); };
+  function showMode() { const m = kmode(c); tnote.style.display = (m === 'date' && !c.due) || m === 'none' || m === 'weekly' ? '' : 'none'; tnote.textContent = m === 'none' ? 'Optional: due every day at this time, beside the running timer' : m === 'weekly' ? 'Optional: due at this time on those days' : 'No due date: repeats every day'; fDue.style.display = m === 'date' ? '' : 'none'; fStart.style.display = fEnd.style.display = qk.style.display = m === 'interval' ? '' : 'none'; wkRow.style.display = m === 'interval' ? '' : 'none'; wkNote.style.display = m === 'interval' && c.wk ? '' : 'none'; setSw(wkSw.i, c.wk); dLab.textContent = m === 'weekly' ? 'Due on these days' : 'Remind on these days'; fDays.style.display = aoRow.style.display = fNote.style.display = kWkOn(c) ? '' : 'none'; if (kWkOn(c)) renderDays(); fTime.style.display = ''; tlab.textContent = m === 'interval' ? (c.wk ? 'Ends at (time), also the reminder time' : 'Ends at (time)') : 'Due time'; mSel.value = m; }
+  mSel.onchange = () => { const pm0 = kmode(c); c.mode = mSel.value; if (c.mode === 'interval') { if (pm0 === 'date' && c.due) { c.end = c.due; if (!c.start || c.start > c.end) { const t = kdayStr(Date.now()); c.start = t <= c.end ? t : c.end; } c.ro = null; } if (!c.start) c.start = kdayStr(Date.now()); if (!c.end) c.end = kaddDays(c.start, 6); si.value = c.start; ei.value = c.end; } else if (c.mode === 'date' && pm0 === 'interval' && c.end) { c.due = c.end; di.value = c.due; }   /* the due date and the interval's end date follow each other when you switch between the two */ if (pm0 === 'interval' && c.wk && c.mode !== 'interval') kUnpark(c); if (c.mode !== 'weekly' && !(c.mode === 'interval' && c.wk)) { c.park = false; c.free = ''; } showMode(); if (kWkOn(c)) kPopSync(() => { c.free = ''; kOrganize(c, Date.now(), true); }, false); else sync(); };
   // tags: a big bank grouped by area of life, with search; a card keeps up to 8
   const openG = new Set(), tagSel = h('div', 'ktags'), tagQ = h('input', 'kin'), tagList = h('div', 'ktaglist'), tagCnt = h('span', 'ksub');
   tagQ.type = 'search'; tagQ.placeholder = 'Search tags (e.g. dog, budget, garden)…'; tagQ.setAttribute('aria-label', 'Search tags');
@@ -2569,7 +2595,7 @@ function openKan(id) {
   yes.onclick = () => { kDel.push({ c, cat: c.cat, idx: Math.max(0, kSortD(c.cat).indexOf(c)) }); kan.cards = kan.cards.filter(z => z !== c); closeKan(); sync(); };
   const ab = h('button', 'kclose karchb', '🗃'); ab.type = 'button'; ab.title = 'Put this card in an archive album'; ab.setAttribute('aria-label', 'Archive this card'); ab.setAttribute('aria-expanded', 'false'); const apk = kArchPicker(c); apk.style.display = 'none'; ab.onclick = () => { const on = apk.style.display === 'none'; apk.style.display = on ? '' : 'none'; ab.setAttribute('aria-expanded', String(on)); };
   const recSlot = h('div', 'krecslot'), mSkip = kRepSkipUI(c);
-  pan.append(h('div', 'kphd', null, kLive(ti), ab, xb), apk, kLive(ci), h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, fDays, fNote, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), mSkip, aoRow, qk, repSw.lab, repNote,
+  pan.append(h('div', 'kphd', null, kLive(ti), ab, xb), apk, kLive(ci), h('div', 'kgrid', null, fld('Category', sel), fld('Deadline', mSel), fDue, fStart, fEnd, wkRow, fDays, fNote, fTime, fld('Assigned', ai)), h('div', 'kq', null, doneBtn, autoBtn), mSkip, aoRow, qk, repSw.lab, repNote,
     tuSw.lab, remSw.lab, h('div', 'kchead', null, h('span', null, '🏷 Tags'), tagCnt), tagSel, tagDD, recSlot, h('div', 'kchead', null, h('span', null, '☑ Checklist'), psub), h('div', 'kpr', null, ptxt, pseg), list, kundo, addWrap, kDescEditor(c), del, conf);
   renderList(); renderTags(); showMode(); showAuto();
   const recUpd = () => { const r = kRecRow(c); recSlot.replaceChildren(...(r ? [r] : [])); };
@@ -2687,7 +2713,7 @@ function kbanMake(c) {
 }
 function kbanUpd(n) {
   const td = kdayStr(n), dow = kdow(td); if (kbanX.d !== td) kbanX = { d: td, ids: [] };
-  const due = kan.cards.filter(c => kmode(c) === 'weekly' && c.days && c.days.includes(dow) && c.cat !== 'done' && !kbanX.ids.includes(c.id));
+  const due = kan.cards.filter(c => kWkOn(c) && kDueDay(c, td) && c.cat !== 'done' && !kbanX.ids.includes(c.id));
   const sig = td + '|' + due.map(c => [c.id, c.title, c.time, c.emo || '', c.g1 || '', c.g2 || ''].join('~')).join('|') + '|' + kbanDef;
   if (kbanSig !== sig) { kbanSig = sig; kbanBox.replaceChildren(...due.map(kbanMake)); kbanBox.style.display = due.length ? '' : 'none'; }
 }
