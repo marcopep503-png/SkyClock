@@ -961,6 +961,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .kov{font-size:10.5px;font-weight:700;color:#14173a;opacity:.8}
 .kov.bad{color:#b3122a;opacity:1}
 .kdt{font-size:11px;color:#14173a;opacity:.75;margin-top:2px}
+.kdutm{text-decoration:underline;text-underline-offset:2px}   /* the due time ("Ends at" / "Due time") on a card's small line */
 .kel{font-size:11px;font-weight:700;color:#14173a;opacity:.8;margin-top:2px;white-space:pre-line}
 .kbar{position:relative}
 .ksegw{display:block;flex:1;min-width:0}
@@ -1956,6 +1957,7 @@ const kdtText = c => {   // the small line under a card's title
   if (m === 'none') return 'No due date · running since ' + kdatew(c.assigned) + (c.time ? ' · due daily at ' + ktime(c.time) : '') + rp;
   return (c.due ? kdatew(c.due) + ' · ' + at : c.time ? 'No due date · every day at ' + ktime(c.time) : 'No due date') + rp;
 };
+const kdtNodes = (c, extra) => { const s = kdtText(c) + (extra || ''), t = c.time ? ktime(c.time) : 'end of day', i = s.indexOf(t); return i < 0 ? [s] : [s.slice(0, i), h('span', 'kdutm', t), s.slice(i + t.length)]; };   // the small line, with the due time underlined for visibility
 const kwarn = c => c.cat !== 'done' && c.assigned && c.assigned.slice(0, 7) < kdayStr(Date.now()).slice(0, 7);   // assigned in an earlier month than this one
 
 // card and checklist times become extra slots in the Time until list (only while that option is on)
@@ -2065,7 +2067,7 @@ function kCard(c) {
   kTalFix(c);
   const box = h('div', 'kcard'); box.dataset.kid = c.id; box.style.setProperty('--kc', kcat(c.cat).color); box.tabIndex = 0; box.setAttribute('role', 'button'); box.setAttribute('aria-label', 'Open card: ' + c.title);
   let pctF = null; const dd = h('span', 'kd'), tmr = h('span', 'kcy'), ov = h('span', 'kov'), elp = h('span', 'kov bad'), done = c.items.filter(i => i.done).length, pct = c.items.length ? Math.round(100 * done / c.items.length) : null;
-  const dt = h('div', 'kdt', kdtText(c)), ipf = h('div', 'kfill'), ipt = h('span'), ipb = h('div', 'kprog', null, h('div', 'kbar', null, ipf), ipt); ipb.style.display = 'none';
+  const dt = h('div', 'kdt', null, ...kdtNodes(c)), ipf = h('div', 'kfill'), ipt = h('span'), ipb = h('div', 'kprog', null, h('div', 'kbar', null, ipf), ipt); ipb.style.display = 'none';
   const nm = kanNo.get(c.id), kt = h('div', 'kt md'); const np = nm ? kpill(nm) : null; if (np) kPillLink(np, c.id); kt.replaceChildren(...(np ? [np] : []), ...mdParse(c.title || 'Untitled'));   // the card's # in its colour, then the title: the same number the Time until list shows
   const kel = kElapsedTxt(c); box.append(kt, ...(c.cap ? [mdSet(h('div', 'kcap md'), c.cap)] : []), h('div', 'kdue', null, dd, tmr, ov, elp), dt, ...(kel.length ? [h('div', 'kel', null, ...kel.map(l => h('div', null, null, ...l)))] : []), ipb);   // the title formatted, and the small caption under it
   if (pct != null) { const f = h('div', 'kfill'); pctF = f; f.style.width = pct + '%'; const kb0 = h('div', 'kbar', null, f); kb0.classList.toggle('kxh', c.cat === 'done' && done < c.items.length); const sg = kSegBar(kb0); sg.upd(c.items.length, done); box.append(h('div', 'kprog', null, sg, h('span', null, pct + '% · ' + done + '/' + c.items.length))); }
@@ -2339,7 +2341,7 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
     if (kRoll(c, n)) rolled = true;
     const nF = c.fz || n, dF = kdayStr(nF);
     kGrad(tmr, c.fz); kGrad(ov, c.fz); kGrad(ip.f, c.fz); kGrad(pf, c.fz);   // a completed card keeps the gradient of the moment it was completed   // a complete card shows its countdown as it was when it was completed
-    dt.textContent = kdtText(c) + (c.fz ? ' · ' + (c.cat === 'done' ? '✓ Done · frozen' : '☑ 100% · frozen') : ''); ip.box.style.display = 'none';
+    dt.replaceChildren(...kdtNodes(c, c.fz ? ' · ' + (c.cat === 'done' ? '✓ Done · frozen' : '☑ 100% · frozen') : '')); ip.box.style.display = 'none';
     const ms = kdue(c, nF);
     let el = '';   // due daily at a clock time with no due date: once today's time has passed, the elapsed time is added to the red text (the countdown to the next one keeps running)
     if (!kdd(c) && c.time && kmode(c) !== 'interval' && kmode(c) !== 'weekly') { const tm = zonedMs(dF, c.time); if (nF >= tm) el = 'overdue ' + fmt(Math.floor((nF - tm) / 1000)) + ' since ' + ktime(c.time); }
@@ -2811,7 +2813,7 @@ function miniRender() {
   const pt = h('span', 'mnpt', '☑ ' + (total ? pct + '% · ' + done + '/' + total + ' done' : 'no checklist items yet'));   // checklist: percentage and how many of the total
   const ipf = h('div', 'fill'), ipt = h('span', 'mnpt'), ipb = h('div', 'mnprog', null, h('div', 'bar', null, ipf), ipt); ipb.style.display = 'none';   // interval: shown only for a card with an interval due date
   miniRefs.ip = { box: ipb, f: ipf, t: ipt }; miniRefs.pf = pf;
-  const cl = h('div', 'mncl'), dtl = h('div', 'mncl', kdtText(c)), head = h('div', 'mnch', null, (() => { const e = h('div', 'mnct md'); e.replaceChildren(...(r.t.kno ? [kpill(r.t)] : []), ...mdParse(c.title || 'Untitled')); return e; })(), arr); head.style.setProperty('--mc', kcat(c.cat).color);   // dtl: the card's due date / interval
+  const cl = h('div', 'mncl'), dtl = h('div', 'mncl', null, ...kdtNodes(c)), head = h('div', 'mnch', null, (() => { const e = h('div', 'mnct md'); e.replaceChildren(...(r.t.kno ? [kpill(r.t)] : []), ...mdParse(c.title || 'Untitled')); return e; })(), arr); head.style.setProperty('--mc', kcat(c.cat).color);   // dtl: the card's due date / interval
   miniRefs.c = c; miniRefs.cl = cl; miniRefs.dt = dtl;
   const list = h('div', 'mnlist'), shown = coll ? c.items.filter(x => (x.time || x.date) && pins.has(x.id)) : c.items;
   shown.forEach(it => {
@@ -2891,7 +2893,7 @@ function miniTick() {
   } else if (m.c) {
     const ref = kanRefs.find(z => z.c === m.c);
     if (ref) {
-      if (m.dt) m.dt.textContent = ref.dt.textContent; if (m.pf) mnGrad(m.pf, ref.pf);
+      if (m.dt) m.dt.replaceChildren(...[...ref.dt.childNodes].map(n => n.cloneNode(true))); if (m.pf) mnGrad(m.pf, ref.pf);
       { const nodes = []; let sub = null; [ref.dd, ref.tmr.style.display === 'none' ? null : ref.tmr, ref.ov, ref.elp].filter(e => e && e.textContent).forEach((e, i) => { if (i) nodes.push(document.createTextNode(' · ')); kFlat(e).forEach(z => { if (z.nodeType === 1 && z.classList.contains('kdsm')) sub = z; else nodes.push(z); }); }); if (sub) nodes.push(sub); m.cl.replaceChildren(...nodes); }
       if (m.ip) { const on = ref.ip.box.style.display !== 'none'; m.ip.box.style.display = on ? '' : 'none'; if (on) { m.ip.f.style.width = ref.ip.f.style.width; mnGrad(m.ip.f, ref.ip.f); m.ip.t.textContent = '📅 ' + ref.ip.t.textContent; } }   // the interval bar and its percentage
       m.items.forEach(x => { const y = ref.its.find(z => z.it === x.it); if (y) { x.rem.replaceChildren(...kFlat(y.rem)); x.f.style.width = y.f.style.width; mnGrad(x.f, y.f); } });
@@ -2913,7 +2915,7 @@ function miniEnter(t) {   // t: a Time until timer, or 'alarm' / 'pomo'
     if (rows.length) { let b = -1; rows.forEach((r, k) => { if (isFinite(r.last) && (b < 0 || r.last < rows[b].last)) b = k; }); miniSet(rows[b < 0 ? 0 : b].t); }
     else { const L = miniList(); if (L.length) miniSetEntry(L[0]); }
   }
-  if (!miniOn) miniScroll = wrap.scrollTop; miniOn = true; miniBack = null; miniLastH = 0; shell.classList.add('mini');   // remember how far the full window was scrolled: it is hidden while the small one is open, and a hidden list forgets its place closeKan(); hideTip();
+  if (!miniOn) miniScroll = wrap.scrollTop; miniOn = true; miniBack = null; miniLastH = 0; shell.classList.add('mini'); closeKan(); hideTip();   // (how far the full window was scrolled was remembered above: it is hidden while the small one is open, and a hidden list forgets its place)
   miniRender(); miniTick();
   requestAnimationFrame(() => { miniFit(true); setTimeout(() => miniFit(true), 200); });   // sized once now, and once more after fonts and layout have settled
 }
@@ -3907,7 +3909,7 @@ function sndCycUiSync() {   // the cycle rows: which stretches are shown, the fi
       r.sels.forEach(({ sel, cust, cuo, nm, rm, pr2, msg }, i) => {
         sel.parentNode.style.display = show ? '' : 'none'; pr2.style.display = show ? '' : 'none'; msg.style.display = show ? '' : 'none';
         const own = sndHasUp[k + '@cu' + i + '@' + r.seg], src = sndCuSrc(k, r.seg, i), SP = src && SND_PERIODS.find(p => p.id === src);
-        nm.textContent = own ? 'Your file for this slot: ' + own : src ? 'Uses the file from ' + (SP ? SP.name.toLowerCase() : 'all day') + ': ' + sndHasUp[k + '@cu' + i + '@' + src] : 'No file uploaded for this slot yet'; rm.disabled = !own; cuo.textContent = src ? '📁 ' + sndHasUp[k + '@cu' + i + '@' + src] : '📁 (no file uploaded)'; cuo.disabled = !src;   // the pick shows the name of the file cust.disabled = !sndHasUp[k]; cust._ups.forEach(([o, q]) => { const fn = sndHasUp[k + '@' + q.id]; o.disabled = o.hidden = !fn; o.textContent = fn ? '📁 ' + fn + ' (' + q.name.toLowerCase() + ')' : '📁 (none)'; });
+        nm.textContent = own ? 'Your file for this slot: ' + own : src ? 'Uses the file from ' + (SP ? SP.name.toLowerCase() : 'all day') + ': ' + sndHasUp[k + '@cu' + i + '@' + src] : 'No file uploaded for this slot yet'; rm.disabled = !own; cuo.textContent = src ? '📁 ' + sndHasUp[k + '@cu' + i + '@' + src] : '📁 (no file uploaded)'; cuo.disabled = !src;   /* the pick shows the name of the file: */ cust.disabled = !sndHasUp[k]; cust._ups.forEach(([o, q]) => { const fn = sndHasUp[k + '@' + q.id]; o.disabled = o.hidden = !fn; o.textContent = fn ? '📁 ' + fn + ' (' + q.name.toLowerCase() + ')' : '📁 (none)'; });
         const cv = cd.l[r.seg][i]; sel.value = (cv === 'cup' && !sndCuSrc(k, r.seg, i)) || (cv === 'custom' && !sndHasUp[k]) || (/^up:/.test(cv) && !sndHasUp[k + '@' + cv.slice(3)]) ? '' : cv;
       });
     });
