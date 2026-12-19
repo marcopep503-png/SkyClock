@@ -1472,14 +1472,18 @@ const synYes = h('button', 'cf yes', 'Replace'), synNo = h('button', 'cf', 'Canc
 const synConf = h('div', 'conf big', null, h('span', null, 'Replace this device’s tracked times, settings and pomodoro history with the ones in the code?'), synYes, synNo); synConf.style.display = 'none';
 const synBtns = h('div', 'ctl', null, synGet, synUse);
 const synCard = h('details', 'g locbox syn', null, h('summary', null, null, h('span', null, '🔄 Sync with the website')),
-  h('p', 'note', 'To bring your data from the website (or another computer), press Get code in the website’s Sync box, paste it here and press Use this code here. To send data the other way, press Get code here and paste it into the website. Your tracked times, pomodoro history and settings carry over. Your location and any running alarm or pomodoro stay on each device.'),
+  h('p', 'note', 'To bring your data from the website (or another computer), press Get code in the website’s Sync box, paste it here and press Use this code here. To send data the other way, press Get code here and paste it into the website. Your tracked times, pomodoro history and settings carry over. Your location and any running pomodoro stay on each device. A running alarm in the code starts on this device too, unless an alarm is already running here: that one is never replaced.'),
   synBox, synBtns, synConf, synMsg,
   h('p', 'note', 'Anyone with the code can read your timer titles and pomodoro history, so send it only to yourself. Using a code replaces what is on this device, so tap Get code first if you want a backup. To sync again later, make a new code.'));
-const synMake = () => {
-  const o = {};
+const synAlRun = a => !!(a && a.end > Date.now() && a.dur > 0 && !a.done);   // an alarm that is counting down right now
+const synAlHere = () => { try { const a = loadAlarm(); if (synAlRun(a)) return a; } catch (e) {} try { if (synAlRun(alarm)) return alarm; } catch (e) {} return null; };   // the alarm running on this device, if there is one
+const synAlOut = () => { const a = synAlHere(); return a ? { end: Math.round(a.end), dur: Math.round(a.dur), cap: String(a.cap || '').slice(0, 200) } : null; };
+const synAlGive = out => { const a = out && out.$alarm; return a && synAlRun(a) && !synAlHere() ? a : null; };   // the code's running alarm is applied only when this device has none running: a running alarm here is never replaced
+const synMake = (withAlarm = true) => {
+  const o = {}, al = withAlarm ? synAlOut() : null;
   SYNC_KEYS.forEach(k => { try { const raw = localStorage.getItem('skyclock:' + k); if (raw !== null) o[k] = raw; } catch (e) {} });
   if (o.pomo) { try { const v = JSON.parse(JSON.parse(o.pomo)); v.session = null; v.last = null; o.pomo = JSON.stringify(JSON.stringify(v)); } catch (e) { delete o.pomo; } }   // a pomodoro running right now is not copied
-  const bytes = new TextEncoder().encode(JSON.stringify({ v: 1, t: Date.now(), d: o }));
+  const bytes = new TextEncoder().encode(JSON.stringify({ v: 1, t: Date.now(), d: o, ...(al ? { a: al } : {}) }));
   let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
   return 'WWW1:' + btoa(bin);
 };
@@ -1492,6 +1496,8 @@ const synRead = () => {   // returns the clean data from the pasted code, or nul
     const out = {};
     SYNC_KEYS.forEach(k => { const raw = obj.d[k]; if (typeof raw === 'string' && raw.length < 2e6) { try { JSON.parse(raw); out[k] = raw; } catch (e) {} } });
     if (!Object.keys(out).length) throw 0;
+    const a = obj.a, al = a && typeof a === 'object' && !a.done && +a.end > 0 && +a.dur >= 1000 ? { end: Math.round(+a.end), dur: Math.min(Math.round(+a.dur), 48 * 36e5), done: false, cap: typeof a.cap === 'string' ? a.cap.slice(0, 200) : '' } : null;   // the alarm that was running on the other device (older codes have none)
+    Object.defineProperty(out, '$alarm', { value: al, enumerable: false });
     return out;
   } catch (e) { synMsg.textContent = 'That does not look like a sync code. Copy the whole code from the other device, including the part that starts with WWW1:.'; return null; }
 };
@@ -1505,8 +1511,9 @@ synUse.onclick = () => { synMsg.textContent = ''; synPending = synRead(); if (sy
 synNo.onclick = () => { synPending = null; synShow(false); };
 synYes.onclick = () => {
   const out = synPending; if (!out) { synShow(false); return; }
+  const alGive = synAlGive(out);   // decided before anything is stored
   window.__wwSync = true;   // stop the running page from writing over what we are about to store
-  try { SYNC_KEYS.forEach(k => { if (k in out) localStorage.setItem('skyclock:' + k, out[k]); else localStorage.removeItem('skyclock:' + k); }); } catch (e) { window.__wwSync = false; synMsg.textContent = 'This browser would not let the data be saved.'; synShow(false); return; }
+  try { SYNC_KEYS.forEach(k => { if (k in out) localStorage.setItem('skyclock:' + k, out[k]); else localStorage.removeItem('skyclock:' + k); }); if (alGive) localStorage.setItem('skyclock:alarm', JSON.stringify(JSON.stringify(alGive))); } catch (e) { window.__wwSync = false; synMsg.textContent = 'This browser would not let the data be saved.'; synShow(false); return; }
   synMsg.textContent = 'Done. Reloading…'; if (window.skyclock && window.skyclock.reload) window.skyclock.reload(); else location.reload();
 };
 // ---------- sky extras: toggles under Day and night (all worked out from your latitude and longitude, no network) ----------
