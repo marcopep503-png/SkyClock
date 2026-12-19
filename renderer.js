@@ -2701,10 +2701,11 @@ const kbanXsave = () => { try { GM_setValue('kbanX', kbanX); } catch (e) {} };
 const kbanHex = v => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '');
 let kbanSig = '', kbanFirst = true;
 function kbanMake(c) {
-  const e = h('button', 'kbane', c.emo || kbanDef), t = h('span', 'kbant', null, (c.title || 'Untitled').trim().slice(0, 60), ...(c.time ? [h('span', 'kbantm', ' · ' + ktime(c.time))] : [])), x = h('button', 'kbanx', '✕'), bar = h('div', 'kban', null, e, h('span', 'kbanl', 'Due today:'), t, x);
+  const ttl = [...mdPlain(c.title || '').trim()].slice(0, 60).join('') || 'Untitled';   // plain text: the title as the card shows it, without the Markdown or $LaTeX$ symbols
+  const e = h('button', 'kbane', c.emo || kbanDef), t = h('span', 'kbant', null, ttl, ...(c.time ? [h('span', 'kbantm', ' · ' + ktime(c.time))] : [])), x = h('button', 'kbanx', '✕'), bar = h('div', 'kban', null, e, h('span', 'kbanl', 'Due today:'), t, x);
   t.style.cursor = 'pointer'; t.title = 'Tap for confetti and to jump to this card'; t.onclick = () => { skyConfetti(); try { kanGoto(c.id); } catch (e) {} };   /* the confetti, then the board flips over and scrolls to the card */
   bar.setAttribute('role', 'status'); bar.style.setProperty('--b1', kbanHex(c.g1) || '#ffd84d'); bar.style.setProperty('--b2', kbanHex(c.g2) || '#ff7a3d');
-  e.type = x.type = 'button'; e.title = 'Click to change this card\'s emoji'; e.setAttribute('aria-label', 'Change the emoji'); x.title = 'Close this notification for today'; x.setAttribute('aria-label', 'Close the notification for ' + (c.title || 'this card'));
+  e.type = x.type = 'button'; e.title = 'Click to change this card\'s emoji'; e.setAttribute('aria-label', 'Change the emoji'); x.title = 'Close this notification for today'; x.setAttribute('aria-label', 'Close the notification for ' + (ttl === 'Untitled' ? 'this card' : ttl));
   x.onclick = () => { const td = kdayStr(Date.now()); if (kbanX.d !== td) kbanX = { d: td, ids: [] }; if (!kbanX.ids.includes(c.id)) kbanX.ids.push(c.id); kbanXsave(); kbanSig = ''; kbanUpd(Date.now()); };
   e.onclick = () => {
     const i = h('input', 'kbani'); i.type = 'text'; i.maxLength = 8; i.value = c.emo || kbanDef; i.setAttribute('aria-label', 'Emoji'); e.replaceWith(i); i.focus(); i.select();
@@ -3140,18 +3141,19 @@ function alarmTick(n) {
   alTime.textContent = fin ? "Time's up" : clockFmt(Math.ceil(left / 1000));
   alEnd.textContent = (fin ? 'Ended at ' : 'Ends at ') + when;
   {   // the next 3 countdowns from the Time until list: their names, when they end, and how much time will be left on each once the alarm has ended. A countdown with Elapsed switched on that ends before or as the alarm ends shows its elapsed time (bold) as it will stand at that moment
-    const R = fin ? Math.floor(n / 1000) * 1000 : Math.round(alarm.end / 1000) * 1000, sig = R + '|' + fin + '|' + alNextOn + '|' + ymd.format(n) + '|' + tracked.map(t => t ? [t.v, t.sc | 0, t.title || '', t.el ? 1 : 0, t.kan ? 1 : 0, t.frz || 0].join(',') : '').join(';');
+    const alSrc = alNextOn ? [...tracked, ...kanDerived()] : tracked;   // the countdowns the Time until list shows: the timers, and the Kanban card / checklist times that are picked for it
+    const R = fin ? Math.floor(n / 1000) * 1000 : Math.round(alarm.end / 1000) * 1000, sig = R + '|' + fin + '|' + alNextOn + '|' + ymd.format(n) + '|' + alSrc.map(t => t ? [t.v, t.sc | 0, t.title || '', t.el ? 1 : 0, t.kan ? 1 : 0, t.frz || 0, t.kno || 0].join(',') : '').join(';');
     if (alNextC.sig !== sig) {   // worked out ONCE when the alarm starts (or when the list changes) in whole seconds, then kept: the figures never move while the alarm runs
       const sn = sodOf(n), ns = Math.floor(n / 1000) * 1000, cand = [];   // the next 3 countdowns still to go off, soonest first (one that already went off today counts from its next time round, so it comes last)
-      if (alNextOn) tracked.forEach(t => { if (!t || !isFinite(t.v) || (t.kan && t.frz)) return; let dn = tS(t) - sn; if (dn <= 0) dn += 86400; const at = ns + dn * 1000;
+      if (alNextOn) alSrc.forEach(t => { if (!t || !isFinite(t.v) || (t.kan && t.frz)) return; let dn = tS(t) - sn; if (dn <= 0) dn += 86400; const at = ns + dn * 1000;
         if (at <= R) cand.push({ t, at, lap: Math.round((R - at) / 1000) });   // goes off before the alarm ends: shows how long it will have been elapsing when the alarm ends
         else cand.push({ t, at, d: Math.round((at - R) / 1000) }); });   // goes off after the alarm ends: shows how much time will be left
       alNextC.sig = sig; alNextC.nx = cand.sort((a, b) => a.at - b.at).slice(0, 3);
     }
     const nx = alNextC.nx;
-    if (fin && alNextC.fk !== alarm.end + '|' + tracked.length) {   // the figures as they stood when the alarm began (its end was fixed then), kept to sit beside the live ones after the alarm ends
-      alNextC.fk = alarm.end + '|' + tracked.length; alNextC.fz = new Map(); const Rs = Math.round(alarm.end / 1000) * 1000, n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);
-      tracked.forEach(t => { if (!t || !isFinite(t.v)) return; let dn = tS(t) - s0; if (dn <= 0) dn += 86400; const at0 = n0 + dn * 1000; if (at0 > Rs) alNextC.fz.set(t, { at: at0, d: Math.round((at0 - Rs) / 1000) }); });
+    if (fin && alNextC.fk !== alarm.end + '|' + alSrc.length) {   // the figures as they stood when the alarm began (its end was fixed then), kept to sit beside the live ones after the alarm ends
+      alNextC.fk = alarm.end + '|' + alSrc.length; alNextC.fz = new Map(); const Rs = Math.round(alarm.end / 1000) * 1000, n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);
+      alSrc.forEach(t => { if (!t || !isFinite(t.v)) return; let dn = tS(t) - s0; if (dn <= 0) dn += 86400; const at0 = n0 + dn * 1000; if (at0 > Rs) alNextC.fz.set(t, { at: at0, d: Math.round((at0 - Rs) / 1000) }); });
     }
     alNext.style.display = nx.length ? '' : 'none';
     if (nx.length) { alNextH.textContent = fin ? 'Next countdowns from the Time until list (time left, counting live)' : 'Next countdowns from the Time until list (elapsed or time left as of ' + (ymd.format(R) === ymd.format(n) ? clk.format(R) : wkf.format(R)) + ', when this alarm ends)';
@@ -3301,7 +3303,8 @@ function sndRetryFile(k, loud) {   // a few quick retries while the audio engine
   setTimeout(go, 250);
 }
 const sndAn = {}, sndDiag = {}, sndStopT = {};
-function sndLevel(k) { try { const an = sndAn[k]; if (!an) return -1; const b = new Float32Array(an.fftSize); an.getFloatTimeDomainData(b); let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i]; return Math.sqrt(s / b.length); } catch (e) { return -1; } }   // how loud what is coming out of this sound's player is right now (0 = nothing) let sndLastErr = '';
+function sndLevel(k) { try { const an = sndAn[k]; if (!an) return -1; const b = new Float32Array(an.fftSize); an.getFloatTimeDomainData(b); let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i]; return Math.sqrt(s / b.length); } catch (e) { return -1; } }   // how loud what is coming out of this sound's player is right now (0 = nothing)
+let sndLastErr = '';   // why the last sound file could not be opened or decoded (shown in the notice that the classic beeps played instead)
 function sndDiagSet(k, msg) { sndDiag[k] = new Date().toLocaleTimeString() + ': ' + msg; try { [sndA, sndT, sndP, sndU].forEach(f => { if (f.k === k) f.msg.textContent = 'Last time: ' + sndDiag[k]; }); sndCycUiSync(); } catch (e) {} }
 function sndFilePlay(k, loud) {   // plays the file chosen for k and always makes sure something is heard: if it cannot be opened or will not start, the classic beeps play and the reason is noted in the cycle panel
   const id = sndEffId(k), nm = sndNameOf(k, id);
