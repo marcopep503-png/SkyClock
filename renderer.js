@@ -705,6 +705,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .karow .kin{flex:1;min-width:0;width:auto}
 .kalb{margin:10px 0;padding:8px;border-radius:10px;border:1.5px solid rgba(20,23,58,.25);background:#fff}
 .kalnm{font-weight:700}
+textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;display:block}
 .kalx.arm,.kacard .kdel.arm{background:#b3122a;color:#fff;font-size:12px}
 .kacard{margin:8px 0}
 .kacard .kaact{justify-content:flex-end;margin:2px 0 0}
@@ -2234,6 +2235,7 @@ function kArchRestore(a, c) {
 }
 let kArchGone = [];   /* albums deleted while the archive is open, so they can be brought back until it is closed */
 function kArchClose() { kArchGone = []; if (!kArchM) return; const m = kArchM; kArchM = null; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
+const kFitTa = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; };   // a one-line box that grows to fit what is typed in it
 function kArchRender() {
   kArchSync(); if (!kArchM) return; const pan = kArchM.firstChild, keep = pan.scrollTop;
   const xb = h('button', 'kclose', '×'); xb.type = 'button'; xb.setAttribute('aria-label', 'Close the archive'); xb.onclick = kArchClose;
@@ -2248,7 +2250,7 @@ function kArchRender() {
   });
   if (!kan.arch.length) kids.push(h('p', 'knote', 'No albums yet. Open a card and tap the 🗃 in its top corner to put it in an album, or make an empty album above.'));
   kan.arch.forEach(a => {
-    const nm = h('input', 'kin kalnm'); nm.type = 'text'; nm.maxLength = 60; nm.value = a.name; nm.setAttribute('aria-label', 'Album name'); nm.onchange = () => { a.name = nm.value.trim().slice(0, 60) || 'Album'; nm.value = a.name; saveKan(); }; nm.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } e.stopPropagation(); };
+    const nm = h('textarea', 'kin kalnm'); nm.rows = 1; nm.maxLength = 60; nm.spellcheck = false; nm.value = a.name; nm.setAttribute('aria-label', 'Album name'); nm.oninput = () => { if (nm.value.includes('\n')) nm.value = nm.value.replace(/\s*\n\s*/g, ' '); kFitTa(nm); }; nm.onchange = () => { a.name = nm.value.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Album'; nm.value = a.name; kFitTa(nm); saveKan(); }; nm.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } e.stopPropagation(); };   // the name wraps onto as many lines as it needs
     const dl = h('button', 'kdel kalx', '🗑'); dl.type = 'button'; dl.title = 'Delete this album' + (a.cards.length ? ' and its ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : ''); dl.setAttribute('aria-label', 'Delete the album ' + a.name);
     dl.style.width = 'auto'; dl.style.padding = '0 8px'; kTwoTap(dl, 'Delete album' + (a.cards.length ? ' + ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : '') + '?', () => { kArchGone.push({ a, i: kan.arch.indexOf(a) }); kan.arch = kan.arch.filter(z => z !== a); saveKan(); kArchRender(); });
     const box = h('div', 'kalb', null, h('div', 'karow', null, nm, h('span', 'ksub', a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's')), dl));
@@ -2265,11 +2267,12 @@ function kArchRender() {
     });
     kids.push(box);
   });
-  pan.replaceChildren(...kids); pan.scrollTop = keep;
+  pan.replaceChildren(...kids); pan.querySelectorAll('.kalnm').forEach(kFitTa); pan.scrollTop = keep;
 }
 function kArchOpen() {
   if (kArchM) return; const m = h('div', 'kmod'), pan = h('div', 'kpan karch'); kTapSafe(pan); m.append(pan); kArchM = m; m.tabIndex = -1; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Archive'); pan.style.setProperty('--kc', '#8ea0d8');
   m.addEventListener('pointerdown', e => { if (e.target === m) kArchClose(); }); m.addEventListener('keydown', e => { if (e.key === 'Escape') kArchClose(); });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (kArchM === m) pan.querySelectorAll('.kalnm').forEach(kFitTa); }).observe(pan);   // the names re-wrap when the window changes width
   shell.append(m); kArchRender(); m.focus(); requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('open')));
 }
 kArchBtn.onclick = kArchOpen; kArchSync();
