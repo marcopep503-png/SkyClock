@@ -370,8 +370,8 @@ function mdPlain(s) {   // the same text without the symbols (notifications, too
   const box = document.createElement('div'); mdParse(s).forEach(n => box.append(n));
   box.querySelectorAll('.mdsp').forEach(e => { e.textContent = '▒▒▒'; }); box.querySelectorAll('.mdtex').forEach(e => { e.textContent = e.dataset.plain || ''; }); return box.textContent;
 }
-// a Kanban card shown in the Time until list: its colour and its number among all the cards by due time (kno), set in kanDerived()
-const kpill = t => { const e = document.createElement('span'); e.className = 'kno'; e.textContent = '#' + t.kno; e.style.setProperty('--kc', t.col || '#8ea0d8'); e.title = (t.kcn ? t.kcn + ' · ' : '') + 'card ' + t.kno + (t.kof ? ' of ' + t.kof : '') + ', numbered by due time (earliest first)'; return e; };
+// a Kanban card shown in the Time until list: its colour and its number within its section by due time (kno), set in kanDerived()
+const kpill = t => { const e = document.createElement('span'); e.className = 'kno'; e.textContent = '#' + t.kno; e.style.setProperty('--kc', t.col || '#8ea0d8'); e.title = (t.kcn || 'This section') + ': card ' + t.kno + (t.kof ? ' of ' + t.kof : '') + ', numbered by due time (earliest first)'; return e; };
 const tLabel = t => (t.kno ? '#' + t.kno + ' ' : '') + mdPlain(t.title || '');   // plain text for a timer: its number, then its title
 const tNodes = t => [...(t.kno ? [kpill(t)] : []), ...mdParse(t.title || '')];   // the same for display: a coloured number, then the formatted title
 const tCap = t => { const e = document.createElement('div'); e.className = 'tcap md'; mdSet(e, t.kcap); return e; };   // a card's small caption under its title
@@ -1999,9 +1999,11 @@ function kanDerived() {   // only the cards picked with the ⏱ button (or every
     c.items.forEach(it => { if (!it.time) return; if (it.done && !it.dat) it.dat = Date.now(); const sl = kanSlot(c.id + ':' + it.id, it.time, (it.done ? '✓ ' : '☑ ') + it.text + ' · ' + c.title, col); sl.frz = it.done ? it.dat : 0; sl.kcap = it.cap || ''; sl.kdate = it.date || ''; out.push(sl); g.sl.push(sl); });   // a checked item or a completed card stays listed with its bar frozen where it was
     if (g.sl.length) groups.push(g);
   });
-  // one number for every card, 1 up to how many cards there are, in the order of the due times shown underlined on the cards (the card's own "Ends at" time, earliest time of day first; a card with no time of its own goes by its earliest checklist time). The number is shared by all the colours, so the last one is the total; a card's checklist items carry their card's number
-  const gs = groups.map((g, i) => ({ g, v: g.c.time ? g.sl[0].v : Math.min(...g.sl.map(s => s.v)), d: kdd(g.c) || '9999-12-31', i })).sort((a, b) => a.v - b.v || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0) || a.i - b.i);   // (two cards due at the same time: the earlier due date first, then the board order)
-  gs.forEach((x, n) => { const cat = kcat(x.g.c.cat); kanNo.set(x.g.c.id, { kno: n + 1, kof: gs.length, kcn: cat.name, col: cat.color }); x.g.sl.forEach(s => { s.kno = n + 1; s.kof = gs.length; s.kcn = cat.name; }); });
+  // a number for every card within its own section (colour): #1, #2, #3 … up to how many numbered cards that section has, in the order of the due times shown underlined on the cards (the card's own "Ends at" time, earliest time of day first; a card with no time of its own goes by its earliest checklist time). Every section counts from #1, so the last number is how many cards it has; a card's checklist items carry their card's number
+  KCATS.forEach(cat => {
+    const gs = groups.filter(g => g.c.cat === cat.id).map((g, i) => ({ g, v: g.c.time ? g.sl[0].v : Math.min(...g.sl.map(s => s.v)), d: kdd(g.c) || '9999-12-31', i })).sort((a, b) => a.v - b.v || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0) || a.i - b.i);   // (two cards due at the same time: the earlier due date first, then the board order)
+    gs.forEach((x, n) => { kanNo.set(x.g.c.id, { kno: n + 1, kof: gs.length, kcn: cat.name, col: cat.color }); x.g.sl.forEach(s => { s.kno = n + 1; s.kof = gs.length; s.kcn = cat.name; }); });
+  });
   return out;
 }
 
