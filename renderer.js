@@ -370,8 +370,8 @@ function mdPlain(s) {   // the same text without the symbols (notifications, too
   const box = document.createElement('div'); mdParse(s).forEach(n => box.append(n));
   box.querySelectorAll('.mdsp').forEach(e => { e.textContent = '▒▒▒'; }); box.querySelectorAll('.mdtex').forEach(e => { e.textContent = e.dataset.plain || ''; }); return box.textContent;
 }
-// a Kanban card shown in the Time until list: its colour and its number within that colour (kno), set in kanDerived()
-const kpill = t => { const e = document.createElement('span'); e.className = 'kno'; e.textContent = '#' + t.kno; e.style.setProperty('--kc', t.col || '#8ea0d8'); e.title = (t.kcn || 'This colour') + ': number ' + t.kno + (t.kof ? ' of ' + t.kof : '') + ' in the Time until list, in time order'; return e; };
+// a Kanban card shown in the Time until list: its colour and its number among all the cards by due time (kno), set in kanDerived()
+const kpill = t => { const e = document.createElement('span'); e.className = 'kno'; e.textContent = '#' + t.kno; e.style.setProperty('--kc', t.col || '#8ea0d8'); e.title = (t.kcn ? t.kcn + ' · ' : '') + 'card ' + t.kno + (t.kof ? ' of ' + t.kof : '') + ', numbered by due time (earliest first)'; return e; };
 const tLabel = t => (t.kno ? '#' + t.kno + ' ' : '') + mdPlain(t.title || '');   // plain text for a timer: its number, then its title
 const tNodes = t => [...(t.kno ? [kpill(t)] : []), ...mdParse(t.title || '')];   // the same for display: a coloured number, then the formatted title
 const tCap = t => { const e = document.createElement('div'); e.className = 'tcap md'; mdSet(e, t.kcap); return e; };   // a card's small caption under its title
@@ -766,6 +766,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .relrow select{max-width:100%;flex:1;min-width:0}
 .relnum{width:64px!important;flex:none!important;display:inline-block!important}
 .relprev{font-weight:700;font-size:13px;margin:6px 0}
+.ktpl .krel{margin:8px 0 0}.krel .relrow input[type=date]{flex:1}
 .kdall{width:100%;margin:6px 0}
 .kdel2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;padding:8px 10px;border:1.5px dashed var(--kc);border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;text-shadow:none;color:#fff}
 .kdel2 button{flex:none;padding:3px 12px;border-radius:99px;background:var(--kc);color:#14173a;font-weight:700;font-size:11px;border:0}
@@ -1998,11 +1999,9 @@ function kanDerived() {   // only the cards picked with the ⏱ button (or every
     c.items.forEach(it => { if (!it.time) return; if (it.done && !it.dat) it.dat = Date.now(); const sl = kanSlot(c.id + ':' + it.id, it.time, (it.done ? '✓ ' : '☑ ') + it.text + ' · ' + c.title, col); sl.frz = it.done ? it.dat : 0; sl.kcap = it.cap || ''; sl.kdate = it.date || ''; out.push(sl); g.sl.push(sl); });   // a checked item or a completed card stays listed with its bar frozen where it was
     if (g.sl.length) groups.push(g);
   });
-  // a number for every card within its colour, in the order the cards come up in the list, so two cards of the same colour can never be mixed up (a card's checklist items carry their card's number)
-  KCATS.forEach(cat => {
-    const gs = groups.filter(g => g.c.cat === cat.id).map((g, i) => ({ g, v: Math.min(...g.sl.map(s => s.v)), i })).sort((a, b) => a.v - b.v || a.i - b.i);
-    gs.forEach((x, n) => { kanNo.set(x.g.c.id, { kno: n + 1, kof: gs.length, kcn: cat.name, col: cat.color }); x.g.sl.forEach(s => { s.kno = n + 1; s.kof = gs.length; s.kcn = cat.name; }); });
-  });
+  // one number for every card, 1 up to how many cards there are, in the order of the due times shown underlined on the cards (the card's own "Ends at" time, earliest time of day first; a card with no time of its own goes by its earliest checklist time). The number is shared by all the colours, so the last one is the total; a card's checklist items carry their card's number
+  const gs = groups.map((g, i) => ({ g, v: g.c.time ? g.sl[0].v : Math.min(...g.sl.map(s => s.v)), d: kdd(g.c) || '9999-12-31', i })).sort((a, b) => a.v - b.v || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0) || a.i - b.i);   // (two cards due at the same time: the earlier due date first, then the board order)
+  gs.forEach((x, n) => { const cat = kcat(x.g.c.cat); kanNo.set(x.g.c.id, { kno: n + 1, kof: gs.length, kcn: cat.name, col: cat.color }); x.g.sl.forEach(s => { s.kno = n + 1; s.kof = gs.length; s.kcn = cat.name; }); });
   return out;
 }
 
@@ -2019,9 +2018,55 @@ function kTpl(catId) {   // the dashed template for a new card
   const t = mdArrow(h('input')); t.type = 'text'; t.maxLength = 120; t.placeholder = '+ New card…'; t.setAttribute('aria-label', 'New card text, ' + kcat(catId).name);
   const d = h('input'); d.type = 'date'; d.setAttribute('aria-label', 'Due date'); const tm = h('input'); tm.type = 'time'; tm.setAttribute('aria-label', 'Due time');
   const add = h('button', 'add sm2', 'Add card'), rp = catId === 'proactive' ? mkSw('🔁 Repeating card', true) : null; if (rp) kTip(rp.lab, REP_TIP);
-  const go = () => { const title = t.value.trim(); if (!title) { t.focus(); return; } const nid = kid(); kan.cards.push({ id: nid, title, cat: catId, due: d.value || '', time: tm.value || '', assigned: kdayStr(Date.now()), mode: '', rep: !!(rp && rp.i.checked), start: '', end: '', cycle: 1, tags: [], items: [] }); t.value = ''; d.value = ''; tm.value = ''; if (rp) setSw(rp.i, false); saveKan(); kanRender(); if (kan.inc) build(); kanPin(nid); };
+  const mk = (title, due) => { const nid = kid(); kan.cards.push({ id: nid, title, cat: catId, due, time: tm.value || '', assigned: kdayStr(Date.now()), mode: '', rep: !!(rp && rp.i.checked), start: '', end: '', cycle: 1, tags: [], items: [] }); t.value = ''; d.value = ''; tm.value = ''; if (rp) setSw(rp.i, false); saveKan(); kanRender(); if (kan.inc) build(); kanPin(nid); };
+  const go = () => { const title = t.value.trim(); if (!title) { t.focus(); return; } mk(title, d.value || ''); };
   add.onclick = go; t.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  return h('div', 'ktpl', null, t, h('div', 'ktr', null, d, tm, add), ...(rp ? [h('div', 'ktr', null, rp.lab)] : []));
+  return h('div', 'ktpl', null, t, h('div', 'ktr', null, d, tm, add), ...(rp ? [h('div', 'ktr', null, rp.lab)] : []), kRel(t, tm, mk));
+}
+/* ---------- a due date set at a distance: days, weeks, months or years from today, or before / after the due date of a card that is already on the board (or a date picked here) ---------- */
+const KREL_U = [['day', 'day', 'days'], ['week', 'week', 'weeks'], ['month', 'month', 'months'], ['year', 'year', 'years']];
+function kRel(t, tm, mk) {
+  const box = h('details', 'rel krel', null, h('summary', null, '📅 Count from another date')), base = h('select'), pick = h('input'), num = h('input', 'tin relnum'), unit = h('select'), dir = h('select'), prev = h('div', 'relprev'), go = h('button', 'add sm2', 'Add card'), note = h('p', 'note');
+  pick.type = 'date'; pick.setAttribute('aria-label', 'The date to count from'); pick.style.display = 'none';
+  num.type = 'number'; num.min = '1'; num.max = '999'; num.step = '1'; num.inputMode = 'numeric'; num.placeholder = '1'; num.setAttribute('aria-label', 'How many');
+  base.setAttribute('aria-label', 'Count from'); unit.setAttribute('aria-label', 'Days, weeks, months or years'); dir.setAttribute('aria-label', 'Before or after it'); go.type = 'button';
+  KREL_U.forEach(([v, s, p]) => unit.append(opt(v, p))); dir.append(opt('after', 'after it'), opt('before', 'before it'));
+  const dirRow = h('div', 'relrow', null, h('span', null, 'Place it'), dir);
+  box.append(h('div', 'relrow', null, h('span', null, 'From'), base), h('div', 'relrow', null, pick), h('div', 'relrow', null, h('span', null, 'Period'), num, unit), dirRow, prev, go, note,
+    h('p', 'note', 'Set once, when you add it: it does not move if the other card is changed later. The title box above names it (if it is empty, it names itself), and the time box above sets its due time. A month or a year is a calendar month or year (31 Jan + 1 month is the last day of February).'));
+  let rl = [];
+  const calc = () => {
+    const n = Math.floor(+num.value); if (!(n >= 1 && n <= 999)) return null;
+    let b, sign = 1;
+    if (base.value === 'today') b = kdayStr(Date.now());
+    else if (base.value === 'pick') { b = pick.value; if (!/^\d{4}-\d\d-\d\d$/.test(b)) return null; sign = dir.value === 'before' ? -1 : 1; }
+    else { const c = rl.find(z => 'c:' + z.id === base.value); b = c ? kdd(c) : ''; if (!b) return null; sign = dir.value === 'before' ? -1 : 1; }
+    const u = unit.value, r = u === 'day' ? kaddDays(b, sign * n) : u === 'week' ? kaddDays(b, sign * 7 * n) : kAddMo(b, sign * n * (u === 'year' ? 12 : 1)), y = +r.slice(0, 4);
+    return y >= 1970 && y <= 2200 ? r : null;
+  };
+  const sync = () => {
+    note.textContent = ''; const one = Math.floor(+num.value) === 1; KREL_U.forEach(([v, s, p], i) => { unit.options[i].textContent = one ? s : p; });
+    dirRow.style.display = base.value === 'today' ? 'none' : ''; pick.style.display = base.value === 'pick' ? '' : 'none'; pick.parentElement.style.display = base.value === 'pick' ? '' : 'none';
+    const r = calc(); prev.textContent = r ? 'Due ' + kdatew(r) + (tm.value ? ' at ' + ktime(tm.value) : '') : '';
+  };
+  const fill = () => {
+    const keep = base.value; rl = kan.cards.filter(c => kdd(c)).sort((a, b) => (kdd(a) < kdd(b) ? -1 : kdd(a) > kdd(b) ? 1 : 0));
+    base.replaceChildren(opt('today', 'Today (the current date)'), opt('pick', 'A date I pick…'), ...rl.map(c => opt('c:' + c.id, kdatew(kdd(c)) + (c.time ? ' ' + ktime(c.time) : '') + ' · ' + [...mdPlain(c.title || 'Untitled')].slice(0, 40).join(''))));
+    base.value = [...base.options].some(o => o.value === keep) ? keep : 'today'; sync();
+  };
+  ['focus', 'mousedown', 'touchstart'].forEach(ev => base.addEventListener(ev, fill));
+  box.addEventListener('toggle', () => { if (box.open) fill(); });
+  [base, dir, num, unit, pick, tm].forEach(e => { e.addEventListener('input', sync); e.addEventListener('change', sync); });
+  [num, pick].forEach(e => e.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); go.click(); } }));
+  setInterval(() => { if (box.open && !document.hidden && base.value === 'today') sync(); }, 30000);   // a new day while it is open
+  go.onclick = () => {
+    const r = calc(); if (!r) { note.textContent = base.value === 'pick' && !pick.value ? 'Choose the date to count from, and how many.' : 'Enter how many days, weeks, months or years (1 to 999).'; return; } note.textContent = '';
+    let title = t.value.trim();
+    if (!title) { const n = Math.floor(+num.value), u = KREL_U.find(x => x[0] === unit.value), c = base.value.startsWith('c:') ? rl.find(z => 'c:' + z.id === base.value) : null; title = '📅 ' + n + ' ' + (n === 1 ? u[1] : u[2]) + (base.value === 'today' ? ' from today' : (dir.value === 'before' ? ' before ' : ' after ') + (c ? [...mdPlain(c.title || 'Untitled')].slice(0, 40).join('') : kdatew(pick.value))); }
+    mk([...title].slice(0, 120).join(''), r); fill();
+  };
+  base.append(opt('today', 'Today (the current date)'), opt('pick', 'A date I pick…')); sync();   // (the cards are listed when the box is opened: they are not all set up yet while the page is still loading)
+  return box;
 }
 let kColl = {}; try { const v = JSON.parse(GM_getValue('kcoll', '{}')); if (v && typeof v === 'object') kColl = v; } catch (e) {}   // which Kanban sections and which cards' checklist-time lists are collapsed (remembered)
 const saveColl = () => { try { GM_setValue('kcoll', JSON.stringify(kColl)); } catch (e) {} };
