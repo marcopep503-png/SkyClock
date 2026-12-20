@@ -370,8 +370,8 @@ function mdPlain(s) {   // the same text without the symbols (notifications, too
   const box = document.createElement('div'); mdParse(s).forEach(n => box.append(n));
   box.querySelectorAll('.mdsp').forEach(e => { e.textContent = '▒▒▒'; }); box.querySelectorAll('.mdtex').forEach(e => { e.textContent = e.dataset.plain || ''; }); return box.textContent;
 }
-// a Kanban card shown in the Time until list: its colour and its number within its section by due time (kno), set in kanDerived()
-const kpill = t => { const e = document.createElement('span'); e.className = 'kno'; e.textContent = '#' + t.kno; e.style.setProperty('--kc', t.col || '#8ea0d8'); e.title = (t.kcn || 'This section') + ': card ' + t.kno + (t.kof ? ' of ' + t.kof : '') + ', numbered by due time (earliest first)'; return e; };
+// a Kanban card shown in the Time until list: its colour and its number within its section, in board order by due date and time (kno), set in kanDerived()
+const kpill = t => { const e = document.createElement('span'); e.className = 'kno'; e.textContent = '#' + t.kno; e.style.setProperty('--kc', t.col || '#8ea0d8'); e.title = (t.kcn || 'This section') + ': card ' + t.kno + (t.kof ? ' of ' + t.kof : '') + ', numbered by due date and time (earliest first)'; return e; };
 const tLabel = t => (t.kno ? '#' + t.kno + ' ' : '') + mdPlain(t.title || '');   // plain text for a timer: its number, then its title
 const tNodes = t => [...(t.kno ? [kpill(t)] : []), ...mdParse(t.title || '')];   // the same for display: a coloured number, then the formatted title
 const tCap = t => { const e = document.createElement('div'); e.className = 'tcap md'; mdSet(e, t.kcap); return e; };   // a card's small caption under its title
@@ -1989,9 +1989,11 @@ function kSegBar(bar) {
   };
   return wrap;
 }
+let kanOrd = new Map();   // card id -> its place in its section on the board (top = 0), taken each time the board is drawn, so the numbers always follow the cards' order on the board
+const kanOrdSnap = () => { kanOrd = new Map(); KCATS.forEach(cat => kSortD(cat.id).forEach((c, i) => kanOrd.set(c.id, i))); };
 const kanNo = new Map();   // card id -> its colour number (the # beside it in the Time until list), kept so the card on the board can show the very same number
 function kanDerived() {   // only the cards picked with the ⏱ button (or every card, if that switch is on)
-  const out = [], groups = []; kanNo.clear();
+  const out = [], groups = []; kanNo.clear(); if (!kanOrd.size && kan.cards.length) kanOrdSnap();   // (the board has not been drawn yet)
   kan.cards.forEach(c => {
     if (!(kan.inc || c.tu)) return;
     const col = kcat(c.cat).color, g = { c, sl: [] };
@@ -1999,9 +2001,9 @@ function kanDerived() {   // only the cards picked with the ⏱ button (or every
     c.items.forEach(it => { if (!it.time) return; if (it.done && !it.dat) it.dat = Date.now(); const sl = kanSlot(c.id + ':' + it.id, it.time, (it.done ? '✓ ' : '☑ ') + it.text + ' · ' + c.title, col); sl.frz = it.done ? it.dat : 0; sl.kcap = it.cap || ''; sl.kdate = it.date || ''; out.push(sl); g.sl.push(sl); });   // a checked item or a completed card stays listed with its bar frozen where it was
     if (g.sl.length) groups.push(g);
   });
-  // a number for every card within its own section (colour): #1, #2, #3 … up to how many numbered cards that section has, in the order of the due times shown underlined on the cards (the card's own "Ends at" time, earliest time of day first; a card with no time of its own goes by its earliest checklist time). Every section counts from #1, so the last number is how many cards it has; a card's checklist items carry their card's number
+  // a number for every card within its own section (colour): #1, #2, #3 … down the section in the order the cards come on the board, which is by due date and time, earliest first (so a card due Dec 18 at 11 PM is #1 before a card due Dec 21 at 9 AM). Every section counts from #1, so the last number is how many numbered cards it has; a card's checklist items carry their card's number
   KCATS.forEach(cat => {
-    const gs = groups.filter(g => g.c.cat === cat.id).map((g, i) => ({ g, v: g.c.time ? g.sl[0].v : Math.min(...g.sl.map(s => s.v)), d: kdd(g.c) || '9999-12-31', i })).sort((a, b) => a.v - b.v || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0) || a.i - b.i);   // (two cards due at the same time: the earlier due date first, then the board order)
+    const ord = c => kanOrd.has(c.id) ? kanOrd.get(c.id) : 1e6, gs = groups.filter(g => g.c.cat === cat.id).map((g, i) => ({ g, o: ord(g.c), i })).sort((a, b) => a.o - b.o || a.i - b.i);
     gs.forEach((x, n) => { kanNo.set(x.g.c.id, { kno: n + 1, kof: gs.length, kcn: cat.name, col: cat.color }); x.g.sl.forEach(s => { s.kno = n + 1; s.kof = gs.length; s.kcn = cat.name; }); });
   });
   return out;
@@ -2274,7 +2276,7 @@ function kArchPicker(c) {   // the album chooser that opens from the 🗃 in a c
 }
 function kanRender() {
   kArchSync();
-  kanRefs = []; kanDerived();   // the numbers are worked out first, so every card on the board shows its current #
+  kanRefs = []; kanOrdSnap(); kanDerived();   // the numbers are worked out first, so every card on the board shows its current #
   kSecs.forEach(s => { const cards = kSortD(s.cat.id); s.cnt.textContent = cards.length; const nodes = cards.map(kCard); kDel.filter(d => d.cat === s.cat.id).sort((a, b) => a.idx - b.idx).forEach(d => nodes.splice(Math.min(d.idx, nodes.length), 0, kDelRow(d))); s.list.replaceChildren(...nodes, s.tpl); });
   kdAll.style.display = kDel.length ? '' : 'none'; kdAll.textContent = '↶ Undo ' + (kDel.length === 1 ? 'the card deletion' : 'all ' + kDel.length + ' card deletions');
   if (miniOn) miniRender();
