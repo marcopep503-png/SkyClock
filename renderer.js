@@ -2208,7 +2208,13 @@ function kDelRow(d) {   // a short note standing where the deleted card was
   const r = h('div', 'kdel2', null, h('span', null, '🗑 Deleted “' + (d.c.title || 'Untitled').slice(0, 40) + '”'), u); r.setAttribute('role', 'status'); return r;
 }
 kdAll.onclick = () => kRestore(kDel.slice());
-const kSortD = id => kan.cards.filter(c => c.cat === id).sort((a, b) => (kdue(a) == null ? 9e15 : kdue(a)) - (kdue(b) == null ? 9e15 : kdue(b)));
+const kOrder = (a, b) => {   // the order of the cards in a section: the earliest date first; on the same date a due-by-day card goes before a card with a set date (whatever the times), then the earlier time
+  const x = kdue(a), y = kdue(b), dx = x == null ? '9' : kdayStr(x), dy = y == null ? '9' : kdayStr(y);
+  if (dx !== dy) return dx < dy ? -1 : 1;
+  const wa = kmode(a) === 'weekly', wb = kmode(b) === 'weekly'; if (wa !== wb) return wa ? -1 : 1;
+  return (x == null ? 9e15 : x) - (y == null ? 9e15 : y);
+};
+const kSortD = id => kan.cards.filter(c => c.cat === id).sort(kOrder);
 /* ---------- the archive: cards put away into albums (an album can be deleted) ---------- */
 const kArchBtn = h('button', 'add sm2 karchopen', '🗃 Archive'); kArchBtn.type = 'button'; kArchBtn.title = 'Open the archive: your albums of put-away cards'; kArchBtn.setAttribute('aria-label', 'Open the archive');
 let kArchM = null;
