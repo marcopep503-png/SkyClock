@@ -2209,8 +2209,14 @@ function kDelRow(d) {   // a short note standing where the deleted card was
   const r = h('div', 'kdel2', null, h('span', null, '🗑 Deleted “' + (d.c.title || 'Untitled').slice(0, 40) + '”'), u); r.setAttribute('role', 'status'); return r;
 }
 kdAll.onclick = () => kRestore(kDel.slice());
+const kSortMs = c => {   // the moment a card is placed by: its due moment, but a due-by-day card (or a daily clock time) that has already passed today and still shows as overdue is placed by that moment today, not by tomorrow's
+  const n = Date.now(), m = kmode(c);
+  if (m === 'weekly') { const o = kWkOver(c, n); if (o) return o; }
+  else if (m === 'date' && !kdd(c) && c.time) { const t = zonedMs(kdayStr(n), c.time); if (n >= t) return t; }
+  return kdue(c);
+};
 const kOrder = (a, b) => {   // the order of the cards in a section: the earliest date first; on the same date a due-by-day card goes before a card with a set date (whatever the times), then the earlier time
-  const x = kdue(a), y = kdue(b), dx = x == null ? '9' : kdayStr(x), dy = y == null ? '9' : kdayStr(y);
+  const x = kSortMs(a), y = kSortMs(b), dx = x == null ? '9' : kdayStr(x), dy = y == null ? '9' : kdayStr(y);
   if (dx !== dy) return dx < dy ? -1 : 1;
   const wa = kmode(a) === 'weekly', wb = kmode(b) === 'weekly'; if (wa !== wb) return wa ? -1 : 1;
   return (x == null ? 9e15 : x) - (y == null ? 9e15 : y);
