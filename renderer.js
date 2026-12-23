@@ -4157,7 +4157,7 @@ function pmConsist(keys) {   // totals and day-to-day spread of the focus ratio 
   if (!ds.length) return null;
   const TS = ds.reduce((t, d) => t + d.S, 0), TW = ds.reduce((t, d) => t + d.W, 0), mean = ds.reduce((t, d) => t + d.r, 0) / ds.length;
   const sd = ds.length > 1 ? Math.sqrt(ds.reduce((t, d) => t + (d.r - mean) * (d.r - mean), 0) / (ds.length - 1)) * 100 : null;
-  return { ds, TS, TW, ratio: TW / TS, sd, label: sd == null ? 'need 2+ days' : sd < 5 ? 'very steady' : sd < 10 ? 'steady' : sd < 20 ? 'variable' : 'uneven' };
+  return { ds, TS, TW, ratio: TW / TS, mean: mean * 100, sd, label: sd == null ? 'need 2+ days' : sd < 5 ? 'very steady' : sd < 10 ? 'steady' : sd < 20 ? 'variable' : 'uneven' };
 }
 // ---------- a printable PDF of the whole pomodoro history (plain PDF written by hand: no libraries, works offline) ----------
 function pmPdfBuild() {
@@ -4191,15 +4191,26 @@ function pmPdfBuild() {
     kv('Total time worked', fmt(Math.round(cs.TW)));
     kv('Not worked (the disparity)', fmt(Math.round(cs.TS - cs.TW)) + '  (' + Math.round(100 * (1 - cs.ratio)) + '% of session time)', SEVC[pmSev(cs.TS - cs.TW, cs.TS)]);
     kv('Overall focus', Math.round(100 * cs.ratio) + '%  (time worked / session length)');
-    kv('Day-to-day spread', cs.sd == null ? 'needs 2 or more days with logged sessions' : '+/- ' + cs.sd.toFixed(1) + ' points  (' + cs.label + ')');
+    kv('Day-to-day spread of focus', cs.sd == null ? 'needs 2 or more days with logged sessions' : '+/- ' + cs.sd.toFixed(1) + ' points  (' + cs.label + ')');
     kv('Highest / lowest focus day', hi.k + ' ' + Math.round(100 * hi.r) + '%   /   ' + lo.k + ' ' + Math.round(100 * lo.r) + '%');
+    if (cs.sd != null) { const lo2 = Math.max(0, Math.round(cs.mean - cs.sd)), hi2 = Math.min(100, Math.round(cs.mean + cs.sd)); para('Day-to-day spread, in plain terms: across ' + cs.ds.length + ' days your daily focus averaged ' + Math.round(cs.mean) + '% (each day counted equally), and a typical day landed within about ' + cs.sd.toFixed(1) + ' points of that, so most days fell between roughly ' + lo2 + '% and ' + hi2 + '%. The four kinds of spread are explained below.'); y -= 3; }
   } else para('No finished sessions are in the session log yet, so there are no session-length figures to compare.');
   const wd = keys.map(k => { const d = dayOf(k); return d.fs + d.ps; }), wm = wd.reduce((a, b) => a + b, 0) / (wd.length || 1);
   if (wd.length > 1 && wm > 0) { const wsd = Math.sqrt(wd.reduce((a, b) => a + (b - wm) * (b - wm), 0) / (wd.length - 1)); kv('Pomodoro time per day', 'avg ' + fmt(Math.round(wm)) + ', range ' + fmt(Math.round(Math.min(...wd))) + ' to ' + fmt(Math.round(Math.max(...wd))) + ', varies ' + Math.round(100 * wsd / wm) + '% from the average'); }
   y -= 2;
   para('How to read this: session length is the time from the first start to the end of a session, with paused time left out. Worked is the time spent inside pomodoros (plus time counted between pomodoros when "Keep counting" is on). Not worked is the difference, and focus is worked divided by session length. A focus percentage that stays about the same from day to day, and a small spread, suggest a consistent routine. Session figures come from the session log, so days saved before the log existed show a dash.');
+  y -= 4;
+  const sub = t => { y -= 3; line([[t, M]], 9, true, 1.5, 0); };
+  y -= 4; line([['What the day-to-day spread means, and why it matters', M]], 10.5, true, 3, 0);
+  sub('What it is'); para('Every day with a logged session gets its own focus percentage (time worked divided by session length). The spread measures how far those daily percentages typically swing above and below their average, in percentage points (it is the standard deviation of the daily focus figures). Example: if daily focus averages 80% and the spread is +/- 5 points, most days land between about 75% and 85%.');
+  sub('The four kinds of spread (the word in brackets after your spread figure)');
+  [['very steady', 'under 5 points', SEVC.g, 'Daily focus is almost the same every day. Your routine is dependable, and the average is a trustworthy picture of any single day.'], ['steady', '5 to 10 points', SEVC.g, 'Small day-to-day swings. The average is still a good guide, and ordinary days stay close to it.'], ['variable', '10 to 20 points', SEVC.o, 'Noticeable swings: good days and weak days are both common. Look at the highest and lowest focus days to find out what changes between them.'], ['uneven', 'over 20 points', SEVC.r, 'Focus changes a lot from one day to the next, so the average does not describe a typical day well. A settled routine (the same start time and session length) is the first thing to try.']].forEach(([n, r, c, d]) => { line([[n, M + 6, c], [r, M + 70, 0.3], [cs && cs.label === n ? '<-- your current spread' : '', M + 150, c]], 9, true, 1.5, 0); para(d); });
+  sub('Why it matters'); para('Overall focus tells you how much of your desk time turns into work, but only the spread tells you how far you can rely on that number. A small spread means your routine is predictable, so you can plan a day around your usual focus. A large spread means the average is hiding big swings, such as a few very focused days alongside days when much of the session went unworked. Check the highest and lowest focus days and the day-by-day table below to see what differed (time of day, interruptions, long pauses, session length), then try to make the weak days look like the strong ones.');
+  sub('Reading focus and spread together'); para('High focus with a small spread is a strong, steady habit. High focus with a large spread is good but unreliable. Low focus with a small spread means the same loss every day, which is usually the easiest to improve (shorter sessions, fewer or shorter pauses). Low focus with a large spread means there is no settled routine yet.');
+  sub('Keep in mind'); para('The spread needs at least 2 days with logged sessions and is only a rough guide until you have about a week of days, because one unusual day can move it a lot. Days saved before the session log existed are left out. It describes consistency, not quality: a steady 60% is steadier than a swinging 80%, but it is not better.');
   y -= 8;
   line([['Not worked colors:', M], ['green: up to 15% of the session', M + 100, SEVC.g], ['orange: 15-35%', M + 270, SEVC.o], ['red: over 35%', M + 355, SEVC.r]], 8.5, true, 4, 0); para('Colors show what share of the session was not worked. A gap under 5 minutes always stays green, however short the session was.'); y -= 6;
+  need(95);   // keep the heading with its table header and first rows
   line([['Day by day', M]], 12, true, 3, 0); rule();
   inTable = true; tHead();
   keys.forEach(k => {
