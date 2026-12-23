@@ -708,6 +708,13 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;display:block}
 .kalx.arm,.kacard .kdel.arm{background:#b3122a;color:#fff;font-size:12px}
 .kacard{margin:8px 0}
+.kavws{display:flex;gap:6px;margin:8px 0}.kavws .kavw{flex:1;font-weight:700}.karch .kavw.on{background:#14173a;color:#fff;border-color:#14173a}
+.kazbar{position:sticky;top:-12px;z-index:3;display:flex;flex-wrap:wrap;gap:3px;margin:6px -12px 0;padding:6px 12px;background:#f4f6ff;border-bottom:1px solid rgba(20,23,58,.18)}
+.kazbar .kazb{min-width:24px;height:26px;padding:0 4px;font-size:12px;line-height:1;font-weight:800;border-radius:7px}
+.kazh{display:flex;align-items:baseline;gap:8px;margin:14px 0 4px;padding:4px 10px;border-radius:8px;background:#14173a;color:#fff;font-weight:800}.kazh:focus{outline:none}.kazl{font-size:1.3em}.kazh .ksub{color:#cfd6ff}
+.kazhl{animation:kazFlash 1.1s ease-out}@keyframes kazFlash{0%{box-shadow:0 0 0 0 #ffb347,0 0 14px 4px #ffb347}100%{box-shadow:0 0 0 0 rgba(255,179,71,0),0 0 0 0 rgba(255,179,71,0)}}@media (prefers-reduced-motion:reduce){.kazhl{animation:none}}
+.kaalb{margin:0 0 2px 4px}
+.kavws{flex-wrap:wrap}.kavws .kavw{flex:1 1 auto}.kazh.kdth{flex-wrap:wrap}.kdth .kazl{font-size:1.05em}.kdsort{white-space:nowrap}.kasx[hidden]{display:none}.kasr{margin-bottom:2px}
 .kacard .kaact{justify-content:flex-end;margin:2px 0 0}
 .karcv,.karcv:hover{cursor:default;transform:none;box-shadow:none}
 .karch .add{color:#14173a;background:#fff;border:1px solid rgba(20,23,58,.35)}
@@ -1791,7 +1798,7 @@ const kdayStr = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.f
 const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || '').slice(0, 120), descs: (() => { const a = (Array.isArray(c.descs) ? c.descs : c.desc ? [{ text: c.desc }] : []).filter(d => d && String(d.text || '').trim()).slice(0, 30).map(d => { const mk = +d.made || Date.now(); return { id: String(d.id || kid()), text: String(d.text).slice(0, 20000), made: mk, edited: Math.max(mk, +d.edited || mk), pin: !!d.pin }; }); let seen = false; a.forEach(d => { if (d.pin) { if (seen) d.pin = false; seen = true; } }); return a; })(), cap: String(c.cap || '').slice(0, 160), cat: KCATS.some(k => k.id === c.cat) ? c.cat : 'backlog', due: kok(c.due, KD) ? c.due : '', time: kok(c.time, KT) ? c.time : '', assigned: kok(c.assigned, KD) ? c.assigned : kdayStr(Date.now()),
   mode: ['date', 'interval', 'none', 'weekly'].includes(c.mode) ? c.mode : '', rep: !!c.rep, wk: c.wk ? true : undefined, fz: Math.max(0, +c.fz || 0), pcat: KCATS.some(k => k.id === c.pcat && c.pcat !== 'done') ? c.pcat : '', rst: kok(c.rst, KD) ? c.rst : '', dn: (Array.isArray(c.dn) ? c.dn.filter(s => typeof s === 'string').slice(0, 200) : undefined), auto: (Array.isArray(c.auto) ? c.auto : []).filter(s => typeof s === 'string').slice(0, 200), days: [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b), wd: kok(c.wd, KD) ? c.wd : '', free: kok(c.free, KD) ? c.free : '', park: !!c.park, start: kok(c.start, KD) ? c.start : '', end: kok(c.end, KD) ? c.end : '', cycle: Math.max(1, Math.min(9999, +c.cycle || 1)), emo: typeof c.emo === 'string' ? c.emo.trim().slice(0, 8) : '', g1: /^#[0-9a-f]{6}$/i.test(c.g1) ? c.g1 : '', g2: /^#[0-9a-f]{6}$/i.test(c.g2) ? c.g2 : '', ro: c.ro && kok(c.ro.s, KD) && kok(c.ro.e, KD) ? { s: c.ro.s, e: c.ro.e, y: Math.max(1, Math.min(9999, +c.ro.y || 1)) } : null, rec: kRecClean(c.rec), cyd: kok(c.cyd, KD) ? c.cyd : '', per: Math.max(0, Math.min(3650, Math.floor(+c.per) || 0)), dl: kok(c.dl, KD) ? c.dl : '', rnew: !!c.rnew, tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 8),
   items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0), tal: kTalClean(i.tal) })) });
-const kArchClean = a => (Array.isArray(a) ? a : []).filter(x => x && x.id).slice(0, 200).map(x => ({ id: String(x.id), name: String(x.name || 'Album').slice(0, 60), cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && c.id).map(kclean), at: Math.max(0, +x.at || 0) }));
+const kArchClean = a => (Array.isArray(a) ? a : []).filter(x => x && x.id).slice(0, 200).map(x => ({ id: String(x.id), name: String(x.name || 'Album').slice(0, 60), cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && c.id).map(c => { const k = kclean(c), ad = Math.floor(+c.ad); if (ad > 0 && ad < 8.64e15) k.ad = ad; return k; }), at: Math.max(0, +x.at || 0) }));
 let kan = { cards: [], inc: false, rem: false, side: 'time', sp: {}, dsd: false, iss: false, arch: [] };   // dsd / iss: show the days since the due date (Done cards) / since the start date (interval cards); arch: the archive's albums   // sp: the saved progress-bar spans of Kanban times on the Time until side, kept with the cards
 try { const v = JSON.parse(GM_getValue('kanban', 'null')); if (v && Array.isArray(v.cards)) kan = { cards: v.cards.filter(c => c && c.id).map(kclean), inc: !!v.inc, rem: !!v.rem, dsd: !!v.dsd, iss: !!v.iss, arch: kArchClean(v.arch), side: v.side === 'kanban' ? 'kanban' : 'time', sp: v.sp && typeof v.sp === 'object' && !Array.isArray(v.sp) ? v.sp : {} }; } catch (e) {}
 const saveKan = () => { try { GM_setValue('kanban', JSON.stringify(kan, (k, v) => (k[0] === '_' ? undefined : v))); } catch (e) {} };
@@ -2244,13 +2251,60 @@ function kTwoTap(btn, ask, fn) {   // the first tap asks "Sure?", the second doe
 function kArchive(c, aid, newName) {
   let a = aid && kan.arch.find(x => x.id === aid);
   if (!a) { a = { id: kid(), name: String(newName || '').trim().slice(0, 60) || 'Album', cards: [], at: Date.now() }; kan.arch.push(a); }
-  kan.cards = kan.cards.filter(z => z !== c); a.cards.push(kclean(c)); closeKan(); saveKan(); kanRender(); build(); kArchRender();
+  kan.cards = kan.cards.filter(z => z !== c); { const cc = kclean(c); cc.ad = Date.now(); a.cards.push(cc); } closeKan(); saveKan(); kanRender(); build(); kArchRender();
 }
 function kArchRestore(a, c) {
   a.cards = a.cards.filter(z => z !== c); const cc = kclean(c); if (kan.cards.some(z => z.id === cc.id)) cc.id = kid(); kan.cards.push(cc); saveKan(); kanRender(); build(); kArchRender();
 }
+let kArchQ = '';   /* what is typed in the archive's search box (albums view); kept while the archive is open */
+const kArchWords = q => String(q || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/).filter(Boolean);   // the keys to look for, with accents and capitals ignored
+const kArchHit = (a, c, ws) => { const t = [a.name, c.title, c.cap, c.emo, c.due, ...(c.tags || []), ...(c.descs || []).map(d => d.text), ...(c.items || []).flatMap(i => [i.text, i.cap])].join('\n').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return ws.every(w => t.includes(w)); };   // a card matches when every key appears somewhere in its album name, title, caption, tags, descriptions or checklist
+let kArchView = 'albums';   /* how the archive is arranged: by album, or as an A–Z index */
+const kAzKey = t => { const s = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), m = s.match(/[\p{L}\p{N}]/u), ch = m ? m[0].toUpperCase() : ''; return /^[A-Z]$/.test(ch) ? ch : '#'; };   // the letter a card is filed under: its first letter, ignoring emoji, symbols and accents; numbers and anything else go under #
+const kAzName = t => String(t || '').replace(/^[^\p{L}\p{N}]+/u, '');
+const kAzSort = (x, y) => kAzName(x.c.title).localeCompare(kAzName(y.c.title), undefined, { sensitivity: 'base', numeric: true }) || String(x.c.title || '').localeCompare(String(y.c.title || ''));
+let kAzAnim = 0;
+function kAzJump(pan, target, bar) {   // glide the archive down (or up) to a letter's header, easing to a stop just under the sticky letter bar
+  cancelAnimationFrame(kAzAnim);
+  const goalNow = () => Math.max(0, Math.min(pan.scrollHeight - pan.clientHeight, pan.scrollTop + target.getBoundingClientRect().top - pan.getBoundingClientRect().top - (bar ? bar.offsetHeight : 0) - 6));   // worked out again on every frame, because cards below can change height while you glide past them
+  const from = pan.scrollTop, goal = goalNow(), dist = goal - from;
+  const land = () => { target.classList.remove('kazhl'); void target.offsetWidth; target.classList.add('kazhl'); try { target.focus({ preventScroll: true }); } catch (e) {} };
+  if (!dist || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { pan.scrollTop = goal; land(); return; }
+  const stop = () => cancelAnimationFrame(kAzAnim); pan.addEventListener('wheel', stop, { once: true, passive: true }); pan.addEventListener('touchstart', stop, { once: true, passive: true });   // grabbing the scroll yourself takes over
+  const dur = Math.min(900, 320 + Math.abs(dist) * 0.35), t0 = performance.now();
+  const step = now => { const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 3); pan.scrollTop = from + (goalNow() - from) * e; if (t < 1) kAzAnim = requestAnimationFrame(step); else land(); };
+  kAzAnim = requestAnimationFrame(step);
+}
+let kArchDateNew = true;   /* in the by-date view: newest day first (true) or oldest first */
+const kLongDay = ds => { const [y, m, d] = ds.split('-').map(Number); return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(Date.UTC(y, m - 1, d, 12)); };   // e.g. Tuesday, December 22, 2026
+function kArchDt(kids, pan, mkRow) {   // every archived card in one list, grouped by the day it was archived, with a header for each day
+  const all = []; kan.arch.forEach(a => a.cards.forEach(c => all.push({ a, c })));
+  if (!all.length) { kids.push(h('p', 'knote', 'No archived cards yet. Open a card and tap the 🗃 in its top corner to put it in an album.')); return; }
+  const groups = new Map(); all.forEach(x => { const k = x.c.ad > 0 ? kdayStr(x.c.ad) : ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
+  const days = [...groups.keys()].filter(Boolean).sort(); if (kArchDateNew) days.reverse(); if (groups.has('')) days.push('');
+  const sb = h('button', 'add sm2 kdsort', kArchDateNew ? '↓ Newest first' : '↑ Oldest first'); sb.type = 'button'; sb.title = 'Flip the order of the days'; sb.onclick = () => { kArchDateNew = !kArchDateNew; pan.scrollTop = 0; kArchRender(); };
+  kids.push(h('div', 'karow', null, h('span', 'ksub', all.length + ' archived card' + (all.length === 1 ? '' : 's') + ' by the day they were archived'), sb));
+  days.forEach(k => {
+    const list = groups.get(k).sort((x, y) => k ? (kArchDateNew ? y.c.ad - x.c.ad : x.c.ad - y.c.ad) : kAzSort(x, y)), name = k ? kLongDay(k) : 'Date not recorded';
+    const hd = h('div', 'kazh kdth', null, h('span', 'kazl', name), h('span', 'ksub', list.length + ' card' + (list.length === 1 ? '' : 's') + (k ? '' : ' · archived before dates were kept'))); hd.setAttribute('role', 'heading'); hd.setAttribute('aria-level', '2'); kids.push(hd);
+    list.forEach(x => { const r = mkRow(x.a, x.c); r.insertBefore(h('div', 'ksub kaalb', '📁 ' + x.a.name + (x.c.ad > 0 ? ' · 🗃 archived ' + clk.format(x.c.ad) : '')), r.firstChild); kids.push(r); });
+  });
+}
+function kArchAz(kids, pan, mkRow) {   // every archived card from every album in one alphabetical list, under a header for each letter, with a bar to jump to a letter
+  const all = []; kan.arch.forEach(a => a.cards.forEach(c => all.push({ a, c })));
+  if (!all.length) { kids.push(h('p', 'knote', 'No archived cards yet. Open a card and tap the 🗃 in its top corner to put it in an album.')); return; }
+  all.sort(kAzSort); const groups = new Map(); all.forEach(x => { const k = kAzKey(x.c.title); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
+  const keys = [...groups.keys()].sort((p, q) => p === '#' ? 1 : q === '#' ? -1 : p < q ? -1 : 1), bar = h('div', 'kazbar');
+  bar.setAttribute('role', 'navigation'); bar.setAttribute('aria-label', 'Jump to a letter in the archive');
+  kids.push(h('p', 'knote', all.length + ' archived card' + (all.length === 1 ? '' : 's') + ' in A–Z order, from ' + kan.arch.filter(a => a.cards.length).length + ' album' + (kan.arch.filter(a => a.cards.length).length === 1 ? '' : 's') + '. Tap a letter to jump to it.'), bar);
+  keys.forEach(k => {
+    const list = groups.get(k), hd = h('div', 'kazh', null, h('span', 'kazl', k), h('span', 'ksub', list.length + ' card' + (list.length === 1 ? '' : 's'))); hd.tabIndex = -1; hd.setAttribute('role', 'heading'); hd.setAttribute('aria-level', '2'); hd.setAttribute('aria-label', (k === '#' ? 'Numbers and symbols' : 'Letter ' + k) + ', ' + list.length + ' card' + (list.length === 1 ? '' : 's'));
+    const jb = h('button', 'add sm2 kazb', k); jb.type = 'button'; jb.title = jb.getAttribute('aria-label') || ''; jb.setAttribute('aria-label', 'Jump to ' + (k === '#' ? 'numbers and symbols' : 'the letter ' + k) + ' (' + list.length + ')'); jb.title = jb.getAttribute('aria-label'); jb.onclick = () => kAzJump(pan, hd, bar); bar.append(jb);
+    kids.push(hd); list.forEach(x => { const r = mkRow(x.a, x.c); r.insertBefore(h('div', 'ksub kaalb', '📁 ' + x.a.name), r.firstChild); kids.push(r); });
+  });
+}
 let kArchGone = [];   /* albums deleted while the archive is open, so they can be brought back until it is closed */
-function kArchClose() { kArchGone = []; if (!kArchM) return; const m = kArchM; kArchM = null; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
+function kArchClose() { cancelAnimationFrame(kAzAnim); kArchQ = ''; kArchGone = []; if (!kArchM) return; const m = kArchM; kArchM = null; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
 const kFitTa = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; };   // a one-line box that grows to fit what is typed in it
 function kArchRender() {
   kArchSync(); if (!kArchM) return; const pan = kArchM.firstChild, keep = pan.scrollTop;
@@ -2258,31 +2312,49 @@ function kArchRender() {
   const ni = h('input', 'kin'), nb = h('button', 'add sm2', '＋ New album'); ni.type = 'text'; ni.maxLength = 60; ni.placeholder = 'Album name'; ni.setAttribute('aria-label', 'New album name'); nb.type = 'button';
   const mk = () => { const v = ni.value.trim(); if (!v) { ni.focus(); return; } kan.arch.push({ id: kid(), name: v.slice(0, 60), cards: [], at: Date.now() }); saveKan(); kArchRender(); };
   nb.onclick = mk; ni.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); mk(); } e.stopPropagation(); };
-  const kids = [h('div', 'kphd', null, h('div', 'kt', '🗃 Archive'), xb), h('div', 'karow', null, ni, nb)];
-  kArchGone.forEach(g => {   /* an undo for every album deleted since the archive was opened */
+  const vwA = h('button', 'add sm2 kavw', '📁 Albums'), vwZ = h('button', 'add sm2 kavw', '🔤 A–Z index'), vwD = h('button', 'add sm2 kavw', '📅 By date'), vws = h('div', 'kavws', null, vwA, vwZ, vwD); vwA.type = vwZ.type = vwD.type = 'button'; vwD.title = 'Group the cards by the day they were archived'; vws.setAttribute('role', 'group'); vws.setAttribute('aria-label', 'How the archive is arranged');
+  [[vwA, 'albums'], [vwZ, 'az'], [vwD, 'date']].forEach(([b, k]) => { b.classList.toggle('on', kArchView === k); b.setAttribute('aria-pressed', String(kArchView === k)); b.onclick = () => { if (kArchView === k) return; kArchView = k; pan.scrollTop = 0; kArchRender(); }; });
+  const kids = [h('div', 'kphd', null, h('div', 'kt', '🗃 Archive'), xb), vws]; if (kArchView === 'albums') {
+    const si = h('input', 'kin kasi'), sx = h('button', 'add sm2 kasx', '✕'); si.type = 'text'; si.value = kArchQ; si.placeholder = '🔎 Search archived cards…'; si.setAttribute('aria-label', 'Search the archived cards'); si.autocomplete = 'off'; si.spellcheck = false; si.enterKeyHint = 'search'; sx.type = 'button'; sx.title = 'Clear the search'; sx.setAttribute('aria-label', 'Clear the search'); sx.hidden = !kArchQ;
+    let st = 0; const go = () => { kArchQ = si.value; sx.hidden = !kArchQ.trim() && !si.value; fillAlb(); };
+    si.oninput = () => { clearTimeout(st); sx.hidden = !si.value; st = setTimeout(go, 120); };
+    si.onkeydown = e => { if (e.key === 'Escape' && si.value) { e.preventDefault(); e.stopPropagation(); clearTimeout(st); si.value = ''; go(); return; } if (e.key === 'Enter') { e.preventDefault(); clearTimeout(st); go(); si.blur(); } e.stopPropagation(); };
+    sx.onclick = () => { clearTimeout(st); si.value = ''; go(); si.focus(); };
+    kids.push(h('div', 'karow kasr', null, si, sx), h('div', 'karow', null, ni, nb));
+  }
+  if (kArchView === 'albums') kArchGone.forEach(g => {   /* an undo for every album deleted since the archive was opened */
     const ub = h('button', 'add sm2 kaundo', '↶ Undo'); ub.type = 'button'; ub.setAttribute('aria-label', 'Bring back the album ' + g.a.name);
     ub.onclick = () => { kArchGone = kArchGone.filter(z => z !== g); kan.arch.splice(Math.min(Math.max(0, g.i), kan.arch.length), 0, g.a); saveKan(); kArchRender(); };
     kids.push(h('div', 'karow kaundorow', null, h('span', 'ksub', 'Deleted the album “' + g.a.name + '”' + (g.a.cards.length ? ' and its ' + g.a.cards.length + ' card' + (g.a.cards.length === 1 ? '' : 's') : '')), ub));
   });
-  if (!kan.arch.length) kids.push(h('p', 'knote', 'No albums yet. Open a card and tap the 🗃 in its top corner to put it in an album, or make an empty album above.'));
+  if (kArchView === 'albums' && !kan.arch.length) kids.push(h('p', 'knote', 'No albums yet. Open a card and tap the 🗃 in its top corner to put it in an album, or make an empty album above.'));
+  const kArchRow = (a, c) => {   // one archived card with its Restore / Move / Delete buttons (the same in the album view and the A–Z index)
+const rs = h('button', 'add sm2', '↩ Restore'), rm = h('button', 'kdel', '×'); rs.type = rm.type = 'button'; rs.title = 'Put it back on the board'; rm.title = 'Delete this card for good'; rm.setAttribute('aria-label', 'Delete the card ' + c.title); rm.style.width = 'auto'; rm.style.padding = '0 8px';
+    rs.onclick = () => kArchRestore(a, c); kTwoTap(rm, 'Delete?', () => { a.cards = a.cards.filter(z => z !== c); saveKan(); kArchRender(); });
+    const mv = h('select', 'kin kamove'); mv.setAttribute('aria-label', 'Move the card ' + c.title + ' to another album'); mv.title = 'Move this card to another album';
+    mv.append(h('option', null, '📁 Move to…')); mv.firstChild.value = ''; kan.arch.filter(z => z !== a).forEach(z => { const o = h('option', null, z.name + ' · ' + z.cards.length); o.value = z.id; mv.append(o); });
+    mv.onchange = () => { const to = kan.arch.find(z => z.id === mv.value); if (!to) { mv.value = ''; return; } a.cards = a.cards.filter(z => z !== c); to.cards.push(c); saveKan(); kArchRender(); };
+    const cv = kCard(c);   // the full card, exactly as it looks on the board, but view only
+    cv.querySelectorAll('.ktu,.kdone,.kautob').forEach(e => e.remove()); cv.onclick = null; cv.removeAttribute('role'); cv.tabIndex = -1; cv.setAttribute('aria-label', 'Archived card: ' + c.title); cv.classList.add('karcv');
+    const row = h('div', 'kacard', null, cv, h('div', 'karow kaact', null, rs, ...(kan.arch.length > 1 ? [mv] : []), rm)); return row;
+  };
+  if (kArchView === 'az') kArchAz(kids, pan, kArchRow);
+  if (kArchView === 'date') kArchDt(kids, pan, kArchRow);
+  const kRes = h('div', 'kares');   // the albums list: refilled alone while you type, so the search box keeps its focus
+  const fillAlb = () => { const out = [], ws = kArchWords(kArchQ); let shown = 0;
   kan.arch.forEach(a => {
+    const hit = ws.length ? a.cards.filter(c => kArchHit(a, c, ws)) : a.cards; if (ws.length && !hit.length) return; shown += hit.length;
     const nm = h('textarea', 'kin kalnm'); nm.rows = 1; nm.maxLength = 60; nm.spellcheck = false; nm.value = a.name; nm.setAttribute('aria-label', 'Album name'); nm.oninput = () => { if (nm.value.includes('\n')) nm.value = nm.value.replace(/\s*\n\s*/g, ' '); kFitTa(nm); }; nm.onchange = () => { a.name = nm.value.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Album'; nm.value = a.name; kFitTa(nm); saveKan(); }; nm.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } e.stopPropagation(); };   // the name wraps onto as many lines as it needs
     const dl = h('button', 'kdel kalx', '🗑'); dl.type = 'button'; dl.title = 'Delete this album' + (a.cards.length ? ' and its ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : ''); dl.setAttribute('aria-label', 'Delete the album ' + a.name);
     dl.style.width = 'auto'; dl.style.padding = '0 8px'; kTwoTap(dl, 'Delete album' + (a.cards.length ? ' + ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : '') + '?', () => { kArchGone.push({ a, i: kan.arch.indexOf(a) }); kan.arch = kan.arch.filter(z => z !== a); saveKan(); kArchRender(); });
-    const box = h('div', 'kalb', null, h('div', 'karow', null, nm, h('span', 'ksub', a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's')), dl));
+    const box = h('div', 'kalb', null, h('div', 'karow', null, nm, h('span', 'ksub', (ws.length ? hit.length + ' of ' + a.cards.length : a.cards.length) + ' card' + (a.cards.length === 1 ? '' : 's')), dl));
     if (!a.cards.length) box.append(h('p', 'knote', 'Empty.'));
-    a.cards.forEach(c => {
-      const rs = h('button', 'add sm2', '↩ Restore'), rm = h('button', 'kdel', '×'); rs.type = rm.type = 'button'; rs.title = 'Put it back on the board'; rm.title = 'Delete this card for good'; rm.setAttribute('aria-label', 'Delete the card ' + c.title); rm.style.width = 'auto'; rm.style.padding = '0 8px';
-      rs.onclick = () => kArchRestore(a, c); kTwoTap(rm, 'Delete?', () => { a.cards = a.cards.filter(z => z !== c); saveKan(); kArchRender(); });
-      const mv = h('select', 'kin kamove'); mv.setAttribute('aria-label', 'Move the card ' + c.title + ' to another album'); mv.title = 'Move this card to another album';
-      mv.append(h('option', null, '📁 Move to…')); mv.firstChild.value = ''; kan.arch.filter(z => z !== a).forEach(z => { const o = h('option', null, z.name + ' · ' + z.cards.length); o.value = z.id; mv.append(o); });
-      mv.onchange = () => { const to = kan.arch.find(z => z.id === mv.value); if (!to) { mv.value = ''; return; } a.cards = a.cards.filter(z => z !== c); to.cards.push(c); saveKan(); kArchRender(); };
-      const cv = kCard(c);   // the full card, exactly as it looks on the board, but view only
-      cv.querySelectorAll('.ktu,.kdone,.kautob').forEach(e => e.remove()); cv.onclick = null; cv.removeAttribute('role'); cv.tabIndex = -1; cv.setAttribute('aria-label', 'Archived card: ' + c.title); cv.classList.add('karcv');
-      const row = h('div', 'kacard', null, cv, h('div', 'karow kaact', null, rs, ...(kan.arch.length > 1 ? [mv] : []), rm)); box.append(row);
-    });
-    kids.push(box);
+    hit.forEach(c => box.append(kArchRow(a, c)));
+    out.push(box);
   });
+  if (ws.length) out.unshift(h('p', 'knote', shown ? shown + ' archived card' + (shown === 1 ? ' matches' : 's match') + ' “' + kArchQ.trim() + '”.' : 'No archived cards match “' + kArchQ.trim() + '”.'));
+  kRes.replaceChildren(...out); kRes.querySelectorAll('.kalnm').forEach(kFitTa); };
+  if (kArchView === 'albums') { kids.push(kRes); fillAlb(); }
   pan.replaceChildren(...kids); pan.querySelectorAll('.kalnm').forEach(kFitTa); pan.scrollTop = keep;
 }
 function kArchOpen() {
@@ -3238,7 +3310,7 @@ function alarmTick(n) {
     }
     alNext.style.display = nx.length ? '' : 'none';
     if (nx.length) { alNextH.textContent = fin ? 'Next countdowns from the Time until list (time left, counting live)' : 'Next countdowns from the Time until list (elapsed or time left as of ' + (ymd.format(R) === ymd.format(n) ? clk.format(R) : wkf.format(R)) + ', when this alarm ends)';
-      alNextR.forEach((x, i) => { const q = nx[i]; x.q = q || null; x.r.style.display = q ? '' : 'none'; if (!q) return; const nm = tLabel(q.t).trim(), at = ymd.format(q.at) === ymd.format(n) ? clk.format(q.at) : wkf.format(q.at), isL = q.lap != null, fzv = fin && alNextC.fz ? alNextC.fz.get(q.t) : null, was = fzv && fzv.at === q.at ? clockFmt(fzv.d) + ' was left · ' : '', tx = was + (q.at <= n ? 'Ended ' : 'Ends ') + at + ' · ' + (isL ? '+' + clockFmt(q.lap) + ' elapsed' : clockFmt(q.d) + ' left'); if (x.n.textContent !== nm) x.n.textContent = nm; if (x.t.textContent !== tx) x.t.textContent = tx; x.t.classList.toggle('bd', isL); }); }
+      alNextR.forEach((x, i) => { const q = nx[i]; x.q = q || null; x.r.style.display = q ? '' : 'none'; if (!q) return; const nm = tLabel(q.t).trim(), at = ymd.format(q.at) === ymd.format(n) ? clk.format(q.at) : wkf.format(q.at), isL = q.lap != null, fzv = fin && alNextC.fz ? alNextC.fz.get(q.t) : null, was = fzv && fzv.at === q.at ? clockFmt(fzv.d) + ' was left · ' : '', tx = was + (q.at <= n ? 'Ended ' : 'Ends ') + at + ' · ' + (isL ? '+' + clockFmt(q.lap) + ' elapsed' + (q.at <= n ? ' ✓' : '') : clockFmt(q.d) + ' left'); if (x.n.textContent !== nm) x.n.textContent = nm; if (x.t.textContent !== tx) x.t.textContent = tx; x.t.classList.toggle('bd', isL); }); }
     else alNextH.textContent = '';
   }
   alFill.style.width = (fin ? 100 : Math.max(0, Math.min(100, (1 - left / alarm.dur) * 100))) + '%';
