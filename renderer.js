@@ -731,6 +731,7 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 .kpan button,.kpan select,.kpan summary{touch-action:manipulation}
 @media (pointer:coarse){.kpan input,.kpan select,.kpan textarea,.kpan .ktalsel,.kpan .ktalgoal{font-size:16px!important}}   /* iOS Safari zooms the whole page in when a box smaller than 16px gets focus, which leaves the pop-up off screen and untouchable */
 .ktalrm{border:0;background:#e5484d;color:#fff;border-radius:999px;min-width:30px;min-height:28px;font-weight:900;font-size:14px;line-height:1;cursor:pointer}.ktalrm:hover{background:#c93338}.ktalrow{flex-basis:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ktalchk{font-size:13px;display:flex;align-items:center;gap:6px}.ktalbtns{display:inline-flex;gap:6px;align-items:center}
+.ktalw .ktalconf{flex-basis:100%;margin:0}
 .ktalb:disabled{opacity:.5;cursor:default}.ktalgo{background:#34c98a;color:#fff!important;font-size:13px!important;border-color:#34c98a}.ktalt{min-width:60px;text-align:center}.ktalsel{width:auto!important;font-size:13px;padding:4px 6px}.ktalgoal{width:80px!important;font-size:13px;padding:4px 6px}.ktalgl{font-size:12px;opacity:.75}
 .pmtlok{color:#2fb344;font-weight:900;margin-right:6px}
 .klvw{display:contents}.klv{cursor:text;overflow-wrap:anywhere;min-height:1.6em}.klv:focus-visible{outline:2px solid #3b4cc0}.klvh{display:none!important}
@@ -2699,7 +2700,14 @@ function openKan(id) {
         t.caps = {}; if (ks.value === 'amt') { const old0 = (old && old.caps) || {}; for (let i = 1; i <= g; i++) { const v = i <= 50 ? (capIn[i] ? capIn[i].value.trim() : (old0[i] || '')) : (old0[i] || ''); if (v) t.caps[i] = v; } }
         it.tal = kTalClean(t); if (it.tal && it.done && kTalN(it, c, now) >= it.tal.goal) it.tal.fin = true; talChg();
       };
-      no.onclick = () => renderList(); rmv.onclick = () => { delete it.tal; sync(); renderList(); };
+      no.onclick = () => renderList(); rmv.onclick = () => {   // the red ✕ only asks; nothing is deleted until "Remove"
+        const yes = h('button', 'cf yes', 'Remove'), keep = h('button', 'cf', 'Keep'); yes.type = keep.type = 'button';
+        const conf = h('div', 'conf big ktalconf', null, h('span', null, 'Are you sure? This deletes the tally, including its count and any captions.'), yes, keep), btns = rmv.parentNode;
+        const back = () => { conf.remove(); btns.style.display = ''; rmv.focus(); };
+        yes.onclick = () => { delete it.tal; sync(); renderList(); }; keep.onclick = back;
+        conf.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); back(); } });   // Esc keeps the tally (and leaves the card open)
+        btns.style.display = 'none'; talEl.append(conf); keep.focus();
+      };
       [gi].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); renderList(); } else if (e.key === 'Enter') ok.click(); }));
       talEl.replaceChildren(ks, gi, gl, allRow, preRow, capBox, stRow, h('span', 'ktalbtns', null, ok, no, rmv)); if (!(window.matchMedia && matchMedia('(pointer:coarse)').matches)) gi.focus();   /* on a phone the keyboard would pop up and push everything around */
     };
