@@ -1128,6 +1128,7 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 .kclb{display:flex;align-items:center;gap:10px}
 .kclb .kbar{flex:1;min-width:40px}
 .kitp{flex:none;padding:0 8px;border-radius:99px;font:700 11px system-ui,'Segoe UI',sans-serif;color:#000;white-space:nowrap;text-shadow:none}
+.kitp.kgo{position:relative;cursor:pointer}.kitp.kgo::after{content:"";position:absolute;inset:-9px -5px}.kitp.kgo:focus-visible{outline:2px solid #ffd84d;outline-offset:2px}
 .kclr{display:block;margin-top:4px;font-size:10.5px;opacity:.75;font-variant-numeric:tabular-nums;line-height:1.3}
 .kitr{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;width:100%;margin-top:2px}
 .kitb{flex:1 1 80px;min-width:80px;display:flex;flex-direction:column;gap:3px}
@@ -1867,7 +1868,7 @@ function kSetDays(el, s, sign) {   // the big counter on a card; only rebuilt wh
   el._ks = key; el.replaceChildren(sign + kSpanTxt(s), h('span', 'kdsm', ' ' + kdayWord(s.days)));
 }
 const kFlat = el => { const out = []; const walk = n => { if (n.nodeType === 3) out.push(document.createTextNode(n.textContent)); else if (n.nodeType === 1) { if (n.classList.contains('kdsm')) out.push(n.cloneNode(true)); else n.childNodes.forEach(walk); } }; el.childNodes.forEach(walk); return out; };   // a copy of a counter for the small window / full screen: plain text, but the grey day count keeps its look
-const kPills = it => [h('span', 'kitp', it.time ? '⏰ ' + ktime(it.time) : '⏰ end of day'), ...(it.date ? [h('span', 'kitp', '📅 ' + kdatew(it.date))] : [])];   // the due time and due date pills of a checklist item
+const kPills = (it, c) => { const tp = h('span', 'kitp', it.time ? '⏰ ' + ktime(it.time) : '⏰ end of day'); kItemPillLink(tp, c, it); return [tp, ...(it.date ? [h('span', 'kitp', '📅 ' + kdatew(it.date))] : [])]; };   // the due time and due date pills of a checklist item
 function kitUpd(x, n, dk) {   // one checklist item: the day countdown (when it has a due date) beside the running countdown to its due time
   const it = x.it; let nn = n, dd = dk;
   if (it.done) { if (!it.dat) { it.dat = n; kanDirty = true; } nn = it.dat; dd = kdayStr(nn); }   // a checked item is frozen at the moment it was checked; unchecking it lets it jump back to where it would be now
@@ -2156,7 +2157,7 @@ function kCard(c) {
     const cflip = () => { kColl['cl:' + c.id] = !kColl['cl:' + c.id]; saveColl(); capply(); };
     chd.onclick = e => { e.stopPropagation(); cflip(); }; chd.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cflip(); } });
     cl.append(chd); capply();
-    timed.forEach(it => { if (!(it.time || it.date)) { cl.append(h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclr', null, it.done ? (it.tal ? kTalLine(it, c, Date.now(), '✓ done · 🔢 ') : '✓ done') : kTalLine(it, c, Date.now(), '🔢 ')))); return; } const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), ...(it.tal ? [h('div', 'kcap kclcap', null, kTalLine(it, c, Date.now(), '🔢 '))] : []), h('div', 'kclb', null, ...kPills(it), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
+    timed.forEach(it => { if (!(it.time || it.date)) { cl.append(h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclr', null, it.done ? (it.tal ? kTalLine(it, c, Date.now(), '✓ done · 🔢 ') : '✓ done') : kTalLine(it, c, Date.now(), '🔢 ')))); return; } const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), ...(it.tal ? [h('div', 'kcap kclcap', null, kTalLine(it, c, Date.now(), '🔢 '))] : []), h('div', 'kclb', null, ...kPills(it, c), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
     if (rec) box.append(rec); box.append(cl);
   } else if (rec) box.append(rec);
   if (skip) box.append(skip);
@@ -2174,13 +2175,31 @@ function kCard(c) {
   kanRefs.push({ c, el: box, ob: skip, dd, tmr, ov, elp, dt, pf: pctF, ip: { box: ipb, f: ipf, t: ipt }, its: itRefs }); return box;
 }
 setTimeout(() => { try { kRepReveal(); } catch (e) {} }, 1500);   // a repeating card that started over while the app was closed
+function centerRow(el, calm) {   // glide to a countdown in the Time until list so it sits in the MIDDLE of the scroll area, then keep nudging it there while the layout settles (the Add box and the rows above re-render and shift it), until you scroll yourself
+  if (!el) return; const sc = el.closest('.wrap'), beh = calm ? 'auto' : 'smooth';
+  try { el.scrollIntoView({ block: 'center', behavior: beh }); } catch (e) {}
+  if (!sc) return; let last = NaN, tries = 0, n = 0, stop = false; const quit = () => { stop = true; }, evs = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+  evs.forEach(ev => sc.addEventListener(ev, quit, { once: true, passive: true, capture: true }));
+  const end = () => evs.forEach(ev => sc.removeEventListener(ev, quit, { capture: true }));
+  const step = () => {
+    if (stop || !el.isConnected || ++n > 24) return end();
+    const st = sc.scrollTop;
+    if (st === last) {   // the glide has stopped: is the row really in the middle?
+      const r = el.getBoundingClientRect(), w = sc.getBoundingClientRect(), off = r.top + r.height / 2 - (w.top + w.height / 2);
+      if (Math.abs(off) <= 3 || tries >= 4) return end();
+      tries++; last = NaN; sc.scrollBy({ top: off, behavior: beh });
+    } else last = st;
+    setTimeout(step, 130);
+  };
+  setTimeout(step, 170);
+}
 function kanToTime(cid) {   // the # pill on a card: flip over to Time until, then glide to that card's countdown and highlight it (the same motion kanGoto uses going the other way)
   const calm = kReduce();
   flipTo('time');
   const find = () => { const r = rows.find(z => z.t && z.t.kan && String(z.t.id) === cid) || rows.find(z => z.t && z.t.kan && String(z.t.id).split(':')[0] === cid); return r && r.row; };
   const go = () => {
     const el = find(); if (!el) return;
-    el.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+    centerRow(el, calm);
     el.classList.remove('khl'); void el.offsetWidth; el.classList.add('khl'); setTimeout(() => el.classList.remove('khl'), 3200);
   };
   setTimeout(go, calm ? 30 : 520);   // after the box has finished turning over
@@ -2189,6 +2208,20 @@ function kPillLink(p, cid) {   // makes a card's # pill a button that takes you 
   p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = (p.title || '').replace(/ in the Time until list.*$/, '') + ' · tap to see it in the Time until list'; p.setAttribute('aria-label', 'Go to this card in the Time until list');
   p.onclick = e => { e.stopPropagation(); kanToTime(cid); };
   p.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kanToTime(cid); } });
+}
+function kItemPillLink(p, c, it) {   // a checklist item's ⏰ pill: flip over to Time until and glide to that item's own countdown
+  const say = it.time ? 'Show this checklist item in the Time until list' : 'This item has no due time, so it is not in the Time until list';
+  p.classList.add('kgo'); p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = say; p.setAttribute('aria-label', p.textContent + '. ' + say);
+  const go = () => {
+    if (!it.time) {   // (only items with a time have a countdown there)
+      if (p.dataset.msg) return; const was = p.textContent; p.dataset.msg = '1'; p.textContent = '⏰ set a time to list it';
+      setTimeout(() => { p.textContent = was; delete p.dataset.msg; }, 2200); return;
+    }
+    if (!(kan.inc || c.tu)) { c.tu = true; saveKan(); kanRender(); build(); }   // the card is not in the list yet: add it, the same as its ⏱ button
+    kanToTime(c.id + ':' + it.id);
+  };
+  p.onclick = e => { e.stopPropagation(); go(); };   // (without opening the card)
+  p.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
 }
 function kanPin(id) {   // a card that has just been made: the board glides to it and flashes it, the way a new Time until entry is shown
   const c = kan.cards.find(z => z.id === id); if (!c) return;
