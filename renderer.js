@@ -894,6 +894,14 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 .fxp.fxjump{animation:fxjmp 1.5s ease-out}
 @keyframes fxjmp{0%,55%{box-shadow:0 0 22px 8px var(--fa),inset 0 0 0 3px #fff}}
 @media (prefers-reduced-motion:reduce){.fxp.fxjump{animation:none;box-shadow:0 0 14px 4px var(--fa),inset 0 0 0 3px #fff}}
+.fxbk{display:flex;justify-content:flex-end;margin:-2px 0 6px}
+.fxback{max-width:100%;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.24);border:1px solid rgba(255,255,255,.65);font-size:12px;font-weight:700;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fxback:hover{background:rgba(255,255,255,.36)}
+.fxback:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (pointer:coarse){.fxback{min-height:34px;padding:6px 14px}}
+.trk.trkhit{animation:trkhit 1.5s ease-out 2}
+@keyframes trkhit{0%,55%{box-shadow:0 0 0 3px #fff,0 0 14px 6px #ffd84d}}
+@media (prefers-reduced-motion:reduce){.trk.trkhit{animation:none;box-shadow:0 0 0 3px #fff,0 0 10px 4px #ffd84d}}
 .fxbox{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .fxbox:empty{display:none}
 .fxp{position:relative;overflow:hidden;padding:10px 10px 10px 13px;border-radius:12px;border:1px solid rgba(255,255,255,.2);border-left:4px solid var(--fa);background:rgba(0,0,0,.25);transition:box-shadow .3s ease}
@@ -1791,7 +1799,7 @@ const fxRow = h('div', 'fxrow'); fxRow.setAttribute('role', 'group'); fxRow.setA
 fxDefs.forEach(([k, label, pn]) => {
   const sw = mkSw(label, true), nm = label.replace(/^\S+\s/, ''), inSw = mkSw('', true);   // the same switch twice: once in the top row and once inside the box itself
   inSw.lab.querySelector('.sl').remove(); inSw.lab.title = 'Turn ' + nm + ' off'; inSw.i.setAttribute('aria-label', 'Turn ' + nm + ' off');
-  const apply = v => { fx[k] = !!v; setSw(sw.i, fx[k]); setSw(inSw.i, fx[k]); pn.box.style.display = fx[k] ? '' : 'none'; try { GM_setValue('fx', JSON.stringify(fx)); } catch (e) {} fxTick(Date.now(), true); };
+  const apply = v => { fx[k] = !!v; if (!fx[k]) fxBackDrop(k); setSw(sw.i, fx[k]); setSw(inSw.i, fx[k]); pn.box.style.display = fx[k] ? '' : 'none'; try { GM_setValue('fx', JSON.stringify(fx)); } catch (e) {} fxTick(Date.now(), true); };
   setSw(sw.i, fx[k]); setSw(inSw.i, fx[k]); pn.box.style.display = fx[k] ? '' : 'none';
   sw.i.onchange = () => apply(sw.i.checked); inSw.i.onchange = () => apply(inSw.i.checked); pn.apply = apply;
   pn.box.querySelector('.fxh').prepend(inSw.lab);
@@ -1799,33 +1807,64 @@ fxDefs.forEach(([k, label, pn]) => {
 });
 const fxBox = h('div', 'fxbox', null, ...fxDefs.map(x => x[2].box));
 let fxRaf = 0, fxStop = null;
+const fxBacks = {};   // panel -> the countdown whose LIVE badge you tapped, and that panel's Back button
 function liveBtn(c, on) {   // a badge is a button only while it says LIVE
   if (c.box.classList.contains('go') === on) return;
   c.box.classList.toggle('go', on); if (on) c.box.setAttribute('role', 'button'); else c.box.removeAttribute('role');
   c.box.setAttribute('aria-label', c.label + (on ? ' is live: show its panel' : ''));
 }
-function fxGoto(k) {   // tap a LIVE badge in Time until: glide up to that window's panel, then flash it
-  const def = fxDefs.find(d => d[0] === k); if (!def) return;
-  const pn = def[2], box = pn.box, sc = box.closest('.wrap'); if (!sc) return;
-  hideTip();
-  if (!fx[k]) pn.apply(true);   // the panel was switched off: switch it on so there is something to land on
+function fxGlide(sc, off, done) {   // animated scroll until off(), the distance still to go on screen, is used up
   if (fxStop) fxStop();
-  const off = () => box.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8;   // how far (on screen) the panel still is from the top of the view
   const zoom = () => sc.offsetHeight ? sc.getBoundingClientRect().height / sc.offsetHeight : 1;   // on a zoomed page, screen pixels and scroll units differ
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, d0 = off(), dur = calm ? 0 : Math.min(950, 400 + Math.abs(d0) * 0.2), t0 = performance.now();
   const evs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];   // touching or scrolling yourself takes over at once
   const end = () => { cancelAnimationFrame(fxRaf); evs.forEach(e => sc.removeEventListener(e, end, true)); if (fxStop === end) fxStop = null; };
   fxStop = end;
   evs.forEach(e => sc.addEventListener(e, end, { capture: true, passive: true }));
-  const flash = () => { box.classList.remove('fxjump'); void box.offsetWidth; box.classList.add('fxjump'); clearTimeout(box.jt); box.jt = setTimeout(() => box.classList.remove('fxjump'), 1600); };
   const step = () => {
     const p = dur ? Math.min(1, (performance.now() - t0) / dur) : 1, ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(2 - 2 * p, 3) / 2;
     sc.scrollTop += (off() - d0 * (1 - ease)) / zoom();
     if (p < 1) { fxRaf = requestAnimationFrame(step); return; }
     for (let i = 0; i < 3 && Math.abs(off()) > 1; i++) sc.scrollTop += off() / zoom();
-    end(); flash();
+    end(); done();
   };
   step();
+}
+function fxFlash(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(el.jt); el.jt = setTimeout(() => el.classList.remove(cls), ms); }
+const fxRowOf = t => rows.find(r => r.t === t) || rows.find(r => t.kan ? r.t.kan && String(r.t.id) === String(t.id) : !r.t.kan && r.t.v === t.v && (r.t.title || '') === (t.title || ''));
+function fxBackDrop(k) { const b = fxBacks[k]; if (!b) return; delete fxBacks[k]; b.el.remove(); }
+function fxBackLabel(k) {
+  const b = fxBacks[k], t = b.t, when = hl(Math.floor(t.v / 60), t.v % 60) + kDag(t), name = t.title ? tLabel(t) : '';
+  b.btn.textContent = '↩ Back to ' + when;
+  b.btn.title = 'Back to the ' + b.badge + ' badge on ' + when + (name ? ' · ' + name : ''); b.btn.setAttribute('aria-label', b.btn.title);
+}
+function fxBackSync() {   // after the list is rebuilt: drop a button whose countdown is gone, refresh the time it shows
+  Object.keys(fxBacks).forEach(k => { const r = fxRowOf(fxBacks[k].t); if (!r) return fxBackDrop(k); fxBacks[k].t = r.t; fxBackLabel(k); });
+}
+function fxBack(k, byKey) {   // the Back button: return to the very badge you tapped
+  const b = fxBacks[k]; if (!b) return;
+  const t = b.t, n = ['sun', 'gold', 'blue'].indexOf(k), turned = kan.side !== 'time';
+  fxBackDrop(k); hideTip();
+  if (turned) flipTo('time');   // you had swiped over to the Kanban side since
+  const go = () => {
+    const r = fxRowOf(t); if (!r) return;
+    const chip = r.chips[n].box, el = chip.getClientRects().length ? chip : r.row, sc = el.closest('.wrap'); if (!sc) return;   // (the badge is gone once its window has passed: go to its countdown)
+    fxGlide(sc, () => { const a = el.getBoundingClientRect(), w = sc.getBoundingClientRect(); return a.top + a.height / 2 - (w.top + w.height / 2); }, () => {
+      if (el === chip) fxFlash(chip, 'trkhit', 3100); else fxFlash(el, 'khl', 3200);
+      if (byKey) el.focus({ preventScroll: true });
+    });
+  };
+  if (turned) setTimeout(go, matchMedia('(prefers-reduced-motion: reduce)').matches ? 30 : 520); else go();
+}
+function fxGoto(k, t, byKey) {   // tap a LIVE badge in Time until: glide up to that window's panel, then flash it
+  const def = fxDefs.find(d => d[0] === k); if (!def) return;
+  const pn = def[2], box = pn.box, sc = box.closest('.wrap'); if (!sc) return;
+  hideTip();
+  if (!fx[k]) pn.apply(true);   // the panel was switched off: switch it on so there is something to land on
+  fxBackDrop(k);
+  const btn = h('button', 'fxback'), el = h('div', 'fxbk', null, btn); btn.type = 'button'; btn.onclick = e => fxBack(k, !e.detail);
+  fxBacks[k] = { t, el, btn, badge: { sun: 'Daylight', gold: 'Golden hour', blue: 'Blue hour' }[k] }; box.prepend(el); fxBackLabel(k);
+  fxGlide(sc, () => box.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8, () => { fxFlash(box, 'fxjump', 1600); if (byKey) btn.focus({ preventScroll: true }); });
 }
 // ---------- Kanban: the flip side of the Time until box ----------
 const KCATS = [{ id: 'backlog', name: 'Backlog', color: '#8ea0d8' }, { id: 'progress', name: 'In progress', color: '#ffa51f' }, { id: 'proactive', name: 'Proactive', color: '#b07cff' }, { id: 'done', name: 'Done', color: '#34c98a' }];
@@ -3268,6 +3307,7 @@ function showTip(el, text) {
 }
 function hideTip() { tip.classList.toggle('on', false); }
 function build() {
+  queueMicrotask(fxBackSync);   // the Back buttons in the sky panels follow the list
   tracked.sort((a, b) => a.v - b.v); rows = []; trashRows = [];
   const list = [...tracked.map(t => ({ t })), ...kanDerived().map(t => ({ t })), ...(planning ? trash.map(t => ({ t, del: true })) : [])].sort((a, b) => a.t.v - b.t.v);
   if (!list.length) { tl.replaceChildren(h('p', 'note', 'Nothing tracked yet.')); if (miniOn) miniRender(); return; }
@@ -3295,7 +3335,7 @@ function build() {
     // per-timer switch: count up after it goes off (also for a time that already went off before you switched it on)
     const sw = mkSw('Elapsed', true); setSw(sw.i, !!t.el); sw.lab.title = 'Show how long ago it went off';
     sw.i.onchange = () => { t.el = sw.i.checked; sw.i.setAttribute('aria-checked', String(t.el)); if (t.el) { delete t.ack; delete t.elOff; } else t.elOff = kdayStr(Date.now()); save(); };   // turning it off yourself is remembered for today, so it is not switched back on
-    const mkChip = (cls, label, tip) => { const pName = { sun: 'Sun now', gold: 'Golden hour', blue: 'Blue hour' }[cls], live = h('span', 'trl', '● LIVE'); live.style.display = 'none'; const box = h('span', 'trk dot ' + cls, null, h('span', 'trn', label), live); box.setAttribute('aria-label', label); box.style.display = 'none'; tipOn(box, () => tip + ' ● LIVE means that window is happening right now.' + (box.classList.contains('go') ? '\n\nClick or tap to scroll up to the ' + pName + ' panel.' : '') + (box.classList.contains('past') ? '\n\nDashed ring: this time already passed today, so this shows tomorrow’s window.' : '')); const go = e => { if (!box.classList.contains('go')) return; e.preventDefault(); e.stopPropagation(); if (e.type === 'click' && e.detail) box.blur(); fxGoto(cls); }; box.addEventListener('click', go); box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(e); }); return { box, live, label }; };
+    const mkChip = (cls, label, tip) => { const pName = { sun: 'Sun now', gold: 'Golden hour', blue: 'Blue hour' }[cls], live = h('span', 'trl', '● LIVE'); live.style.display = 'none'; const box = h('span', 'trk dot ' + cls, null, h('span', 'trn', label), live); box.setAttribute('aria-label', label); box.style.display = 'none'; tipOn(box, () => tip + ' ● LIVE means that window is happening right now.' + (box.classList.contains('go') ? '\n\nClick or tap to scroll up to the ' + pName + ' panel.' : '') + (box.classList.contains('past') ? '\n\nDashed ring: this time already passed today, so this shows tomorrow’s window.' : '')); const go = e => { if (!box.classList.contains('go')) return; e.preventDefault(); e.stopPropagation(); if (e.type === 'click' && e.detail) box.blur(); fxGoto(cls, t, !(e.type === 'click' && e.detail)); }; box.addEventListener('click', go); box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(e); }); return { box, live, label }; };
     const chips = [mkChip('sun', '☀️ Daylight', 'Your chosen time falls between sunrise and sunset, so there is still daylight then.'), mkChip('gold', '🌇 Golden hour', 'Your chosen time falls inside a golden-hour window: low sun and soft, warm light.'), mkChip('blue', '🔵 Blue hour', 'Your chosen time falls inside a blue-hour window: deep twilight just before sunrise or after sunset.')];
     const chipRow = h('div', 'trkr', null, ...chips.map(c => c.box)); chipRow.style.display = 'none'; tr1.append(chipRow);
     const mb = h('button', 'x', '⌚'); mb.title = 'Show only this timer in a small window'; mb.setAttribute('aria-label', 'Show only this timer in a small window'); mb.onclick = () => miniEnter(t);
