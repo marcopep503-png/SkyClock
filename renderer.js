@@ -775,7 +775,6 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 .relrow select{max-width:100%;flex:1;min-width:0}
 .relnum{width:64px!important;flex:none!important;display:inline-block!important}
 .relprev{font-weight:700;font-size:13px;margin:6px 0}
-.gapc .gapn{min-width:34px;font-weight:700}.gapc .relprev{font-size:18px}.gapc .relrow select{flex:2 1 130px}.gapc .relrow input[type=time]{flex:1 1 110px;width:auto!important;min-width:0;margin:0}
 .ktpl .krel{margin:8px 0 0}.krel .relrow input[type=date]{flex:1}
 .kdall{width:100%;margin:6px 0}
 .kdel2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;padding:8px 10px;border:1.5px dashed var(--kc);border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;text-shadow:none;color:#fff}
@@ -945,6 +944,7 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 .trk.dot{width:13px;height:13px;padding:0;gap:0;justify-content:center}
 .trk.dot .trn{display:none}
 .trk.past{border:2px dashed rgba(255,255,255,.9);opacity:.72}
+.trk.kgo{position:relative;cursor:pointer}.trk.kgo::after{content:"";position:absolute;inset:-7px -2px}.trk.kgo:focus-visible{outline:2px solid #fff;outline-offset:2px}.fxp{scroll-margin-top:8px}
 .trl{font-size:9px;letter-spacing:.4px;padding:0 5px;border-radius:99px;background:rgba(0,0,0,.45);color:#fff;text-shadow:none;animation:pulseT 1.1s ease-in-out infinite}
 .trk.fxtip:hover{text-decoration:none}
 .shell:not(.grain) .trl{background:linear-gradient(90deg,var(--l1,#f5a623),var(--l2,#8b8ff5));text-shadow:0 1px 2px rgba(0,0,0,.5)}
@@ -1711,6 +1711,7 @@ function rowChips(r, tgt, n, past) {   // indicators on a Time until row: a smal
   const a = rangesFor(tgt);
   const st = [[inAny(a.sun, tgt), liveNow(a.sun, tgt, n)], [inAny(a.gold, tgt), liveNow(a.gold, tgt, n)], [inAny(a.blue, tgt), liveNow(a.blue, tgt, n)]];
   st.forEach(([inside, live], i) => { r.chips[i].box.style.display = inside ? '' : 'none'; r.chips[i].live.style.display = inside && live ? '' : 'none'; r.chips[i].box.classList.toggle('dot', !(inside && live)); r.chips[i].box.classList.toggle('past', !!past); });
+  st.forEach(([inside, live], i) => { const b = r.chips[i].box, on = inside && live; if (b.classList.contains('kgo') === on) return; b.classList.toggle('kgo', on); if (on) b.setAttribute('role', 'button'); else b.removeAttribute('role'); b.setAttribute('aria-label', b.querySelector('.trn').textContent + (on ? ', live. Jump up to its box' : '')); });
   r.chipRow.style.display = st.some(x => x[0]) ? 'flex' : 'none'; const anyLive = st.some(x => x[0] && x[1]); r.chipRow.classList.toggle('live', anyLive);
   if (anyLive !== r.chipLive) { r.chipLive = anyLive; const bar = r.row.querySelector('.bar'); if (anyLive && bar) r.row.insertBefore(r.chipRow, bar); else r.tr1.append(r.chipRow); }   // live: the indicators get their own full-width line under the time and countdown; otherwise the small circles sit beside the time   // any live: the row drops under the time; otherwise the circles sit beside it
 }
@@ -1786,10 +1787,16 @@ fxDefs.forEach(([k, label, pn]) => {
   inSw.lab.querySelector('.sl').remove(); inSw.lab.title = 'Turn ' + nm + ' off'; inSw.i.setAttribute('aria-label', 'Turn ' + nm + ' off');
   const apply = v => { fx[k] = !!v; setSw(sw.i, fx[k]); setSw(inSw.i, fx[k]); pn.box.style.display = fx[k] ? '' : 'none'; try { GM_setValue('fx', JSON.stringify(fx)); } catch (e) {} fxTick(Date.now(), true); };
   setSw(sw.i, fx[k]); setSw(inSw.i, fx[k]); pn.box.style.display = fx[k] ? '' : 'none';
-  sw.i.onchange = () => apply(sw.i.checked); inSw.i.onchange = () => apply(inSw.i.checked);
+  sw.i.onchange = () => apply(sw.i.checked); inSw.i.onchange = () => apply(inSw.i.checked); pn.show = () => apply(true);
   pn.box.querySelector('.fxh').prepend(inSw.lab);
   fxRow.append(sw.lab);
 });
+function skyGo(k) {   // from a LIVE tag on a Time until row: glide up to its box (Sun now, Golden hour or Blue hour) and flash it
+  const p = { sun: pSun, gold: pGold, blue: pBlue }[k], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!fx[k]) p.show();   // that box is switched off: switch it back on first
+  p.box.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+  p.box.classList.remove('khl'); void p.box.offsetWidth; p.box.classList.add('khl'); setTimeout(() => p.box.classList.remove('khl'), 3200);
+}
 const fxBox = h('div', 'fxbox', null, ...fxDefs.map(x => x[2].box));
 // ---------- Kanban: the flip side of the Time until box ----------
 const KCATS = [{ id: 'backlog', name: 'Backlog', color: '#8ea0d8' }, { id: 'progress', name: 'In progress', color: '#ffa51f' }, { id: 'proactive', name: 'Proactive', color: '#b07cff' }, { id: 'done', name: 'Done', color: '#34c98a' }];
@@ -2816,48 +2823,7 @@ indSw.i.onchange = () => applyInd(indSw.i.checked);
 uMuteSw.lab.title = 'Silence the Time until sounds (the countdown beeps and your files) until you switch this off'; uMuteSw.i.setAttribute('aria-label', 'Silence the Time until sounds');
 setSw(uMuteSw.i, uMute);
 uMuteSw.i.onchange = () => { uMute = uMuteSw.i.checked; try { GM_setValue('uMute', uMute); } catch (e) {} if (uMute) { try { sndSilence('until'); } catch (e) {} } };
-/* ---------- the gap between two times: each side is a typed time, the current time, or any countdown in the list ---------- */
-const gapBox = h('details', 'rel gapc'), gapSum = h('summary', null, '🧮 Time between two times');
-const gapOut = h('div', 'relprev', 'Pick or type both times.'), gapMore = h('p', 'note'), gapSwap = h('button', 'add sm2', '⇅ Swap'); gapSwap.type = 'button'; gapSwap.title = 'Swap the From and To times'; gapOut.setAttribute('role', 'status');
-const gapSide = (name, src) => {
-  const sel = h('select'), box = h('input', 'tin'); box.type = 'time'; sel.setAttribute('aria-label', name + ': where the time comes from'); box.setAttribute('aria-label', name + ' time');
-  sel.append(opt('type', 'Type a time'), opt('now', 'Now')); sel.value = src; box.style.display = src === 'type' ? '' : 'none';
-  return { sel, box, src, list: [], row: h('div', 'relrow', null, h('span', 'gapn', name), sel, box) };   // src: 'type', 'now', or the countdown picked from the list
-};
-const gapA = gapSide('From', 'now'), gapB = gapSide('To', 'type');
-const gapAt = s => (s % 60 ? relClock(s) : hl(Math.floor(s / 3600), Math.floor(s % 3600 / 60)));
-const gapDur = s => [[Math.floor(s / 3600), 'h'], [Math.floor(s % 3600 / 60), 'min'], [s % 60, 's']].filter(p => p[0]).map(p => p[0] + ' ' + p[1]).join(' ') || '0 min';
-const gapNum = x => String(Math.round(x * 100) / 100);
-const gapSecs = g => {
-  if (g.src === 'now') return Math.floor(sodOf(Date.now()) / 60) * 60;   // whole minutes, like the clock
-  if (g.src === 'type') { const m = /^(\d\d):(\d\d)/.exec(g.box.value); return m ? +m[1] * 3600 + +m[2] * 60 : null; }
-  return tS(g.src);
-};
-const gapPut = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-const gapSync = () => {
-  gapA.box.style.display = gapA.src === 'type' ? '' : 'none'; gapB.box.style.display = gapB.src === 'type' ? '' : 'none';
-  const a = gapSecs(gapA), b = gapSecs(gapB);
-  if (a == null || b == null) { gapPut(gapOut, 'Pick or type both times.'); gapPut(gapMore, ''); return; }
-  const d = ((b - a) % 86400 + 86400) % 86400;   // forward from From to To, going past midnight when To is earlier
-  gapPut(gapOut, d ? gapDur(d) + (b < a ? ' (into the next day)' : '') : 'Same time: no gap');
-  gapPut(gapMore, d ? gapAt(a) + ' → ' + gapAt(b) + ' is ' + gapNum(d / 3600) + (d === 3600 ? ' hour' : ' hours') + ', or ' + gapNum(d / 60) + (d === 60 ? ' minute' : ' minutes') + '. The other way round, ' + gapAt(b) + ' → ' + gapAt(a) + ', is ' + gapDur(86400 - d) + '.' : 'Both are ' + gapAt(a) + '.');
-};
-const gapFill = g => {
-  g.list = rows.map(r => r.t).filter(t => t && isFinite(t.v));
-  g.sel.replaceChildren(opt('type', 'Type a time'), opt('now', 'Now'), ...g.list.map((t, i) => opt('r' + i, hl(Math.floor(t.v / 60), t.v % 60) + (t.sc ? ' +' + t.sc + 's' : '') + (t.title ? ' · ' + tLabel(t) : ''))));
-  if (typeof g.src === 'object') { const i = g.list.indexOf(g.src); if (i >= 0) { g.sel.value = 'r' + i; return; } g.src = 'type'; }   // that countdown has left the list
-  g.sel.value = g.src;
-};
-[gapA, gapB].forEach(g => {
-  ['focus', 'mousedown', 'touchstart'].forEach(ev => g.sel.addEventListener(ev, () => gapFill(g), { passive: true }));
-  g.sel.onchange = () => { const v = g.sel.value; g.src = v === 'type' || v === 'now' ? v : g.list[+v.slice(1)] || 'type'; gapSync(); };
-  g.box.oninput = g.box.onchange = gapSync;
-});
-gapSwap.onclick = () => { const s = gapA.src, v = gapA.box.value; gapA.src = gapB.src; gapA.box.value = gapB.box.value; gapB.src = s; gapB.box.value = v; gapFill(gapA); gapFill(gapB); gapSync(); };
-gapBox.append(gapSum, gapA.row, gapB.row, gapOut, gapMore, gapSwap, h('p', 'note', 'Compares clock times only (dates are not counted). If To is earlier than From, it counts into the next day.'));
-gapBox.addEventListener('toggle', () => { if (gapBox.open) { gapFill(gapA); gapFill(gapB); gapSync(); } });
-setInterval(() => { if (gapBox.open && !document.hidden) gapSync(); }, 1000);
-const timeSec = h('section', 'g', null, h('div', 'tuh', null, h('div', 'ttl', 'Time until'), planSw.lab), sndMkSil('until'), flipBtn, indRow, planBar, h('div', 'ctl', null, inp, addBtn), tIn, chipBox, relBox, gapBox, undoBar, tl);
+const timeSec = h('section', 'g', null, h('div', 'tuh', null, h('div', 'ttl', 'Time until'), planSw.lab), sndMkSil('until'), flipBtn, indRow, planBar, h('div', 'ctl', null, inp, addBtn), tIn, chipBox, relBox, undoBar, tl);
 const kanSec = h('section', 'g kan', null, flipBack, kMonth, kArchBtn, kdAll, h('p', 'note', 'Tap a card to open its checklist.'), h('div', 'kopt', null, incSw.lab), h('div', 'kopt', null, dsdSw.lab), h('div', 'kopt', null, issSw.lab), ...kSecs.map(s => s.box)); kanSec.style.display = 'none';
 const flipBox = h('div', 'flip', null, timeSec, kanSec);
 function flipTo(side, instant) {   // the box turns over like a card
@@ -3259,7 +3225,10 @@ function build() {
     // per-timer switch: count up after it goes off (also for a time that already went off before you switched it on)
     const sw = mkSw('Elapsed', true); setSw(sw.i, !!t.el); sw.lab.title = 'Show how long ago it went off';
     sw.i.onchange = () => { t.el = sw.i.checked; sw.i.setAttribute('aria-checked', String(t.el)); if (t.el) { delete t.ack; delete t.elOff; } else t.elOff = kdayStr(Date.now()); save(); };   // turning it off yourself is remembered for today, so it is not switched back on
-    const mkChip = (cls, label, tip) => { const live = h('span', 'trl', '● LIVE'); live.style.display = 'none'; const box = h('span', 'trk dot ' + cls, null, h('span', 'trn', label), live); box.setAttribute('aria-label', label); box.style.display = 'none'; tipOn(box, () => tip + ' ● LIVE means that window is happening right now.' + (box.classList.contains('past') ? '\n\nDashed ring: this time already passed today, so this shows tomorrow’s window.' : '')); return { box, live }; };
+    const mkChip = (cls, label, tip) => { const live = h('span', 'trl', '● LIVE'); live.style.display = 'none'; const box = h('span', 'trk dot ' + cls, null, h('span', 'trn', label), live); box.setAttribute('aria-label', label); box.style.display = 'none'; tipOn(box, () => tip + ' ● LIVE means that window is happening right now.' + (box.classList.contains('kgo') ? ' Tap or click it to jump up to its box.' : '') + (box.classList.contains('past') ? '\n\nDashed ring: this time already passed today, so this shows tomorrow’s window.' : '')); 
+      const jump = e => { if (!box.classList.contains('kgo') || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); e.stopPropagation(); hideTip(); skyGo(cls); };   // only while it says LIVE
+      box.addEventListener('click', jump); box.addEventListener('keydown', jump);
+      return { box, live }; };
     const chips = [mkChip('sun', '☀️ Daylight', 'Your chosen time falls between sunrise and sunset, so there is still daylight then.'), mkChip('gold', '🌇 Golden hour', 'Your chosen time falls inside a golden-hour window: low sun and soft, warm light.'), mkChip('blue', '🔵 Blue hour', 'Your chosen time falls inside a blue-hour window: deep twilight just before sunrise or after sunset.')];
     const chipRow = h('div', 'trkr', null, ...chips.map(c => c.box)); chipRow.style.display = 'none'; tr1.append(chipRow);
     const mb = h('button', 'x', '⌚'); mb.title = 'Show only this timer in a small window'; mb.setAttribute('aria-label', 'Show only this timer in a small window'); mb.onclick = () => miniEnter(t);
