@@ -775,6 +775,7 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 .relrow select{max-width:100%;flex:1;min-width:0}
 .relnum{width:64px!important;flex:none!important;display:inline-block!important}
 .relprev{font-weight:700;font-size:13px;margin:6px 0}
+.gapc .gapn{min-width:34px;font-weight:700}.gapc .relprev{font-size:18px}.gapc .relrow select{flex:2 1 130px}.gapc .relrow input[type=time]{flex:1 1 110px;width:auto!important;min-width:0;margin:0}
 .ktpl .krel{margin:8px 0 0}.krel .relrow input[type=date]{flex:1}
 .kdall{width:100%;margin:6px 0}
 .kdel2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;padding:8px 10px;border:1.5px dashed var(--kc);border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;text-shadow:none;color:#fff}
@@ -2815,7 +2816,48 @@ indSw.i.onchange = () => applyInd(indSw.i.checked);
 uMuteSw.lab.title = 'Silence the Time until sounds (the countdown beeps and your files) until you switch this off'; uMuteSw.i.setAttribute('aria-label', 'Silence the Time until sounds');
 setSw(uMuteSw.i, uMute);
 uMuteSw.i.onchange = () => { uMute = uMuteSw.i.checked; try { GM_setValue('uMute', uMute); } catch (e) {} if (uMute) { try { sndSilence('until'); } catch (e) {} } };
-const timeSec = h('section', 'g', null, h('div', 'tuh', null, h('div', 'ttl', 'Time until'), planSw.lab), sndMkSil('until'), flipBtn, indRow, planBar, h('div', 'ctl', null, inp, addBtn), tIn, chipBox, relBox, undoBar, tl);
+/* ---------- the gap between two times: each side is a typed time, the current time, or any countdown in the list ---------- */
+const gapBox = h('details', 'rel gapc'), gapSum = h('summary', null, '🧮 Time between two times');
+const gapOut = h('div', 'relprev', 'Pick or type both times.'), gapMore = h('p', 'note'), gapSwap = h('button', 'add sm2', '⇅ Swap'); gapSwap.type = 'button'; gapSwap.title = 'Swap the From and To times'; gapOut.setAttribute('role', 'status');
+const gapSide = (name, src) => {
+  const sel = h('select'), box = h('input', 'tin'); box.type = 'time'; sel.setAttribute('aria-label', name + ': where the time comes from'); box.setAttribute('aria-label', name + ' time');
+  sel.append(opt('type', 'Type a time'), opt('now', 'Now')); sel.value = src; box.style.display = src === 'type' ? '' : 'none';
+  return { sel, box, src, list: [], row: h('div', 'relrow', null, h('span', 'gapn', name), sel, box) };   // src: 'type', 'now', or the countdown picked from the list
+};
+const gapA = gapSide('From', 'now'), gapB = gapSide('To', 'type');
+const gapAt = s => (s % 60 ? relClock(s) : hl(Math.floor(s / 3600), Math.floor(s % 3600 / 60)));
+const gapDur = s => [[Math.floor(s / 3600), 'h'], [Math.floor(s % 3600 / 60), 'min'], [s % 60, 's']].filter(p => p[0]).map(p => p[0] + ' ' + p[1]).join(' ') || '0 min';
+const gapNum = x => String(Math.round(x * 100) / 100);
+const gapSecs = g => {
+  if (g.src === 'now') return Math.floor(sodOf(Date.now()) / 60) * 60;   // whole minutes, like the clock
+  if (g.src === 'type') { const m = /^(\d\d):(\d\d)/.exec(g.box.value); return m ? +m[1] * 3600 + +m[2] * 60 : null; }
+  return tS(g.src);
+};
+const gapPut = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+const gapSync = () => {
+  gapA.box.style.display = gapA.src === 'type' ? '' : 'none'; gapB.box.style.display = gapB.src === 'type' ? '' : 'none';
+  const a = gapSecs(gapA), b = gapSecs(gapB);
+  if (a == null || b == null) { gapPut(gapOut, 'Pick or type both times.'); gapPut(gapMore, ''); return; }
+  const d = ((b - a) % 86400 + 86400) % 86400;   // forward from From to To, going past midnight when To is earlier
+  gapPut(gapOut, d ? gapDur(d) + (b < a ? ' (into the next day)' : '') : 'Same time: no gap');
+  gapPut(gapMore, d ? gapAt(a) + ' → ' + gapAt(b) + ' is ' + gapNum(d / 3600) + (d === 3600 ? ' hour' : ' hours') + ', or ' + gapNum(d / 60) + (d === 60 ? ' minute' : ' minutes') + '. The other way round, ' + gapAt(b) + ' → ' + gapAt(a) + ', is ' + gapDur(86400 - d) + '.' : 'Both are ' + gapAt(a) + '.');
+};
+const gapFill = g => {
+  g.list = rows.map(r => r.t).filter(t => t && isFinite(t.v));
+  g.sel.replaceChildren(opt('type', 'Type a time'), opt('now', 'Now'), ...g.list.map((t, i) => opt('r' + i, hl(Math.floor(t.v / 60), t.v % 60) + (t.sc ? ' +' + t.sc + 's' : '') + (t.title ? ' · ' + tLabel(t) : ''))));
+  if (typeof g.src === 'object') { const i = g.list.indexOf(g.src); if (i >= 0) { g.sel.value = 'r' + i; return; } g.src = 'type'; }   // that countdown has left the list
+  g.sel.value = g.src;
+};
+[gapA, gapB].forEach(g => {
+  ['focus', 'mousedown', 'touchstart'].forEach(ev => g.sel.addEventListener(ev, () => gapFill(g), { passive: true }));
+  g.sel.onchange = () => { const v = g.sel.value; g.src = v === 'type' || v === 'now' ? v : g.list[+v.slice(1)] || 'type'; gapSync(); };
+  g.box.oninput = g.box.onchange = gapSync;
+});
+gapSwap.onclick = () => { const s = gapA.src, v = gapA.box.value; gapA.src = gapB.src; gapA.box.value = gapB.box.value; gapB.src = s; gapB.box.value = v; gapFill(gapA); gapFill(gapB); gapSync(); };
+gapBox.append(gapSum, gapA.row, gapB.row, gapOut, gapMore, gapSwap, h('p', 'note', 'Compares clock times only (dates are not counted). If To is earlier than From, it counts into the next day.'));
+gapBox.addEventListener('toggle', () => { if (gapBox.open) { gapFill(gapA); gapFill(gapB); gapSync(); } });
+setInterval(() => { if (gapBox.open && !document.hidden) gapSync(); }, 1000);
+const timeSec = h('section', 'g', null, h('div', 'tuh', null, h('div', 'ttl', 'Time until'), planSw.lab), sndMkSil('until'), flipBtn, indRow, planBar, h('div', 'ctl', null, inp, addBtn), tIn, chipBox, relBox, gapBox, undoBar, tl);
 const kanSec = h('section', 'g kan', null, flipBack, kMonth, kArchBtn, kdAll, h('p', 'note', 'Tap a card to open its checklist.'), h('div', 'kopt', null, incSw.lab), h('div', 'kopt', null, dsdSw.lab), h('div', 'kopt', null, issSw.lab), ...kSecs.map(s => s.box)); kanSec.style.display = 'none';
 const flipBox = h('div', 'flip', null, timeSec, kanSec);
 function flipTo(side, instant) {   // the box turns over like a card
