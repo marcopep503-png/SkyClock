@@ -1833,10 +1833,15 @@ function fxGlide(sc, off, done) {   // animated scroll until off(), the distance
 function fxFlash(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(el.jt); el.jt = setTimeout(() => el.classList.remove(cls), ms); }
 const fxRowOf = t => rows.find(r => r.t === t) || rows.find(r => t.kan ? r.t.kan && String(r.t.id) === String(t.id) : !r.t.kan && r.t.v === t.v && (r.t.title || '') === (t.title || ''));
 function fxBackDrop(k) { const b = fxBacks[k]; if (!b) return; delete fxBacks[k]; b.el.remove(); }
-function fxBackLabel(k) {
+function fxBackLabel(k, n = Date.now()) {
   const b = fxBacks[k], t = b.t, when = hl(Math.floor(t.v / 60), t.v % 60) + kDag(t), name = t.title ? tLabel(t) : '';
-  b.btn.textContent = '↩ Back to ' + when;
-  b.btn.title = 'Back to the ' + b.badge + ' badge on ' + when + (name ? ' · ' + name : ''); b.btn.setAttribute('aria-label', b.btn.title);
+  if (b.sec !== tS(t)) {   // like the alarm's countdowns: the moment this time next comes round is worked out once, so the check stays after it is reached
+    const n0 = Math.floor((t.frz || n) / 1000) * 1000; let dn = tS(t) - sodOf(n0); if (dn < -2) dn += 86400;   // (-2: a badge tapped just as its time passed still counts as reached)
+    b.sec = tS(t); b.at = n0 + dn * 1000;
+  }
+  const hit = n >= b.at, txt = '↩ Back to ' + when + (hit ? ' ✓' : ''), tip = 'Back to the ' + b.badge + ' badge on ' + when + (hit ? ' (time reached)' : '') + (name ? ' · ' + name : '');
+  if (b.btn.textContent !== txt) b.btn.textContent = txt;
+  if (b.btn.title !== tip) { b.btn.title = tip; b.btn.setAttribute('aria-label', tip); }
 }
 function fxBackSync() {   // after the list is rebuilt: drop a button whose countdown is gone, refresh the time it shows
   Object.keys(fxBacks).forEach(k => { const r = fxRowOf(fxBacks[k].t); if (!r) return fxBackDrop(k); fxBacks[k].t = r.t; fxBackLabel(k); });
@@ -4581,6 +4586,7 @@ function tick() {
   kanTick(n);
   pmTick(n);
   alarmTick(n);
+  Object.keys(fxBacks).forEach(k => fxBackLabel(k, n));   // the check on a Back button once its time is reached
   if (pendingSounds.length && AC && AC.state === 'running') flushPending();
   trashTick(n, sod);
   elDayRoll(n);
@@ -4744,7 +4750,7 @@ function setLoc(l, persist) {
   const tzChanged = l.tz !== TZ;
   skyLocBad = false; loc = l; TZ = l.tz; LAT = l.lat; LON = l.lon; mkFmts();
   if (tzChanged) wakeEnd = null; skyKey = ''; chipKey = -1; resetAt = 0; fxLast = 0; moonCache.key = '';
-  tracked.forEach(t => { delete t.span; delete t.dur0; }); rows.forEach(r => { r.last = NaN; r.first = true; });   // countdowns re-measure in the new zone (no false "time reached")
+  tracked.forEach(t => { delete t.span; delete t.dur0; }); rows.forEach(r => { r.last = NaN; r.first = true; }); Object.values(fxBacks).forEach(b => delete b.sec);   // countdowns re-measure in the new zone (no false "time reached")
   if (persist) { try { GM_setValue('loc', JSON.stringify({ id: l.id, lat: l.lat, lon: l.lon, tz: l.tz, city: l.city })); if (tzChanged) GM_setValue('wakeEnd', 0); save(); } catch (e) {} }
   renderLoc(); pmDayKey = ''; pmRender(); tick();
 }
