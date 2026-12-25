@@ -1180,7 +1180,7 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 @media (prefers-reduced-motion:reduce){.mncd.lap.over{animation:none}}
 .mnbody .bar{margin-top:8px}
 .mnfoot{display:flex;align-items:center;gap:8px;margin-top:6px;min-height:22px}
-.mnfoot .sw{margin-left:auto}
+.mnfoot .sw{margin-left:auto}.mnfoot .sw + .sw{margin-left:0}.mnfoot .sw,.mnfoot .sndsil{flex:none;white-space:nowrap}.mnfoot .mnlen{min-width:0;overflow:hidden;text-overflow:ellipsis}.mnfoot:has(.sndsil:not([style*="none"])) .mnlen{display:none}
 .mnfoot .sndsil{padding:1px 8px;font-size:11px;line-height:1.3;height:22px;box-sizing:border-box}
 .mnok{padding:2px 10px}
 .mnb{background:transparent;font-size:14px;line-height:1;padding:2px 8px;border-radius:7px;opacity:.85;text-shadow:none;cursor:pointer}
@@ -3053,6 +3053,9 @@ const MINI_W = 300;
 let miniOn = false, miniSel = null, miniView = 'time', miniIdxLast = 0, miniRefs = null, miniColl = {}, miniAcc = 0, miniWheelAt = 0, miniHintT = 0, miniFitRaf = 0, miniPinned = {}, miniPeekT = 0, miniLastH = 0, miniDrag = null, miniBack = null, miniScroll = 0;
 try { const v = GM_getValue('miniPins', {}); if (v && typeof v === 'object' && !Array.isArray(v)) miniPinned = v; } catch (e) {}
 const savePins = () => { try { GM_setValue('miniPins', { ...miniPinned }); } catch (e) {} };
+let miniStay = false; try { miniStay = !!GM_getValue('miniStay', false); } catch (e) {}   // "Stay put": a finished pomodoro does not take you out of the small window (an alarm still does)
+const mnStay = mkSw('Stay put', true); mnStay.i.checked = miniStay; mnStay.lab.title = 'When another countdown finishes, stay on this one (alarms still take over)';
+mnStay.i.onchange = () => { miniStay = mnStay.i.checked; try { GM_setValue('miniStay', miniStay); } catch (e) {} };
 const mnPk = h('div', 'mnpk t'), mnPkB = h('div', 'mnpk b'), mnBody = h('div', 'mnbody');
 const mnBack = h('div', 'mnback'); mnBack.setAttribute('role', 'button'); mnBack.tabIndex = 0; mnBack.title = 'Go back to the countdown you were on before the notification took you here (Backspace)';
 const mini = h('div', 'mini', null, mnBack, mnBody, mnPk, mnPkB);
@@ -3098,7 +3101,7 @@ function miniPeek(t, b, hold) {   // no animation: the lines simply appear and d
   shell.classList.toggle('pk-t', !!t); shell.classList.toggle('pk-b', !!b);
   if (hold) { clearTimeout(miniPeekT); miniPeekT = setTimeout(() => { miniPeekT = 0; shell.classList.remove('pk-t', 'pk-b'); }, 1500); }
 }
-mini.addEventListener('mousemove', e => { if (!miniOn || miniPeekT) return; const r = mini.getBoundingClientRect(); miniPeek(e.clientY - r.top < 30, r.bottom - e.clientY < 30, false); });
+mini.addEventListener('mousemove', e => { if (!miniOn || miniPeekT) return; const r = mini.getBoundingClientRect(); miniPeek(e.clientY - r.top < 30, r.bottom - e.clientY < 30 && !e.target.closest('.mnfoot label'), false); });   // (not over a footer switch: the line would cover it)
 mini.addEventListener('mouseleave', () => { if (!miniPeekT) miniPeek(false, false, false); });
 function miniRender() {
   if (!miniOn) return;
@@ -3117,7 +3120,7 @@ function miniRender() {
     const es = mkSw('Elapsed', true); miniSwSet('t' + (t.id || ''), es.i, !!t.el); es.i.onchange = () => { r.sw.i.checked = es.i.checked; r.sw.i.onchange(); };
     const ttl = h('div', 'mnttl md'); ttl.replaceChildren(...tNodes(t)); ttl.title = t.title ? tLabel(t) : ''; if (!t.title) ttl.style.display = 'none'; const tcp = t.kcap ? tCap(t) : null;
     miniRefs.t = { cdM, cdS, cd, fill };
-    mnBody.replaceChildren(h('div', 'mntop', null, h('div', 'mnl', null, h('div', 'mnlab', hl(Math.floor(t.v / 60), t.v % 60) + kDag(t)), ttl, ...(tcp ? [tcp] : [])), cd), h('div', 'bar', null, fill), h('div', 'mnfoot', null, sndMkSil('until'), es.lab));
+    mnBody.replaceChildren(h('div', 'mntop', null, h('div', 'mnl', null, h('div', 'mnlab', hl(Math.floor(t.v / 60), t.v % 60) + kDag(t)), ttl, ...(tcp ? [tcp] : [])), cd), h('div', 'bar', null, fill), h('div', 'mnfoot', null, sndMkSil('until'), mnStay.lab, es.lab));
     return;
   }
   const [cid, iid] = String(r.t.id).split(':'), c = kan.cards.find(z => z.id === cid);
@@ -3154,7 +3157,7 @@ function miniRender() {
     list.append(row);
   });
   if (!shown.length && !coll) list.append(h('p', 'mnnote', 'No checklist items yet.'));
-  mnBody.replaceChildren(head, cl, dtl, ipb, h('div', 'mnprog', null, mnSeg, pt), ...(coll && !shown.length ? [] : [list]));
+  mnBody.replaceChildren(head, cl, dtl, ipb, h('div', 'mnprog', null, mnSeg, pt), ...(coll && !shown.length ? [] : [list]), h('div', 'mnfoot', null, mnStay.lab));
 }
 function miniTimerRender(kind) {   // the alarm and the pomodoro share one small layout: end time top left, countdown top right, bar, length bottom left, Elapsed switch bottom right
   const al = kind === 'alarm';
@@ -3166,7 +3169,7 @@ function miniTimerRender(kind) {   // the alarm and the pomodoro share one small
   es.lab.title = al ? 'Show how long ago the alarm went off' : 'Keep counting time after a pomodoro ends';
   miniRefs.a = { al, endEl, cdM, cdS, cd, fill, lens, head, work, tip: null, tipOn: false };
   if (head) { const x = miniRefs.a, tip = x.tip = h('div', 'mntip'); tip.style.display = 'none'; head.onmouseenter = () => { x.tipOn = true; tip.textContent = x.tipTxt || ''; tip.style.display = x.tipTxt ? '' : 'none'; }; head.onmouseleave = () => { x.tipOn = false; tip.style.display = 'none'; }; }
-  mnBody.replaceChildren(h('div', 'mntop', null, h('div', 'mnl', null, endEl, ...(head ? [head] : [])), cd), h('div', 'bar', null, fill), h('div', 'mnfoot', null, lens, sndMkSil(al ? 'alarm' : 'pomo'), es.lab), ...(miniRefs.a.tip ? [miniRefs.a.tip] : []));   // same layout and height as a Time until card; the pomodoro's heading sits under the end time like a title   // room for the Silence button even when it is not showing (pomodoro)
+  mnBody.replaceChildren(h('div', 'mntop', null, h('div', 'mnl', null, endEl, ...(head ? [head] : [])), cd), h('div', 'bar', null, fill), h('div', 'mnfoot', null, lens, sndMkSil(al ? 'alarm' : 'pomo'), mnStay.lab, es.lab), ...(miniRefs.a.tip ? [miniRefs.a.tip] : []));   // same layout and height as a Time until card; the pomodoro's heading sits under the end time like a title   // room for the Silence button even when it is not showing (pomodoro)
   if (head) pmTlHook(head, mnBody, () => { const x = miniRefs.a; if (x && x.tip) { x.tipOn = false; x.tip.style.display = 'none'; } }, miniTick, true);
   miniTick();
 }
@@ -3236,7 +3239,8 @@ function miniEnter(t) {   // t: a Time until timer, or 'alarm' / 'pomo'
   miniRender(); miniTick();
   requestAnimationFrame(() => { miniFit(true); setTimeout(() => miniFit(true), 200); });   // sized once now, and once more after fonts and layout have settled
 }
-function miniAlert(target) {   // an alarm or pomodoro just finished: leave the small window if it is open, then scroll the full window to it if it is not already in view
+function miniAlert(target, canStay) {   // an alarm or pomodoro just finished: leave the small window if it is open, then scroll the full window to it if it is not already in view
+  if (miniOn && miniStay && canStay) { miniRender(); miniTick(); return; }   // "Stay put" is on and the small window was showing something else: stay on it
   if (miniOn) miniExit(false);
   const go = () => {
     try {
@@ -4479,12 +4483,13 @@ function pmTick(n) {                                   // every tick: finish a p
   if (s && s.cur && !s.pauseAt) {
     const endAt = s.cur.start + s.cur.dur + (s.cur.shift || 0);
     if (n >= endAt) {
+      const onPomo = !!(miniSel && miniSel.kind === 'pomo');   // noted first: a finished session leaves the small window's list
       pmEndCur('full', endAt);
       const done = s.n >= PM_MAX;
       notify(done ? 'Pomodoro session complete' : 'Pomodoro ' + s.n + ' complete', 'Worked ' + fmt(Math.round(s.worked)) + ' so far.', { kind: 'pomo' });
       pmChime();
       if (done) pmEndSession(endAt);
-      savePm(); pmRender(); s = pm.session; miniAlert(done ? pmSum : pmRunBox);
+      savePm(); pmRender(); s = pm.session; miniAlert(done ? pmSum : pmRunBox, !onPomo);
     }
   } else if (s && !s.cur && pmDay(n) !== s.day) {      // a session left open overnight is closed (counting stops at midnight)
     pmEndSession(Math.min(n, eodOf(s.endedAt || s.startAt))); savePm(); pmRender(); s = null;
