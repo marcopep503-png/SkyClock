@@ -3054,8 +3054,18 @@ let miniOn = false, miniSel = null, miniView = 'time', miniIdxLast = 0, miniRefs
 try { const v = GM_getValue('miniPins', {}); if (v && typeof v === 'object' && !Array.isArray(v)) miniPinned = v; } catch (e) {}
 const savePins = () => { try { GM_setValue('miniPins', { ...miniPinned }); } catch (e) {} };
 let miniStay = false; try { miniStay = !!GM_getValue('miniStay', false); } catch (e) {}   // "Stay put": a finished pomodoro does not take you out of the small window (an alarm still does)
-const mnStay = mkSw('Stay put', true); mnStay.i.checked = miniStay; mnStay.lab.title = 'When another countdown finishes, stay on this one (alarms still take over)';
-mnStay.i.onchange = () => { miniStay = mnStay.i.checked; try { GM_setValue('miniStay', miniStay); } catch (e) {} };
+const mnStay = mkSw('Stay put', true); mnStay.i.checked = miniStay; mnStay.lab.title = 'When another countdown finishes, stay on this one (alarms still take over). Turn this off while one is still sounding to go to it';
+mnStay.i.onchange = () => { miniStay = mnStay.i.checked; try { GM_setValue('miniStay', miniStay); } catch (e) {} if (!miniStay) goSounding(); };
+// a countdown that is still sounding: turning "Stay put" off takes you to it
+const wentOff = {};   // the last countdown to set off each sound
+const wentTag = k => (k === 'row' ? 'until' : k);
+const noteOff = (kind, t) => { wentOff[kind] = { kind, t, id: t && t.kan ? t.id : null, at: Date.now() }; };
+setInterval(() => { for (const k in wentOff) if (Date.now() - wentOff[k].at > 5000 && !sndActive(wentTag(k))) delete wentOff[k]; }, 400);   // quiet again (finished or silenced): forget it, so a later sound preview does not count
+function goSounding() {   // the newest one still sounding that is not already on screen: go there, the same way as clicking its notification
+  const here = w => !!miniSel && miniSel.kind === w.kind && (w.kind !== 'row' || miniSel.t === w.t || (!!w.id && miniSel.id === w.id));
+  const w = Object.values(wentOff).filter(w => sndActive(wentTag(w.kind)) && !here(w)).sort((a, b) => b.at - a.at)[0];
+  if (w) notifyGo(w);
+}
 const mnPk = h('div', 'mnpk t'), mnPkB = h('div', 'mnpk b'), mnBody = h('div', 'mnbody');
 const mnBack = h('div', 'mnback'); mnBack.setAttribute('role', 'button'); mnBack.tabIndex = 0; mnBack.title = 'Go back to the countdown you were on before the notification took you here (Backspace)';
 const mini = h('div', 'mini', null, mnBack, mnBody, mnPk, mnPkB);
@@ -3457,7 +3467,7 @@ function alarmTick(n) {
   if (!alarm) { alBox.style.display = 'none'; return; }
   alBox.style.display = 'block';
   const left = alarm.end - n;
-  if (!alarm.done && left <= 0) { alarm.done = true; saveAlarm(); if (-left < 72e5) { ringOn(); notify('Alarm finished', 'Ended at ' + clk.format(alarm.end), { kind: 'alarm' }); miniAlert(alBox); } }   // it rings even if the computer slept through the end (up to 2 hours late); older than that stays silent
+  if (!alarm.done && left <= 0) { alarm.done = true; saveAlarm(); if (-left < 72e5) { ringOn(); notify('Alarm finished', 'Ended at ' + clk.format(alarm.end), { kind: 'alarm' }); noteOff('alarm'); miniAlert(alBox); } }   // it rings even if the computer slept through the end (up to 2 hours late); older than that stays silent
   const fin = alarm.done, when = ymd.format(alarm.end) === ymd.format(n) ? clk.format(alarm.end) : wkf.format(alarm.end);
   alTime.textContent = fin ? "Time's up" : clockFmt(Math.ceil(left / 1000));
   alEnd.textContent = (fin ? 'Ended at ' : 'Ends at ') + when;
@@ -4489,7 +4499,7 @@ function pmTick(n) {                                   // every tick: finish a p
       notify(done ? 'Pomodoro session complete' : 'Pomodoro ' + s.n + ' complete', 'Worked ' + fmt(Math.round(s.worked)) + ' so far.', { kind: 'pomo' });
       pmChime();
       if (done) pmEndSession(endAt);
-      savePm(); pmRender(); s = pm.session; miniAlert(done ? pmSum : pmRunBox, !onPomo);
+      savePm(); pmRender(); s = pm.session; noteOff('pomo'); miniAlert(done ? pmSum : pmRunBox, !onPomo);
     }
   } else if (s && !s.cur && pmDay(n) !== s.day) {      // a session left open overnight is closed (counting stops at midnight)
     pmEndSession(Math.min(n, eodOf(s.endedAt || s.startAt))); savePm(); pmRender(); s = null;
@@ -4602,7 +4612,7 @@ function tick() {
     let d = tS(t) - sx; if (d < 0) d += 86400;
     const since = (86400 - d) % 86400, os = nowS - since;          // when this clock time last came round, in whole seconds
     const wrapped = !fz && !isNaN(r.last) && d > r.last + 5;
-    if (wrapped) { elAuto(r); beep(2); notify('Time reached', (t.title ? tLabel(t) + ' · ' : '') + hl(Math.floor(t.v / 60), t.v % 60), { kind: 'row', t, id: t.kan ? t.id : null }); }
+    if (wrapped) { elAuto(r); noteOff('row', t); beep(2); notify('Time reached', (t.title ? tLabel(t) + ' · ' : '') + hl(Math.floor(t.v / 60), t.v % 60), { kind: 'row', t, id: t.kan ? t.id : null }); }
     if (!t.armed) { t.armed = n; saveSlot(t); }
     if (!t.span) { t.span = Math.max(d, 1); t.dur0 = t.span; saveSlot(t); }
     else if (wrapped || d > t.span) { if (!t.dur0) t.dur0 = t.span; t.span = 86400; saveSlot(t); }
