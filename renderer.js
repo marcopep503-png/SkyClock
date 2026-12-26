@@ -4358,7 +4358,7 @@ function pmPdfBuild() {
   const wrapTo = (s, n) => { const out = []; let cur = ''; String(s).split(' ').forEach(w => { if ((cur + ' ' + w).trim().length > n) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) out.push(cur); return out; };
   const para = s => wrapTo(s, 108).forEach(t => line([[t, M]], 8.5, false, 2.5, 0.3));
   const kv = (a, b, c) => line([[a, M], [b, M + 190, c]], 9.5, false, 3.5, 0);
-  function tHead() { need(36); ops.push('0.9 g ' + (M - 4) + ' ' + (y - 35).toFixed(1) + ' ' + (PW - 2 * M + 8) + ' 35 re f'); line([['First start', COLS[3]], ['Open time', COLS[4]]], 8, true, 2, 0); line([['to last end', COLS[3]], ['start-close', COLS[4]], ['Session', COLS[6]]], 8, true, 2, 0); line([['Date / session', M], ['Sessions', COLS[0]], ['Full', COLS[1]], ['Quit', COLS[2]], ['with Stops', COLS[3], 0.35], ['with Stops', COLS[4], 0.35], ['Worked', COLS[5]], ['no Stops', COLS[6], 0.35], ['Not worked', COLS[7]], ['Focus', COLS[8]]], 8, true, 5, 0); }
+  function tHead() { need(36); ops.push('0.9 g ' + (M - 4) + ' ' + (y - 35).toFixed(1) + ' ' + (PW - 2 * M + 8) + ' 35 re f'); line([['First start', COLS[3]], ['Open time', COLS[4]]], 8, true, 2, 0); line([['to last end', COLS[3]], ['start-close', COLS[4]], ['Session', COLS[6]]], 8, true, 2, 0); line([['Date / session', M], ['Sessions', COLS[0]], ['Full', COLS[1]], ['Quit', COLS[2]], ['with Stops', COLS[3], 0.35], ['with Stops', COLS[4], 0.35], ['Worked', COLS[5]], ['with Pauses', COLS[6], 0.35], ['Not worked', COLS[7]], ['Focus', COLS[8]]], 8, true, 5, 0); }
   const keys = Object.keys(pm.days).filter(k => { const d = pm.days[k]; return d.fc + d.pc > 0; }).sort().reverse();
   const tot = pmAgg(keys), cs = pmConsist(keys), L = pmLogDay(), now = Date.now();
   line([['Pomodoro History', M]], 20, true, 3, 0);
@@ -4373,7 +4373,7 @@ function pmPdfBuild() {
   line([['Consistency: session length vs time worked', M]], 12, true, 3, 0); rule();
   if (cs) {
     const hi = cs.ds.reduce((a, b) => (b.r > a.r ? b : a)), lo = cs.ds.reduce((a, b) => (b.r < a.r ? b : a));
-    kv('Total session time (no Stops)', fmt(Math.round(cs.TS)));
+    kv('Total session time (with Pauses)', fmt(Math.round(cs.TS)));
     kv('Total time worked', fmt(Math.round(cs.TW)));
     kv('Not worked (the disparity)', fmt(Math.round(cs.TS - cs.TW)) + '  (' + Math.round(100 * (1 - cs.ratio)) + '% of session time)', SEVC[pmSev(cs.TS - cs.TW, cs.TS)]);
     kv('Overall focus', Math.round(100 * cs.ratio) + '%  (time worked / session length)');
@@ -4396,6 +4396,12 @@ function pmPdfBuild() {
   sub('Keep in mind'); para('The spread needs at least 2 days with logged sessions and is only a rough guide until you have about a week of days, because one unusual day can move it a lot. Days saved before the session log existed are left out. It describes consistency, not quality: a steady 60% is steadier than a swinging 80%, but it is not better.');
   y -= 8;
   line([['Not worked colors:', M], ['green: up to 15% of the session', M + 100, SEVC.g], ['orange: 15-35%', M + 270, SEVC.o], ['red: over 35%', M + 355, SEVC.r]], 8.5, true, 4, 0); para('Colors show what share of the session was not worked. A gap under 5 minutes always stays green, however short the session was.'); y -= 6;
+  need(80);   // keep this heading with its first lines
+  line([['Why First start to last end can be shorter than Open time', M]], 10.5, true, 3, 0);
+  para('Both count Stops, so Stops are not the reason. The difference is where each one ends and, on a day\'s row, how sessions are combined.');
+  sub('Within one session'); para('Both begin when you start your first pomodoro. First start to last end finishes when your last pomodoro ends, while Open time runs until the session is closed. Example: your last pomodoro ends at 2:30 PM and you close the session at 3:06 PM, so Open time is 36 minutes longer. A session left open overnight is closed automatically at 12:00 AM, so its Open time runs to midnight. With all ' + PM_MAX + ' pomodoros the session closes itself as the last one ends, so the two match.');
+  sub('On a day\'s row'); para('First start to last end adds up the day\'s sessions and leaves out the breaks between them. Open time runs from the first start to the last close, breaks included. Example: sessions from 9:40 AM to 12:52 PM (3h 12m) and from 2:28 PM to 4:42 PM (2h 14m) show 5h 26m under First start to last end and 7h 2m under Open time. The extra 1h 36m is the break.');
+  y -= 8;
   need(115);   // keep the heading with its table header and first rows
   line([['Day by day', M]], 12, true, 3, 0); rule();
   inTable = true; tHead();
