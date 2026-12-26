@@ -4338,8 +4338,15 @@ function pmConsist(keys) {   // totals and day-to-day spread of the focus ratio 
   return { ds, TS, TW, ratio: TW / TS, mean: mean * 100, sd, label: sd == null ? 'need 2+ days' : sd < 5 ? 'very steady' : sd < 10 ? 'steady' : sd < 20 ? 'variable' : 'uneven' };
 }
 // ---------- a printable PDF of the whole pomodoro history (plain PDF written by hand: no libraries, works offline) ----------
+// first pomodoro's start to last pomodoro's end, in seconds: the clock time, stopped time included. max = true: this entry did not save every pomodoro's times, so it is only known to be no longer than this
+const pmFirstLast = e => {
+  const p = e.pomos || [];
+  if (p.length && p.length >= e.full + e.part) return { s: Math.round((Math.max(...p.map(q => q.end)) - Math.min(...p.map(q => q.start))) / 1000), max: false };
+  return { s: Math.round((e.endAt - e.startAt) / 1000), max: e.n < PM_MAX };   // all 7 done: the session closed as the last one ended
+};
+const pmFlTxt = v => (v.max ? 'up to ' : '') + fmt(v.s);
 function pmPdfBuild() {
-  const PW = 612, PH = 792, M = 46, pages = [], COLS = [150, 205, 245, 285, 365, 445, 515], SEVC = { g: [0.1, 0.55, 0.25], o: [0.85, 0.45, 0.05], r: [0.8, 0.1, 0.15] };
+  const PW = 612, PH = 792, M = 46, pages = [], COLS = [142, 186, 212, 240, 324, 386, 454, 528], SEVC = { g: [0.1, 0.55, 0.25], o: [0.85, 0.45, 0.05], r: [0.8, 0.1, 0.15] };
   let ops = [], y = PH - M, inTable = false;
   const esc = s => String(s).replace(/[\u202f\u00a0]/g, ' ').replace(/[\u2013\u2014\u2212]/g, '-').replace(/[^\x20-\x7e]/g, '').replace(/[\\()]/g, '\\$&');
   const T = (s, x, size, bold, gray) => ops.push((Array.isArray(gray) ? gray.join(' ') + ' rg' : (gray || 0) + ' g') + ' BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + x + ' ' + y.toFixed(1) + ' Td (' + esc(s) + ') Tj ET');
@@ -4350,7 +4357,7 @@ function pmPdfBuild() {
   const wrapTo = (s, n) => { const out = []; let cur = ''; String(s).split(' ').forEach(w => { if ((cur + ' ' + w).trim().length > n) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) out.push(cur); return out; };
   const para = s => wrapTo(s, 108).forEach(t => line([[t, M]], 8.5, false, 2.5, 0.3));
   const kv = (a, b, c) => line([[a, M], [b, M + 190, c]], 9.5, false, 3.5, 0);
-  function tHead() { need(16); ops.push('0.9 g ' + (M - 4) + ' ' + (y - 15).toFixed(1) + ' ' + (PW - 2 * M + 8) + ' 15 re f'); line([['Date / session', M], ['Sessions', COLS[0]], ['Full', COLS[1]], ['Quit', COLS[2]], ['Worked', COLS[3]], ['Session', COLS[4]], ['Not worked', COLS[5]], ['Focus', COLS[6]]], 8, true, 5, 0); }
+  function tHead() { need(26); ops.push('0.9 g ' + (M - 4) + ' ' + (y - 25).toFixed(1) + ' ' + (PW - 2 * M + 8) + ' 25 re f'); line([['First start', COLS[3]]], 8, true, 2, 0); line([['Date / session', M], ['Sessions', COLS[0]], ['Full', COLS[1]], ['Quit', COLS[2]], ['to last end', COLS[3]], ['Worked', COLS[4]], ['Session', COLS[5]], ['Not worked', COLS[6]], ['Focus', COLS[7]]], 8, true, 5, 0); }
   const keys = Object.keys(pm.days).filter(k => { const d = pm.days[k]; return d.fc + d.pc > 0; }).sort().reverse();
   const tot = pmAgg(keys), cs = pmConsist(keys), L = pmLogDay(), now = Date.now();
   line([['Pomodoro History', M]], 20, true, 3, 0);
@@ -4376,7 +4383,7 @@ function pmPdfBuild() {
   const wd = keys.map(k => { const d = dayOf(k); return d.fs + d.ps; }), wm = wd.reduce((a, b) => a + b, 0) / (wd.length || 1);
   if (wd.length > 1 && wm > 0) { const wsd = Math.sqrt(wd.reduce((a, b) => a + (b - wm) * (b - wm), 0) / (wd.length - 1)); kv('Pomodoro time per day', 'avg ' + fmt(Math.round(wm)) + ', range ' + fmt(Math.round(Math.min(...wd))) + ' to ' + fmt(Math.round(Math.max(...wd))) + ', varies ' + Math.round(100 * wsd / wm) + '% from the average'); }
   y -= 2;
-  para('How to read this: session length is the time from the first start to the end of a session, with paused time left out. Worked is the time spent inside pomodoros (plus time counted between pomodoros when "Keep counting" is on). Not worked is the difference, and focus is worked divided by session length. A focus percentage that stays about the same from day to day, and a small spread, suggest a consistent routine. Session figures come from the session log, so days saved before the log existed show a dash.');
+  para('How to read this: session length is the time from the first start to the end of a session, with paused time left out. Worked is the time spent inside pomodoros (plus time counted between pomodoros when "Keep counting" is on). Not worked is the difference, and focus is worked divided by session length. A focus percentage that stays about the same from day to day, and a small spread, suggest a consistent routine. Session figures come from the session log, so days saved before the log existed show a dash. First start to last end is the clock time from the start of the first pomodoro to the end of the last one, including any time the session was stopped; a day shows the total of its sessions. "Up to" marks a session saved without the times of each pomodoro.');
   y -= 4;
   const sub = t => { y -= 3; line([[t, M]], 9, true, 1.5, 0); };
   y -= 4; line([['What the day-to-day spread means, and why it matters', M]], 10.5, true, 3, 0);
@@ -4388,14 +4395,15 @@ function pmPdfBuild() {
   sub('Keep in mind'); para('The spread needs at least 2 days with logged sessions and is only a rough guide until you have about a week of days, because one unusual day can move it a lot. Days saved before the session log existed are left out. It describes consistency, not quality: a steady 60% is steadier than a swinging 80%, but it is not better.');
   y -= 8;
   line([['Not worked colors:', M], ['green: up to 15% of the session', M + 100, SEVC.g], ['orange: 15-35%', M + 270, SEVC.o], ['red: over 35%', M + 355, SEVC.r]], 8.5, true, 4, 0); para('Colors show what share of the session was not worked. A gap under 5 minutes always stays green, however short the session was.'); y -= 6;
-  need(95);   // keep the heading with its table header and first rows
+  need(105);   // keep the heading with its table header and first rows
   line([['Day by day', M]], 12, true, 3, 0); rule();
   inTable = true; tHead();
   keys.forEach(k => {
     const x = dayOf(k), c = pmConsist([k]), logs = (L[k] || []).slice().sort((a, b) => a.startAt - b.startAt);
+    const fl = logs.map(pmFirstLast), flDay = fl.length ? pmFlTxt({ s: fl.reduce((a, v) => a + v.s, 0), max: fl.some(v => v.max) }) : '-';
     need(26);
-    line([[k, M], [x.ss ? String(x.ss) : '-', COLS[0]], [String(x.fc), COLS[1]], [String(x.pc), COLS[2]], [fmt(Math.round(c ? c.TW : x.fs + x.ps)), COLS[3]], [c ? fmt(Math.round(c.TS)) : '-', COLS[4]], [c ? fmt(Math.round(c.TS - c.TW)) : '-', COLS[5], c ? SEVC[pmSev(c.TS - c.TW, c.TS)] : undefined], [c ? Math.round(100 * c.ratio) + '%' : '-', COLS[6]]], 8.5, true, 3, 0);
-    logs.forEach(e => { const f = pmFocus(e.worked, e.span); line([[clk.format(e.startAt) + ' - ' + clk.format(e.endAt), M + 10], [e.n + ' pom.', COLS[0]], [String(e.full), COLS[1]], [String(e.part), COLS[2]], [fmt(Math.round(e.span > 0 ? Math.min(e.worked, e.span) : e.worked)), COLS[3]], [fmt(Math.round(e.span)), COLS[4]], [fmt(pmGapOf(e)), COLS[5], SEVC[pmSev(pmGapOf(e), e.span)]], [f == null ? '-' : f + '%', COLS[6]]], 8, false, 2.5, 0.3); });
+    line([[k, M], [x.ss ? String(x.ss) : '-', COLS[0]], [String(x.fc), COLS[1]], [String(x.pc), COLS[2]], [flDay, COLS[3]], [fmt(Math.round(c ? c.TW : x.fs + x.ps)), COLS[4]], [c ? fmt(Math.round(c.TS)) : '-', COLS[5]], [c ? fmt(Math.round(c.TS - c.TW)) : '-', COLS[6], c ? SEVC[pmSev(c.TS - c.TW, c.TS)] : undefined], [c ? Math.round(100 * c.ratio) + '%' : '-', COLS[7]]], 8.5, true, 3, 0);
+    logs.forEach(e => { const f = pmFocus(e.worked, e.span); line([[clk.format(e.startAt) + ' - ' + clk.format(e.endAt), M + 10], [e.n + ' pom.', COLS[0]], [String(e.full), COLS[1]], [String(e.part), COLS[2]], [pmFlTxt(pmFirstLast(e)), COLS[3]], [fmt(Math.round(e.span > 0 ? Math.min(e.worked, e.span) : e.worked)), COLS[4]], [fmt(Math.round(e.span)), COLS[5]], [fmt(pmGapOf(e)), COLS[6], SEVC[pmSev(pmGapOf(e), e.span)]], [f == null ? '-' : f + '%', COLS[7]]], 8, false, 2.5, 0.3); });
     y -= 3;
   });
   inTable = false; flush();
