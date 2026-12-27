@@ -2187,7 +2187,7 @@ function kanDerived() {   // only the cards picked with the ⏱ button (or every
     if (!(kan.inc || c.tu)) return;
     const col = kcat(c.cat).color, g = { c, sl: [] };
     if (c.time) { const sl = kanSlot(c.id, c.time, (c.fz ? '✓ ' : '') + '🗂 ' + c.title + (kdd(c) ? ' · due ' + kdatew(kdd(c)) : ''), col); sl.frz = c.fz || 0; sl.kcap = c.cap || ''; sl.kdate = kmode(c) === 'date' || kmode(c) === 'interval' ? kdd(c) || '' : ''; kanElKeep(sl); kanFresh(sl, c); out.push(sl); g.sl.push(sl); }   // frz: its countdown stands still while the card is complete
-    c.items.forEach(it => { if (!it.time) return; if (it.done && !it.dat) it.dat = Date.now(); const sl = kanSlot(c.id + ':' + it.id, it.time, (it.done ? '✓ ' : '☑ ') + it.text + ' · ' + c.title, col); sl.frz = it.done ? it.dat : 0; sl.kcap = it.cap || ''; sl.kdate = it.date || ''; kanElKeep(sl); kanFresh(sl, c); out.push(sl); g.sl.push(sl); });   // a checked item or a completed card stays listed with its bar frozen where it was
+    c.items.forEach(it => { if (!it.time) return; if (it.done && !it.dat) it.dat = Date.now(); const sl = kanSlot(c.id + ':' + it.id, it.time, (it.done ? '✓ ' : '☑ ') + it.text + ' · ' + c.title, col); sl.frz = it.done ? it.dat : 0; sl.kcap = it.cap || ''; sl.kdate = it.date || ''; sl.twin = !!(c.time && !c.fz && it.time === c.time && (!it.date || it.date === kdd(c))); kanElKeep(sl); kanFresh(sl, c); out.push(sl); g.sl.push(sl); });   // a checked item or a completed card stays listed with its bar frozen where it was
     if (g.sl.length) groups.push(g);
   });
   // a number for every card within its own section (colour): #1, #2, #3 … down the section in the order the cards come on the board, which is by due date and time, earliest first (so a card due Dec 18 at 11 PM is #1 before a card due Dec 21 at 9 AM). Every section counts from #1, so the last number is how many numbered cards it has; a card's checklist items carry their card's number
@@ -3569,9 +3569,11 @@ function alarmTick(n) {
       if (alNextOn) alSrc.forEach(t => { if (!t || !isFinite(t.v) || (t.kan && t.frz)) return; const an = fin ? ns : Math.min(ns, Math.max(a0, Math.floor((t.armed || ns) / 1000) * 1000)); let dn = tS(t) - sodOf(an); if (dn <= 0) dn += 86400; const at = an + dn * 1000;   // while the alarm runs, each countdown is counted from the moment the alarm began (or from when it was added, if that was later), NOT from now: one that goes off mid-alarm keeps its row and its elapsed time until the alarm has finished, instead of jumping to tomorrow
         if (at <= R) cand.push({ t, at, lap: Math.round((R - at) / 1000) });   // goes off before the alarm ends: shows how long it will have been elapsing when the alarm ends
         else cand.push({ t, at, d: Math.round((at - R) / 1000) }); });   // goes off after the alarm ends: shows how much time will be left
-      alNextC.sig = sig; alNextC.nx = cand.sort((a, b) => a.at - b.at).slice(0, 3);
+      alNextC.sig = sig; alNextC.nx = cand.sort((a, b) => a.at - b.at);
     }
-    const nx = alNextC.nx;
+    const n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);   // when this alarm began
+    const twinDue = q => q.t.twin && n >= n0 + ((tS(q.t) - s0 + 86400) % 86400 || 86400) * 1000;   // a checklist item due at the very same time as its card leaves the list once the clock reaches that time (overdue card or not): the card's own row says it already
+    const nx = alNextC.nx.filter(q => !twinDue(q)).slice(0, 3);
     if (fin && alNextC.fk !== alarm.end + '|' + alSrc.length) {   // the figures as they stood when the alarm began (its end was fixed then), kept to sit beside the live ones after the alarm ends
       alNextC.fk = alarm.end + '|' + alSrc.length; alNextC.fz = new Map(); const Rs = Math.round(alarm.end / 1000) * 1000, n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);
       alSrc.forEach(t => { if (!t || !isFinite(t.v)) return; let dn = tS(t) - s0; if (dn <= 0) dn += 86400; const at0 = n0 + dn * 1000; if (at0 > Rs) alNextC.fz.set(t, { at: at0, d: Math.round((at0 - Rs) / 1000) }); });
