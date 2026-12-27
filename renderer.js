@@ -2073,7 +2073,7 @@ const kwarn = c => c.cat !== 'done' && c.assigned && c.assigned.slice(0, 7) < kd
 const kanSlots = new Map();
 // the progress bar of a Kanban time on the Time until side keeps its place across refreshes and restarts: its span and start are saved
 const kanSpan = kan.sp; try { const v = JSON.parse(GM_getValue('kanspan', '{}')); if (v && typeof v === 'object') Object.keys(v).forEach(k => { if (!kanSpan[k]) kanSpan[k] = v[k]; }); } catch (e) {}   // (an earlier version kept these in their own entry)
-const saveSlot = t => { if (!t.kan) { save(); return; } kanSpan[t.id] = { v: t.v, span: t.span, dur0: t.dur0, armed: t.armed }; saveKan(); };
+const saveSlot = t => { if (!t.kan) { save(); return; } kanSpan[t.id] = { ...kanSpan[t.id], v: t.v, span: t.span, dur0: t.dur0, armed: t.armed }; saveKan(); };
 const kDag = t => (t && t.kan && String(t.id).includes(':') && t.kdate ? ' †' : '') + (t && t.sc ? ' +' + t.sc + 's' : '');   // † marks a checklist item that was given a due date of its own
 const kanSlot = (id, time, title, col) => { const v = +time.slice(0, 2) * 60 + +time.slice(3); let s = kanSlots.get(id); if (!s || s.v !== v) { s = { v, kan: true, el: false, id }; const st = kanSpan[id]; if (st && st.v === v && st.span) { s.span = st.span; s.dur0 = st.dur0; s.armed = st.armed; } kanSlots.set(id, s); } s.title = title; s.col = col; return s; };
 /* a checklist's progress bar split into one section per item, with the percentage reached at the end of each section marked underneath */
@@ -2093,13 +2093,35 @@ function kSegBar(bar) {
 let kanOrd = new Map();   // card id -> its place in its section on the board (top = 0), taken each time the board is drawn, so the numbers always follow the cards' order on the board
 const kanOrdSnap = () => { kanOrd = new Map(); KCATS.forEach(cat => kSortD(cat.id).forEach((c, i) => kanOrd.set(c.id, i))); };
 const kanNo = new Map();   // card id -> its colour number (the # beside it in the Time until list), kept so the card on the board can show the very same number
+// A completed Kanban row keeps the Elapsed switch as it was when it was finished: a fixed reminder of finishing before or after its time. It is saved with the board, so a new day or a restart puts it back.
+function kanElGuess(sl) {   // for a completion that was not watched: had its time (and due date) come by then?
+  const at = Math.floor(sl.frz / 1000) * 1000, day = kdayStr(at), since = sodOf(at) - (sl.v * 60 + (sl.sc || 0));
+  if (sl.kdate) return sl.kdate < day || (sl.kdate === day && since >= 0);
+  return since >= 0 && at - since * 1000 >= (sl.armed || 0) - 1000;
+}
+function kanElKeep(sl) {
+  const st = kanSpan[sl.id];
+  if (!sl.frz) {   // open, or reopened: nothing is kept, and it behaves like any countdown again
+    sl.kept = 0;
+    if (st && st.fzAt) { if (kdayStr(st.fzAt) !== kdayStr(Date.now())) sl.el = false; delete st.fzAt; delete st.fzEl; saveKan(); }
+    return;
+  }
+  if (sl.kept === sl.frz) return;   // already applied: a flip by hand stays until the next day
+  if (st && st.v === sl.v && st.fzAt === sl.frz) sl.el = st.fzEl;
+  else {
+    if (!sl.seen) sl.el = kanElGuess(sl);
+    kanSpan[sl.id] = { ...(st && st.v === sl.v ? st : { v: sl.v }), fzAt: sl.frz, fzEl: !!sl.el };
+    saveKan();
+  }
+  sl.kept = sl.frz;
+}
 function kanDerived() {   // only the cards picked with the ⏱ button (or every card, if that switch is on)
   const out = [], groups = []; kanNo.clear(); if (!kanOrd.size && kan.cards.length) kanOrdSnap();   // (the board has not been drawn yet)
   kan.cards.forEach(c => {
     if (!(kan.inc || c.tu)) return;
     const col = kcat(c.cat).color, g = { c, sl: [] };
-    if (c.time) { const sl = kanSlot(c.id, c.time, (c.fz ? '✓ ' : '') + '🗂 ' + c.title + (kdd(c) ? ' · due ' + kdatew(kdd(c)) : ''), col); sl.frz = c.fz || 0; sl.kcap = c.cap || ''; sl.kdate = kmode(c) === 'date' || kmode(c) === 'interval' ? kdd(c) || '' : ''; out.push(sl); g.sl.push(sl); }   // frz: its countdown stands still while the card is complete
-    c.items.forEach(it => { if (!it.time) return; if (it.done && !it.dat) it.dat = Date.now(); const sl = kanSlot(c.id + ':' + it.id, it.time, (it.done ? '✓ ' : '☑ ') + it.text + ' · ' + c.title, col); sl.frz = it.done ? it.dat : 0; sl.kcap = it.cap || ''; sl.kdate = it.date || ''; out.push(sl); g.sl.push(sl); });   // a checked item or a completed card stays listed with its bar frozen where it was
+    if (c.time) { const sl = kanSlot(c.id, c.time, (c.fz ? '✓ ' : '') + '🗂 ' + c.title + (kdd(c) ? ' · due ' + kdatew(kdd(c)) : ''), col); sl.frz = c.fz || 0; sl.kcap = c.cap || ''; sl.kdate = kmode(c) === 'date' || kmode(c) === 'interval' ? kdd(c) || '' : ''; kanElKeep(sl); out.push(sl); g.sl.push(sl); }   // frz: its countdown stands still while the card is complete
+    c.items.forEach(it => { if (!it.time) return; if (it.done && !it.dat) it.dat = Date.now(); const sl = kanSlot(c.id + ':' + it.id, it.time, (it.done ? '✓ ' : '☑ ') + it.text + ' · ' + c.title, col); sl.frz = it.done ? it.dat : 0; sl.kcap = it.cap || ''; sl.kdate = it.date || ''; kanElKeep(sl); out.push(sl); g.sl.push(sl); });   // a checked item or a completed card stays listed with its bar frozen where it was
     if (g.sl.length) groups.push(g);
   });
   // a number for every card within its own section (colour): #1, #2, #3 … down the section in the order the cards come on the board, which is by due date and time, earliest first (so a card due Dec 18 at 11 PM is #1 before a card due Dec 21 at 9 AM). Every section counts from #1, so the last number is how many numbered cards it has; a card's checklist items carry their card's number
@@ -4557,7 +4579,7 @@ function elDayRoll(n) {   // a new day has begun: every Elapsed switch flip is r
   const dk = kdayStr(n); if (elDay === dk) return;
   const had = elDay; elDay = dk; try { GM_setValue('elDay', dk); } catch (e) {}
   if (!had) return;
-  let ch = false; tracked.forEach(t => { if (t.el) { t.el = false; delete t.ack; ch = true; } }); kanSlots.forEach(x => { if (x.el) { x.el = false; delete x.ack; ch = true; } });
+  let ch = false; tracked.forEach(t => { if (t.el) { t.el = false; delete t.ack; ch = true; } }); kanSlots.forEach(x => { const keep = !!(x.frz && kanSpan[x.id] && kanSpan[x.id].fzEl); if (!!x.el !== keep) { x.el = keep; delete x.ack; ch = true; } });   // (a finished Kanban row goes back to how it was when finished)
   if (ch) { save(); rows.forEach(x => setSw(x.sw.i, !!x.t.el)); if (miniOn) { miniRender(); miniTick(); } }
 }
 function tick() {
@@ -4623,6 +4645,7 @@ function tick() {
   elDayRoll(n);
   rows.forEach(r => {
     const t = r.t, fz = t.kan && t.frz ? t.frz : 0, nx = fz || n, sx = fz ? sodOf(fz) : sod, nowS = Math.floor(nx / 1000);   // a complete Kanban card's row stands still at the moment it was completed
+    if (t.kan && !fz) t.seen = true;   // watched while open, so its Elapsed switch is real
     kGrad(r.row, fz, true);   // a completed Kanban row keeps the gradient of its completion moment
     if (r.tsp) { const it = !!(t.kan && t.kdate && kdiff(t.kdate, kdayStr(nx)) > 0); if (r.it !== it) { r.it = it; r.tsp.style.fontStyle = it ? 'italic' : ''; } }   // days have elapsed past its due date: the time it ends is shown in italics
     let d = tS(t) - sx; if (d < 0) d += 86400;
@@ -4633,7 +4656,7 @@ function tick() {
     if (!t.span) { t.span = Math.max(d, 1); t.dur0 = t.span; saveSlot(t); }
     else if (wrapped || d > t.span) { if (!t.dur0) t.dur0 = t.span; t.span = 86400; saveSlot(t); }
     if (!r.init) { r.init = true; if (!t.el && !fz && since <= sod && os * 1000 >= t.armed - 1000 && t.elOff !== kdayStr(n)) { t.el = true; delete t.ack; setSw(r.sw.i, true); if (!t.kan) save(); } }   // it already went off earlier today, after it was set (while the app was closed): Elapsed is on from the start
-    const fin = !!t.el && (os * 1000 >= t.armed - 1000 || since <= sod);   // elapsed switch on: count up from when it went off (looking back as far as earlier today)
+    const fin = !!t.el && (os * 1000 >= t.armed - 1000 || since <= sx);   // elapsed switch on: count up from when it went off (looking back as far as earlier today)
     r.last = fz ? NaN : d; r.os = fin ? os : 0; r.ok.style.display = fin && t.ack !== os ? '' : 'none';
     if (!r.chipT || n - r.chipT >= 1000) { r.chipT = n; rowChips(r, nx + d * 1000, nx, tS(t) < sx); }   // chosen time vs daylight / golden / blue windows   // confirming hides the check; the elapsed time keeps counting until the Elapsed switch is turned off
     if (fin) {
