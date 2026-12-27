@@ -1982,7 +1982,7 @@ function kReset(c, n) {   // unchecks the card and its checklist and starts the 
   const b = kBoundary(c); if (!b || b <= c.fz || n < b) return false;
   c.items.forEach(i => { i.done = false; i.dat = 0; });
   if (c.cat === 'done') c.cat = c.pcat && c.pcat !== 'done' ? c.pcat : 'backlog';
-  c.auto = []; c.fz = 0; c.rst = kdayStr(n); return true;
+  c.auto = []; c.fz = 0; c.rst = kdayStr(n); c.fresh = n + 2000; return true;
 }
 /* ---------- repeating cards with a deadline: they start over when the deadline arrives, keep a record of how each cycle went, and wait (with a golden glow) while overdue ---------- */
 function kRecClean(r) { const g = k => Math.max(0, Math.min(99999, Math.floor(+(r && r[k])) || 0)); return { ot: g('ot'), lt: g('lt'), ll: g('ll') }; }
@@ -2017,7 +2017,7 @@ function kRepAdvance(c, n) {   // moves the deadline to the first one still ahea
 function kRepReset(c, n, kind) {   // the checklist and tallies start over, the deadline moves on, and one is added to the record
   const moved = kRepAdvance(c, n);
   c.items.forEach(i => { i.done = false; i.dat = 0; if (i.date && moved) i.date = kaddDays(i.date, moved); const t = i.tal; if (t) { t.n = 0; t.last = ''; t.fin = false; t.man = false; t.td = ''; t.tn = 0; if (t.k === 'auto') t.from = ''; } });
-  c.auto = []; c.dn = undefined; c.fz = 0; c.park = false; c.rst = kdayStr(n); c.cyd = kdayStr(n);   /* a card starts over at most once a day */
+  c.auto = []; c.dn = undefined; c.fz = 0; c.park = false; c.rst = kdayStr(n); c.cyd = kdayStr(n); c.fresh = n + 2000;   /* a card starts over at most once a day */
   if (c.cat === 'done') c.cat = c.pcat && c.pcat !== 'done' ? c.pcat : 'proactive';
   kTalFix(c); c.rec = kRecClean(c.rec); c.rec[kind]++;
 }
@@ -2093,11 +2093,14 @@ function kSegBar(bar) {
 let kanOrd = new Map();   // card id -> its place in its section on the board (top = 0), taken each time the board is drawn, so the numbers always follow the cards' order on the board
 const kanOrdSnap = () => { kanOrd = new Map(); KCATS.forEach(cat => kSortD(cat.id).forEach((c, i) => kanOrd.set(c.id, i))); };
 const kanNo = new Map();   // card id -> its colour number (the # beside it in the Time until list), kept so the card on the board can show the very same number
-// A completed Kanban row keeps the Elapsed switch as it was when it was finished: a fixed reminder of finishing before or after its time. It is saved with the board, so a new day or a restart puts it back.
-function kanElGuess(sl) {   // for a completion that was not watched: had its time (and due date) come by then?
-  const at = Math.floor(sl.frz / 1000) * 1000, day = kdayStr(at), since = sodOf(at) - (sl.v * 60 + (sl.sc || 0));
-  if (sl.kdate) return sl.kdate < day || (sl.kdate === day && since >= 0);
-  return since >= 0 && at - since * 1000 >= (sl.armed || 0) - 1000;
+// A completed Kanban row keeps its Elapsed switch: a fixed reminder of finishing before or after its time. It is saved with the board, so a new day or a restart puts it back.
+function kanEarly(sl) {   // ticked before its time that day (the board's "left when checked"), or before its due date? Days overdue are shown on the card, not by this switch
+  return (!!sl.kdate && kdayStr(sl.frz) < sl.kdate) || sodOf(sl.frz) < sl.v * 60 + (sl.sc || 0);
+}
+function kanElGuess(sl) {   // finished late without being watched: would the switch have been on?
+  if (sl.kdate) return true;
+  const at = Math.floor(sl.frz / 1000) * 1000, since = sodOf(at) - (sl.v * 60 + (sl.sc || 0));
+  return at - since * 1000 >= (sl.armed || 0) - 1000;
 }
 function kanElKeep(sl) {
   const st = kanSpan[sl.id];
@@ -2107,21 +2110,23 @@ function kanElKeep(sl) {
     return;
   }
   if (sl.kept === sl.frz) return;   // already applied: a flip by hand stays until the next day
-  if (st && st.v === sl.v && st.fzAt === sl.frz) sl.el = st.fzEl;
-  else {
-    if (!sl.seen) sl.el = kanElGuess(sl);
-    kanSpan[sl.id] = { ...(st && st.v === sl.v ? st : { v: sl.v }), fzAt: sl.frz, fzEl: !!sl.el };
-    saveKan();
-  }
+  const saved = !!(st && st.v === sl.v && st.fzAt === sl.frz);
+  const on = !kanEarly(sl) && !!(saved ? st.fzEl : sl.seen ? sl.el : kanElGuess(sl));   // finished early is never elapsed, whatever the switch happened to show
+  sl.el = on;
+  if (!saved || !!st.fzEl !== on) { kanSpan[sl.id] = { ...(st && st.v === sl.v ? st : { v: sl.v }), fzAt: sl.frz, fzEl: on }; saveKan(); }
   sl.kept = sl.frz;
+}
+function kanFresh(sl, c) {   // a card that has just started over begins a clean cycle: the time that has only now come round is not shown as elapsed
+  if (sl.frz || !c.fresh || Date.now() - c.fresh > 864e5 || (sl.armed || 0) >= c.fresh) return;
+  sl.armed = c.fresh; sl.el = false; delete sl.ack; saveSlot(sl);
 }
 function kanDerived() {   // only the cards picked with the ⏱ button (or every card, if that switch is on)
   const out = [], groups = []; kanNo.clear(); if (!kanOrd.size && kan.cards.length) kanOrdSnap();   // (the board has not been drawn yet)
   kan.cards.forEach(c => {
     if (!(kan.inc || c.tu)) return;
     const col = kcat(c.cat).color, g = { c, sl: [] };
-    if (c.time) { const sl = kanSlot(c.id, c.time, (c.fz ? '✓ ' : '') + '🗂 ' + c.title + (kdd(c) ? ' · due ' + kdatew(kdd(c)) : ''), col); sl.frz = c.fz || 0; sl.kcap = c.cap || ''; sl.kdate = kmode(c) === 'date' || kmode(c) === 'interval' ? kdd(c) || '' : ''; kanElKeep(sl); out.push(sl); g.sl.push(sl); }   // frz: its countdown stands still while the card is complete
-    c.items.forEach(it => { if (!it.time) return; if (it.done && !it.dat) it.dat = Date.now(); const sl = kanSlot(c.id + ':' + it.id, it.time, (it.done ? '✓ ' : '☑ ') + it.text + ' · ' + c.title, col); sl.frz = it.done ? it.dat : 0; sl.kcap = it.cap || ''; sl.kdate = it.date || ''; kanElKeep(sl); out.push(sl); g.sl.push(sl); });   // a checked item or a completed card stays listed with its bar frozen where it was
+    if (c.time) { const sl = kanSlot(c.id, c.time, (c.fz ? '✓ ' : '') + '🗂 ' + c.title + (kdd(c) ? ' · due ' + kdatew(kdd(c)) : ''), col); sl.frz = c.fz || 0; sl.kcap = c.cap || ''; sl.kdate = kmode(c) === 'date' || kmode(c) === 'interval' ? kdd(c) || '' : ''; kanElKeep(sl); kanFresh(sl, c); out.push(sl); g.sl.push(sl); }   // frz: its countdown stands still while the card is complete
+    c.items.forEach(it => { if (!it.time) return; if (it.done && !it.dat) it.dat = Date.now(); const sl = kanSlot(c.id + ':' + it.id, it.time, (it.done ? '✓ ' : '☑ ') + it.text + ' · ' + c.title, col); sl.frz = it.done ? it.dat : 0; sl.kcap = it.cap || ''; sl.kdate = it.date || ''; kanElKeep(sl); kanFresh(sl, c); out.push(sl); g.sl.push(sl); });   // a checked item or a completed card stays listed with its bar frozen where it was
     if (g.sl.length) groups.push(g);
   });
   // a number for every card within its own section (colour): #1, #2, #3 … down the section in the order the cards come on the board, which is by due date and time, earliest first (so a card due Dec 18 at 11 PM is #1 before a card due Dec 21 at 9 AM). Every section counts from #1, so the last number is how many numbered cards it has; a card's checklist items carry their card's number
