@@ -773,6 +773,7 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 .rel>summary{cursor:pointer;font-weight:700;font-size:13px;padding:4px 0}
 .relrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0;font-size:13px}
 .relrow select{max-width:100%;flex:1;min-width:0}
+.relat{width:140px!important;flex:none!important}
 .relnum{width:64px!important;flex:none!important;display:inline-block!important}
 .relprev{font-weight:700;font-size:13px;margin:6px 0}
 .gapc .gapn{min-width:34px;font-weight:700}.gapc .relprev{font-size:18px}.gapc .relrow select{flex:2 1 130px}.gapc .relrow input[type=time]{flex:1 1 110px;width:auto!important;min-width:0;margin:0}
@@ -944,6 +945,7 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 .fxcn{font-size:11px;opacity:.92;margin-top:5px}
 .fxsl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:11.5px}
 .fxsl input{flex:none;width:auto;padding:2px 6px;border-radius:8px}
+.fxbed{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:11.5px}.fxbed .add{font-size:12px}
 .fxsr{margin-top:6px;font-size:11.5px;line-height:1.4}
 .fxsr.warn{color:#ffd27a}.fxsr.ok{color:#9be7a8}
 @media (prefers-reduced-motion:reduce){.fxstar{animation:none;opacity:.5}.fxci{transition:none}}
@@ -1443,37 +1445,55 @@ relBase.setAttribute('aria-label', 'Count from'); relDir.setAttribute('aria-labe
 [[relH, 'Hours', 23], [relM, 'Minutes', 59], [relS, 'Seconds', 59]].forEach(([i, n, mx]) => { i.type = 'number'; i.min = '0'; i.max = String(mx); i.step = '1'; i.inputMode = 'numeric'; i.placeholder = '0'; i.setAttribute('aria-label', n); });
 relGo.type = 'button';
 const relDirRow = h('div', 'relrow', null, h('span', null, 'Place it'), relDir);
+const relAt = h('input', 'tin relat'); relAt.type = 'text'; relAt.placeholder = 'e.g. 9:30 PM'; relAt.autocomplete = 'off'; relAt.setAttribute('aria-label', 'Time to count from, before or after');
+const relAtRow = h('div', 'relrow', null, h('span', null, 'Time'), relAt);
 relBox.append(relSum,
   h('div', 'relrow', null, h('span', null, 'From'), relBase),
+  relAtRow,
   h('div', 'relrow', null, h('span', null, 'Period'), relH, h('span', null, 'h'), relM, h('span', null, 'm'), relS, h('span', null, 's')),
   relDirRow, relPrev, relGo, relNote,
   h('p', 'note', 'Set once, when you add it: it does not move if the other countdown is changed later. The title box above names it (if it is empty, it names itself).'));
 let relList = [];
 const relPer = () => Math.max(0, Math.min(86399, Math.floor((+relH.value || 0) * 3600 + (+relM.value || 0) * 60 + (+relS.value || 0))));
 const relClock = s => hl(Math.floor(s / 3600), Math.floor(s % 3600 / 60)).replace(/^(\S+?:\d\d)/, '$1:' + p2(s % 60));   // a time of day down to the second
+const relTyped = () => {   // the typed time as seconds into the day: 9:30 PM, 930pm, 9.30, 21:30:15, 7p, noon, midnight (without am/pm it is read as a 24-hour clock)
+  const s = relAt.value.trim().toLowerCase(); if (s === 'noon') return 43200; if (s === 'midnight') return 0;
+  const m = /^(\d{1,2})(?:[:.h ]?([0-5]\d)(?:[:.]([0-5]\d))?)?\s*(?:([ap])\.?(?:m\.?)?)?$/.exec(s); if (!m) return null;
+  let hr = +m[1];
+  if (m[4]) { if (hr < 1 || hr > 12) return null; hr = hr % 12 + (m[4] === 'p' ? 12 : 0); } else if (hr > 23) return null;
+  return hr * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+};
+const relAtTxt = s => (s % 60 ? relClock(s) : hl(Math.floor(s / 3600), Math.floor(s % 3600 / 60)));
 const relTarget = () => {
   const per = relPer(); if (per <= 0) return null; const b = relBase.value; let bs, sign = 1;
-  if (b === 'now') bs = sodOf(Date.now()); else { const t = relList[+b.slice(1)]; if (!t) return null; bs = tS(t); sign = relDir.value === 'before' ? -1 : 1; }
+  if (b === 'now') bs = sodOf(Date.now());
+  else { const t = b === 'typed' ? null : relList[+b.slice(1)]; bs = b === 'typed' ? relTyped() : t ? tS(t) : null; if (bs == null) return null; sign = relDir.value === 'before' ? -1 : 1; }
   return ((bs + sign * per) % 86400 + 86400) % 86400;
 };
-const relSync = () => { relDirRow.style.display = relBase.value === 'now' ? 'none' : ''; const tg = relTarget(); relPrev.textContent = tg == null ? '' : 'Ends at ' + relClock(tg); };
+const relSync = () => {
+  const typed = relBase.value === 'typed', at = typed ? relTyped() : null, tg = relTarget();
+  relAtRow.style.display = typed ? '' : 'none'; relDirRow.style.display = relBase.value === 'now' ? 'none' : '';
+  relPrev.textContent = typed && relAt.value.trim() && at == null ? 'Type a time like 9:30 PM or 21:30' : (at == null ? '' : 'From ' + relAtTxt(at) + (tg == null ? '' : ' · ')) + (tg == null ? '' : 'Ends at ' + relClock(tg));
+};
 const relFill = () => {
-  const keep = relList[relBase.selectedIndex - 1] || null;
+  const was = relBase.value, keep = was[0] === 'r' ? relList[+was.slice(1)] : null;
   relList = rows.map(r => r.t).filter(t => t && isFinite(t.v));
-  relBase.replaceChildren(opt('now', 'Now (the current time)'), ...relList.map((t, i) => opt('r' + i, hl(Math.floor(t.v / 60), t.v % 60) + (t.sc ? ' +' + t.sc + 's' : '') + (t.title ? ' · ' + tLabel(t) : ''))));
-  const ix = keep ? relList.indexOf(keep) : -1; relBase.selectedIndex = ix >= 0 ? ix + 1 : 0; relSync();
+  relBase.replaceChildren(opt('now', 'Now (the current time)'), opt('typed', 'Type a time'), ...relList.map((t, i) => opt('r' + i, hl(Math.floor(t.v / 60), t.v % 60) + (t.sc ? ' +' + t.sc + 's' : '') + (t.title ? ' · ' + tLabel(t) : ''))));
+  const ix = keep ? relList.indexOf(keep) : -1; relBase.value = was === 'typed' ? 'typed' : ix >= 0 ? 'r' + ix : 'now'; relSync();
 };
 ['focus', 'mousedown', 'touchstart'].forEach(ev => relBase.addEventListener(ev, relFill));
 relBox.addEventListener('toggle', () => { if (relBox.open) relFill(); });
-[relBase, relDir, relH, relM, relS].forEach(e => { e.addEventListener('input', relSync); e.addEventListener('change', relSync); });
-[relH, relM, relS].forEach(e => e.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); relGo.click(); } }));
+[relBase, relAt, relDir, relH, relM, relS].forEach(e => { e.addEventListener('input', relSync); e.addEventListener('change', relSync); });
+[relAt, relH, relM, relS].forEach(e => e.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); relGo.click(); } }));
 setInterval(() => { if (relBox.open && !document.hidden && relBase.value === 'now') relSync(); }, 1000);
 relGo.onclick = () => {
+  const from = relBase.value;
+  if (from === 'typed' && relTyped() == null) { relNote.textContent = 'Type a time like 9:30 PM or 21:30.'; relAt.focus(); return; }
   const tg = relTarget(); if (tg == null) { relNote.textContent = 'Enter a period of 1 second to 23:59:59.'; return; } relNote.textContent = '';
   if (!tIn.value.trim()) {
     const per = relPer(), pt = [Math.floor(per / 3600) && Math.floor(per / 3600) + 'h', Math.floor(per % 3600 / 60) && Math.floor(per % 3600 / 60) + 'm', per % 60 && per % 60 + 's'].filter(Boolean).join(' ');
-    const t = relBase.value === 'now' ? null : relList[+relBase.value.slice(1)];
-    tIn.value = '⏱ ' + pt + (t ? (relDir.value === 'before' ? ' before ' : ' after ') + (t.title ? tLabel(t) : hl(Math.floor(t.v / 60), t.v % 60)) : ' from now (' + hl(new Date().getHours(), new Date().getMinutes()) + ')');
+    const t = from[0] === 'r' ? relList[+from.slice(1)] : null, way = relDir.value === 'before' ? ' before ' : ' after ';
+    tIn.value = '⏱ ' + pt + (from === 'typed' ? way + relAtTxt(relTyped()) : t ? way + (t.title ? tLabel(t) : hl(Math.floor(t.v / 60), t.v % 60)) : ' from now (' + hl(new Date().getHours(), new Date().getMinutes()) + ')');
   }
   addT(Math.floor(tg / 60), tg % 60); relFill();
 };
@@ -1685,9 +1705,32 @@ let slGoal = 0; try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if
 const tmStr = m => p2(Math.floor(m / 60)) + ':' + p2(m % 60);
 const slBed = h('input'), slWake = h('input'); [slBed, slWake].forEach((i, k) => { i.type = 'time'; i.setAttribute('aria-label', k ? 'Wake-up time' : 'Bedtime'); });
 slBed.value = tmStr(slp.b); slWake.value = tmStr(slp.w);
-const slSave = () => { const rd = v => { const q = String(v).split(':').map(Number); return q.length >= 2 && isFinite(q[0]) && isFinite(q[1]) ? q[0] * 60 + q[1] : null; }, b = rd(slBed.value), w = rd(slWake.value); if (b != null && w != null) { slp = { b, w }; try { GM_setValue('sleep', JSON.stringify(slp)); } catch (e) {} } fxTick(Date.now(), true); };
+const slSave = () => { const rd = v => { const q = String(v).split(':').map(Number); return q.length >= 2 && isFinite(q[0]) && isFinite(q[1]) ? q[0] * 60 + q[1] : null; }, b = rd(slBed.value), w = rd(slWake.value); if (b != null && w != null) { slp = { b, w }; try { GM_setValue('sleep', JSON.stringify(slp)); } catch (e) {} } fxTick(Date.now(), true); bedSync(); };
 slBed.onchange = slWake.onchange = () => { slSave(); slDurShow(); };
-const cyBox = h('div', 'fxcy', null, cyStrip, cyTxt, cyRise, h('div', 'fxsl', null, h('span', null, '🛏 Sleep'), slBed, h('span', null, 'to'), slWake), slDur, slRes);
+// the bedtime countdown: added to Time until from the bedtime box, and replaced from here when the box changes. It is marked "bed" in the saved list, so it is found again even after a rename
+const BED_TITLE = '__*Time **Until** Bed*__';   // underlined and italic, with "Until" in bold
+const bedNote = h('div', 'fxbedn'), bedBtn = h('button', 'add sm2'); bedBtn.type = 'button';
+var bedRow = h('div', 'fxbed', null, bedNote, bedBtn);
+function bedSync() {   // what is listed now, and what the button would do
+  if (!bedRow) return;
+  const t = tracked.find(x => x.bed), box = hl(Math.floor(slp.b / 60), slp.b % 60);
+  const note = t ? '🛏 Bedtime set for ' + hl(Math.floor(t.v / 60), t.v % 60) + ' · listed in Time until' : '';
+  if (bedNote.textContent !== note) bedNote.textContent = note;
+  bedNote.style.display = t ? '' : 'none';
+  bedBtn.style.display = t && t.v === slp.b && !t.sc ? 'none' : '';
+  bedBtn.textContent = t ? 'Replace it with ' + box : '＋ Add ' + box + ' to Time until';
+}
+bedBtn.onclick = () => {
+  let t = tracked.find(x => x.bed);
+  if (!t) tracked.push(t = { v: slp.b, title: BED_TITLE, el: false, bed: 1 });
+  else {   // a fresh countdown to the new time (the old one stays in its undo history while re-planning)
+    (t.hist = t.hist || []).push(t.v); t.fut = []; t.prev = t.v; t.v = slp.b; t.el = false; delete t.sc; delete t.span; delete t.dur0; delete t.ack; delete t.elOff; t.armed = Date.now();
+  }
+  save(); build();
+  const flip = kan.side !== 'time'; if (flip) flipTo('time');   // the list may be on the other side of the Kanban board
+  setTimeout(() => showListed(t), flip ? 520 : 0);
+};
+const cyBox = h('div', 'fxcy', null, cyStrip, cyTxt, cyRise, h('div', 'fxsl', null, h('span', null, '🛏 Sleep'), slBed, h('span', null, 'to'), slWake), bedRow, slDur, slRes);
 for (let k = 0; k < 16; k++) { const st = h('i', 'fxstar' + (k % 4 === 0 ? ' b' : '')); st.style.left = ((k * 37 + 11) % 97) + '%'; st.style.top = ((k * 53 + 7) % 89) + '%'; st.style.animationDelay = ((k * 0.37) % 2.6).toFixed(2) + 's'; st.setAttribute('aria-hidden', 'true'); cyBox.prepend(st); }
 tipOn(cyStrip, TIPS.moon.cycle); tipOn(slRes, TIPS.moon.sleep);
 const slHM = m => (m >= 60 ? Math.floor(m / 60) + ' h ' : '') + (m % 60) + ' min';
@@ -3353,6 +3396,7 @@ function showTip(el, text) {
 }
 function hideTip() { tip.classList.toggle('on', false); }
 function build() {
+  bedSync();   // the Moon panel's bedtime line follows the list
   queueMicrotask(fxBackSync);   // the Back buttons in the sky panels follow the list
   tracked.sort((a, b) => a.v - b.v); rows = []; trashRows = [];
   const list = [...tracked.map(t => ({ t })), ...kanDerived().map(t => ({ t })), ...(planning ? trash.map(t => ({ t, del: true })) : [])].sort((a, b) => a.t.v - b.t.v);
@@ -3538,7 +3582,10 @@ function addT(v, sc) {
   const title = tIn.value.trim();
   if (!planning && tracked.some(t => t.v === v && (t.sc | 0) === sc && (t.title || '') === title)) return;   // duplicates are allowed while re-planning
   const nt = { v, title, el: false }; if (sc) nt.sc = sc; tracked.push(nt); tIn.value = ''; save(); build();
-  const nr = rows.find(z => z.t === nt);   // scroll the list to the new countdown and flash it so it is easy to spot
+  showListed(nt);
+}
+function showListed(t) {   // the scroll and flash used when a countdown is added: from the Add box, or a bedtime from the Moon panel
+  const nr = rows.find(z => z.t === t);   // scroll the list to the new countdown and flash it so it is easy to spot
   if (nr) {
     /* centre the new countdown, then go a little deeper the longer the list is, and repeat while the layout settles so it is never left out of sight */
     let moved = false; const stop = () => { moved = true; }; ['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => wrap.addEventListener(ev, stop, { once: true, passive: true }));
