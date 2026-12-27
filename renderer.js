@@ -1162,6 +1162,8 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 .shell.mini>.kbanbox{display:none!important}   /* the Kanban reminder banners stay out of the small window: it is exactly one card (they come back with the full window) */
 .shell.mini>.mini{display:block}
 .shell.mini{box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.pmsilidle .sndsil{margin-top:8px}.xsil{align-self:center;display:block;margin:0 auto 8px}
+.mini:has(.mnbody .sndsil[data-t="pomo"]) .xsil{display:none}
 .mnbody{padding:10px 12px 10px;cursor:pointer;position:relative}
 .pmtlh{cursor:pointer}
 .pmtlc{position:absolute;z-index:8;display:flex;gap:6px;padding:4px;border-radius:9px;background:rgba(8,10,30,.97);border:1px solid rgba(255,255,255,.28);box-shadow:0 4px 16px rgba(0,0,0,.5)}
@@ -1435,7 +1437,8 @@ const pmStats = h('div', null, null, pmDayT,
   h('div', 'ev', null, h('span', null, 'Full pomodoros'), pmFull), h('div', 'ev', null, h('span', null, 'Quit early'), pmPart),
   h('div', 'ev', null, h('span', null, 'Completion'), pmRate), h('div', 'ev', null, h('span', null, 'Worked today'), pmTot),
   pmWeek, pmIns, pmCons, pmFoot, pmPdfMsg, pmHist);
-const pomoCard = h('section', 'g', null, cmpHdr('Pomodoro (focus timer)', 'pomo'), pmOpts, pmCtl, pmRunBox, pmSum, pmStats);
+const pmSilIdle = h('div', 'pmsilidle', null, sndMkSil('pomo'));   // Silence stays reachable after the session has closed
+const pomoCard = h('section', 'g', null, cmpHdr('Pomodoro (focus timer)', 'pomo'), pmOpts, pmCtl, pmRunBox, pmSum, pmSilIdle, pmStats);
 [alBox, pmRunBox, pmSum].forEach(e => e.classList.add('keep'));   // these stay visible while the box is compact
 cmpHeads.forEach(x => x.apply());
 const tIn = kInlineKeys(mdArrow(h('input', 'tin'))); tIn.type = 'text'; tIn.maxLength = 120; tIn.placeholder = 'Title (optional), e.g. Laundry'; tIn.setAttribute('aria-label', 'Timer title');
@@ -3153,7 +3156,8 @@ function goSounding() {   // the newest one still sounding that is not already o
 }
 const mnPk = h('div', 'mnpk t'), mnPkB = h('div', 'mnpk b'), mnBody = h('div', 'mnbody');
 const mnBack = h('div', 'mnback'); mnBack.setAttribute('role', 'button'); mnBack.tabIndex = 0; mnBack.title = 'Go back to the countdown you were on before the notification took you here (Backspace)';
-const mini = h('div', 'mini', null, mnBack, mnBody, mnPk, mnPkB);
+const sndPomoSil = () => { const b = sndMkSil('pomo'); b.textContent = '🔇 Silence pomodoro'; b.classList.add('xsil'); return b; };   // on views other than the pomodoro's: a finished session leaves no pomodoro view to silence it from
+const mini = h('div', 'mini', null, mnBack, mnBody, sndPomoSil(), mnPk, mnPkB);
 mnPk.title = 'Go to the previous timer'; mnPkB.title = 'Go to the next timer';
 mnBack.onclick = e => { e.stopPropagation(); miniReturn(); }; mnBack.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); miniReturn(); } };
 mnPk.onclick = e => { e.stopPropagation(); miniGo(-1); }; mnPkB.onclick = e => { e.stopPropagation(); miniGo(1); };   // clicking a banner moves to that timer
@@ -3196,7 +3200,7 @@ function miniPeek(t, b, hold) {   // no animation: the lines simply appear and d
   shell.classList.toggle('pk-t', !!t); shell.classList.toggle('pk-b', !!b);
   if (hold) { clearTimeout(miniPeekT); miniPeekT = setTimeout(() => { miniPeekT = 0; shell.classList.remove('pk-t', 'pk-b'); }, 1500); }
 }
-mini.addEventListener('mousemove', e => { if (!miniOn || miniPeekT) return; const r = mini.getBoundingClientRect(); miniPeek(e.clientY - r.top < 30, r.bottom - e.clientY < 30 && !e.target.closest('.mnfoot label'), false); });   // (not over a footer switch: the line would cover it)
+mini.addEventListener('mousemove', e => { if (!miniOn || miniPeekT) return; const r = mini.getBoundingClientRect(); miniPeek(e.clientY - r.top < 30, r.bottom - e.clientY < 30 && !e.target.closest('.mnfoot label, .xsil'), false); });   // (not over a footer switch: the line would cover it)
 mini.addEventListener('mouseleave', () => { if (!miniPeekT) miniPeek(false, false, false); });
 function miniRender() {
   if (!miniOn) return;
@@ -3973,7 +3977,7 @@ function pmEndCur(kind, endMs) {
 }
 function pmEndSession(endMs) {
   const s = pm.session; if (!s) return;
-  sndStopFile('pomo'); if (s.cur) pmEndCur('quit', endMs); else s.worked += pmSettle(s, endMs);   // time still being counted lands in the total
+  if (s.cur) pmEndCur('quit', endMs); else s.worked += pmSettle(s, endMs);   // time still being counted lands in the total
   const recorded = s.full + s.part > 0;                // a session in which nothing was recorded is not counted (no "ghost sessions")
   if (recorded) { const d = pm.days[s.day] = Object.assign(pmEmpty(), pm.days[s.day]); d.ss++; }
   const span = Math.max(0, Math.round((pmSpanEnd(s, endMs) - s.startAt - (s.pausedTotal || 0)) / 1000));
@@ -4006,7 +4010,7 @@ function pmStart(minutes) {
   if (carryIn && s.n === 0) { s.tlT = carryIn.tlT; s.tlApprox = carryIn.ap; s.tlAct = carryIn.ap ? 1 : 0; s.carried = 1; }   // the previous session's tally carries on (and can be added to from the very first pomodoro)
   if (s.n >= PM_MAX) return;
   if (s.pauseAt) { s.pausedTotal = (s.pausedTotal || 0) + (now - s.pauseAt); s.pauseAt = null; s.pk = 0; }   // starting the next one ends a pause
-  sndStopFile('pomo'); s.worked += pmSettle(s, now); s.extra = 0; s.mark = null; s.endedAt = null;
+  s.worked += pmSettle(s, now); s.extra = 0; s.mark = null; s.endedAt = null;   // (a finishing sound keeps playing until Silence)
   pm.last = null; s.n++; s.cur = { start: now, dur: ms, day: pmDay(now), shift: 0 }; if (s.tlT == null) s.tlT = ms;   // the first pomodoro sets the tally
   try { GM_setValue('pmLen', Math.round(ms / 6e4)); } catch (e) {}
   savePm(); pmRender(); pmTick(now);
@@ -4582,6 +4586,7 @@ function pmRender() {                                  // layout: which parts ar
   pmEntries.replaceChildren(...pmRank(pl).map(e => { const i = e.kind === 'full' ? e.worked / e.plan : 1, r = h('div', 'ev pent' + (e.kind === 'early' ? ' early' + (e.rank === 1 ? ' top' : '') : '')); r.append(h('span', null, '#' + e.rank + ' · pomodoro ' + e.n + ' · ' + clk.format(e.start) + ' – ' + clk.format(e.end)), h('b', 'pmv', fmt(Math.round(e.worked)) + ' of ' + fmt(Math.round(e.plan)) + ' · ' + pmKindTxt(e.kind))); return r; }));   // every pomodoro of this session with the time you worked in it
   const l = pm.last;
   pmSum.style.display = !s && l ? 'block' : 'none';
+  pmSilIdle.style.display = s ? 'none' : '';
   if (!s && l) {
     pmSumTxt.textContent = l.empty ? 'Nothing was recorded: the pomodoro was stopped in under ' + PM_SLIP + ' seconds, so it was treated as a slip and not counted.'
       : 'Session finished · ' + l.n + (l.n === 1 ? ' pomodoro' : ' pomodoros') + ' (' + l.full + ' completed, ' + l.part + ' quit early)\n' +
