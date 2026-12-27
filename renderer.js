@@ -1529,10 +1529,23 @@ const synAlRun = a => !!(a && a.end > Date.now() && a.dur > 0 && !a.done);   // 
 const synAlHere = () => { try { const a = loadAlarm(); if (synAlRun(a)) return a; } catch (e) {} try { if (synAlRun(alarm)) return alarm; } catch (e) {} return null; };   // the alarm running on this device, if there is one
 const synAlOut = () => { const a = synAlHere(); return a ? { end: Math.round(a.end), dur: Math.round(a.dur), cap: String(a.cap || '').slice(0, 200) } : null; };
 const synAlGive = out => { const a = out && out.$alarm; return a && synAlRun(a) && !synAlHere() ? a : null; };   // the code's running alarm is applied only when this device has none running: a running alarm here is never replaced
+// a pomodoro session open on this device stays open: the code's history comes in around it, and what this session has already finished stays counted
+const synPmKeep = out => {
+  let mine = pm; try { const q = JSON.parse(JSON.parse(localStorage.getItem('skyclock:pomo'))); if (q) mine = q; } catch (e) {}
+  const ses = mine.session; if (!ses) return null;
+  let v = null; try { v = JSON.parse(JSON.parse(out.pomo)); } catch (e) {}
+  if (!v || !v.days) v = { days: {} };
+  const had = (v.inc && v.inc[ses.startAt]) || {};   // a code that came round from this device's own data already holds what had been finished by then
+  for (const day in ses.t || {}) {
+    const d = v.days[day] = Object.assign(pmEmpty(), v.days[day]);
+    for (const f in ses.t[day]) d[f] += Math.max(0, ses.t[day][f] - ((had[day] || {})[f] || 0));
+  }
+  return JSON.stringify(JSON.stringify({ days: v.days, session: ses, last: null, log: Array.isArray(v.log) ? v.log : [], carry: null, inc: v.inc }));
+};
 const synMake = (withAlarm = true) => {
   const o = {}, al = withAlarm ? synAlOut() : null;
   SYNC_KEYS.forEach(k => { try { const raw = localStorage.getItem('skyclock:' + k); if (raw !== null) o[k] = raw; } catch (e) {} });
-  if (o.pomo) { try { const v = JSON.parse(JSON.parse(o.pomo)); v.session = null; v.last = null; o.pomo = JSON.stringify(JSON.stringify(v)); } catch (e) { delete o.pomo; } }   // a pomodoro running right now is not copied
+  if (o.pomo) { try { const v = JSON.parse(JSON.parse(o.pomo)); if (v.session) v.inc = { ...v.inc, [v.session.startAt]: v.session.t || {} }; v.session = null; v.last = null; o.pomo = JSON.stringify(JSON.stringify(v)); } catch (e) { delete o.pomo; } }   // a pomodoro running right now is not copied
   const bytes = new TextEncoder().encode(JSON.stringify({ v: 1, t: Date.now(), d: o, ...(al ? { a: al } : {}) }));
   let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
   return 'WWW1:' + btoa(bin);
@@ -1561,9 +1574,9 @@ synUse.onclick = () => { synMsg.textContent = ''; synPending = synRead(); if (sy
 synNo.onclick = () => { synPending = null; synShow(false); };
 synYes.onclick = () => {
   const out = synPending; if (!out) { synShow(false); return; }
-  const alGive = synAlGive(out);   // decided before anything is stored
+  const alGive = synAlGive(out), pmMine = synPmKeep(out);   // decided before anything is stored
   window.__wwSync = true;   // stop the running page from writing over what we are about to store
-  try { SYNC_KEYS.forEach(k => { if (k in out) localStorage.setItem('skyclock:' + k, out[k]); else localStorage.removeItem('skyclock:' + k); }); if (alGive) localStorage.setItem('skyclock:alarm', JSON.stringify(JSON.stringify(alGive))); } catch (e) { window.__wwSync = false; synMsg.textContent = 'This browser would not let the data be saved.'; synShow(false); return; }
+  try { SYNC_KEYS.forEach(k => { if (k in out) localStorage.setItem('skyclock:' + k, out[k]); else localStorage.removeItem('skyclock:' + k); }); if (alGive) localStorage.setItem('skyclock:alarm', JSON.stringify(JSON.stringify(alGive))); if (pmMine) localStorage.setItem('skyclock:pomo', pmMine); } catch (e) { window.__wwSync = false; synMsg.textContent = 'This browser would not let the data be saved.'; synShow(false); return; }
   synMsg.textContent = 'Done. Reloading…'; if (window.skyclock && window.skyclock.reload) window.skyclock.reload(); else location.reload();
 };
 // ---------- sky extras: toggles under Day and night (all worked out from your latitude and longitude, no network) ----------
@@ -2843,7 +2856,7 @@ function openKan(id) {
       ok.onclick = () => {
         const day = ks.value !== 'amt' && len, all = !!(day && allCb.checked), g = all ? len : Math.max(1, Math.min(9999, Math.floor(+gi.value) || 0)); if (!g) { gi.focus(); return; }
         const old = it.tal, same = old && old.k === ks.value, now = Date.now(), today = kdayStr(now), dn = kTalDay(c, now);
-        const t = { k: ks.value, goal: g, all, n: same ? old.n : 0, last: same ? old.last : '', fin: false, from: '' };
+        const t = { k: ks.value, goal: g, all, n: same ? old.n : 0, last: same ? old.last : '', fin: false, from: '', td: same ? old.td : '', tn: same ? old.tn : 0, man: same && g === old.goal && !!old.man };   /* renaming captions leaves the count, today’s additions and your own untick alone */
         if (day) {   // where the count starts
           if (st.value === 'today') { t.from = today; t.n = 0; t.last = ''; }
           else if (st.value === 'reset') { t.from = kaddDays(today, 1); t.n = 0; t.last = today; }
@@ -2871,7 +2884,7 @@ function openKan(id) {
       const parts = [];
       if (t.k === 'amt') {
         const mi = h('button', 'ktalb', '−'), pl = h('button', 'ktalb', '+'); mi.type = pl.type = 'button'; mi.setAttribute('aria-label', 'Subtract one'); pl.setAttribute('aria-label', 'Add one');
-        mi.onclick = () => { if (t.n <= 0) return; t.n--; t.man = false; kTalAdd(t, -1, Date.now()); if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
+        mi.onclick = () => { if (t.n <= 0) return; t.n = Math.min(t.n, t.goal); t.tn = Math.min(t.tn | 0, t.n); t.n--; t.man = false; kTalAdd(t, -1, Date.now()); if (t.n < t.goal && it.done && t.fin) { it.done = false; it.dat = 0; t.fin = false; } talChg(); };
         pl.onclick = () => { if (t.n >= t.goal) return; t.n++; t.man = false; kTalAdd(t, 1, Date.now()); talChg(); };
         const cp = t.caps && t.n < t.goal ? t.caps[t.n + 1] : ''; parts.push(mi, txt, pl, ...(cp ? [h('span', 'ktalcp', null, ...mdParse(cp))] : []));   /* the captions are preset in the tally settings (the pencil) */
       } else if (t.k === 'tap' && kTalLive(c, it)) {
@@ -3837,7 +3850,7 @@ const PM_SLIP = 15;                                    // seconds: stopping soon
 const pmDay = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.find(x => x.type === t).value; return g('year') + '-' + p2(g('month')) + '-' + p2(g('day')); };
 const pmEmpty = () => ({ fc: 0, fs: 0, pc: 0, ps: 0, pn: 0, pp: 0, pf: 0, ss: 0 });
 let pm = { days: {}, session: null, last: null, log: [] };
-try { const v = JSON.parse(GM_getValue('pomo', 'null')); if (v && v.days) pm = { days: v.days, session: v.session || null, last: v.last || null, log: Array.isArray(v.log) ? v.log : [], carry: v.carry || null }; } catch (e) {}
+try { const v = JSON.parse(GM_getValue('pomo', 'null')); if (v && v.days) pm = { days: v.days, session: v.session || null, last: v.last || null, log: Array.isArray(v.log) ? v.log : [], carry: v.carry || null, inc: v.inc }; } catch (e) {}
 function savePm() {
   const ks = Object.keys(pm.days).sort(); while (ks.length > 120) delete pm.days[ks.shift()];   // about four months of days
   if (ks.length) { const oldest = ks[0]; pm.log = (pm.log || []).filter(e => e.day >= oldest).slice(-400); }   // the session log follows the same four months
@@ -4066,7 +4079,7 @@ pmPdfBtn.onclick = async () => {   // one PDF with every day that is still remem
 };
 pmClear.onclick = () => {
   if (pmClear.textContent === 'Clear history') { pmClear.textContent = 'Tap again to erase'; clearTimeout(pmClearT); pmClearT = setTimeout(() => { pmClear.textContent = 'Clear history'; }, 4000); return; }
-  clearTimeout(pmClearT); pmClear.textContent = 'Clear history'; pm.days = {}; pm.last = null; pm.log = []; savePm(); pmRender();
+  clearTimeout(pmClearT); pmClear.textContent = 'Clear history'; pm.days = {}; pm.last = null; pm.log = []; delete pm.inc; savePm(); pmRender();
 };
 const pmRuleShow = () => { pmRuleG.i.value = String(pmRules.g); pmRuleW.i.value = String(pmRules.w); pmRuleR.i.value = String(pmRules.r); pmRuleP.i.value = String(pmRules.p); pmRuleC.i.value = pmRules.c; pmRuleSH.i.value = String(Math.floor(pmRules.s / 60)); pmRuleSM.i.value = String(Math.round(pmRules.s % 60)); pmRuleDH.i.value = String(Math.floor(pmRules.d / 60)); pmRuleDM.i.value = String(Math.round((pmRules.d % 60) * 100) / 100); pmRulePreview(); };
 function pmRulePreview() { const g = pmRules.g, r = pmRules.r; pmRuleTxt.textContent = 'Full credit lasts ' + g + ' min after a pomodoro ends' + (g === 0 ? ' (so the overtime warning comes right away)' : '') + ', then ' + (r === 0 ? 'no credit' : r + '% credit') + ', and counting stops by itself ' + (g + pmRules.w) + ' min after it ended (everything after that is ignored). A blank box means the default: 5 min, 12 min, 25%. When you press Pause (not Stop), the session keeps running and paused time is credited at ' + (pmRules.p === 0 ? '0% (no credit)' : pmRules.p + '%') + ' and never stops by itself (blank means 25%). ' + (pmRules.d > 0 ? 'Tally deadline: once your time tally reaches ' + pmLen(pmRules.d * 6e4) + ' it turns yellow, and anything you add past it is credited at the overtime rate (' + pmRules.r + '%).' : 'No tally deadline is set.') + ' ' + (pmRules.s > 0 ? 'Sleep goal: ' + slHM(pmRules.s) + ' a night. The 🌙 Moon panel warns you when your bedtime to wake-up time is shorter.' : 'No sleep goal is set.'); }
