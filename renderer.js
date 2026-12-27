@@ -167,6 +167,8 @@ function mdParse(s, depth = 0) {   // text -> a list of DOM nodes
     if (c === '$') { const m = texFind(s, i); if (m) { flush(); out.push(texNode(s.slice(m.a, m.j))); i = m.end; continue; } }   // $x^2$: inline LaTeX
     if (c === '\\' && s[i + 1] === '-' && s[i + 2] === '>') { buf += '->'; i += 3; continue; }   // \-> stays as typed
     if (c === '-' && s[i + 1] === '>') { buf += '→'; i += 2; continue; }   // -> becomes an arrow
+    if (c === '\\' && s[i + 1] === '<' && s[i + 2] === '-') { buf += '<-'; i += 3; continue; }   // \\<- stays as typed
+    if (c === '<' && s[i + 1] === '-') { buf += '←'; i += 2; continue; }   // <- becomes a left arrow
     if (c === '`') { const j = s.indexOf('`', i + 1); if (j > i + 1) { flush(); const e = document.createElement('code'); e.textContent = s.slice(i + 1, j); out.push(e); i = j + 1; continue; } }
     let hit = false;
     if (depth < 6) for (const [d, tag] of MD_PAIRS) {
@@ -365,7 +367,7 @@ function kDescEditor(c) {   // the card's descriptions: any number of them, each
   ord.onclick = () => { kDescOld = !kDescOld; try { GM_setValue('descOld', kDescOld); } catch (e) {} ordSet(); render(); };
   ordSet(); render(); sec.append(h('div', 'kchead', null, h('span', null, '📝 Descriptions'), cnt), h('div', 'kdtools', null, add, ord), list); return sec;
 }
-const mdArrow = el => { el.addEventListener('input', e => { if (e.isComposing) return; const v = el.value; if (!v.includes('->')) return; const f = x => x.replace(/(?<!\\)->/g, '→'), pos = el.selectionStart; el.value = f(v); if (pos != null) { const q = f(v.slice(0, pos)).length; try { el.setSelectionRange(q, q); } catch (e2) {} } }); return el; };   // typing -> turns it into an arrow right away (a backslash before it keeps the two characters)
+const mdArrow = el => { el.addEventListener('input', e => { if (e.isComposing) return; const v = el.value; if (!v.includes('->') && !v.includes('<-')) return; const f = x => x.replace(/(?<!\\)<-/g, '←').replace(/(?<!\\)->/g, '→'), pos = el.selectionStart; el.value = f(v); if (pos != null) { const q = f(v.slice(0, pos)).length; try { el.setSelectionRange(q, q); } catch (e2) {} } }); return el; };   // typing -> or <- turns it into an arrow right away (a backslash before it keeps the two characters)
 function mdPlain(s) {   // the same text without the symbols (notifications, tooltips, screen-reader labels); spoilers stay hidden
   const box = document.createElement('div'); mdParse(s).forEach(n => box.append(n));
   box.querySelectorAll('.mdsp').forEach(e => { e.textContent = '▒▒▒'; }); box.querySelectorAll('.mdtex').forEach(e => { e.textContent = e.dataset.plain || ''; }); return box.textContent;
