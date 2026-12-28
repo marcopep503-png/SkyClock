@@ -1129,6 +1129,7 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 .kshr{display:inline-flex;align-items:center;gap:8px}
 .ksec.kcol .klist{display:none}
 .kcl.kcol .kclrow{display:none}
+.kclrow,.mnit,.fsit{cursor:pointer}
 .khl{animation:khl 1.1s ease-in-out 3;outline:3px solid #ffd84d;outline-offset:2px;border-radius:10px}
 @keyframes khl{0%,100%{box-shadow:0 0 0 0 rgba(255,216,77,0)}50%{box-shadow:0 0 18px 6px rgba(255,216,77,.85)}}
 @media (prefers-reduced-motion:reduce){.khl{animation:none}}
@@ -2336,7 +2337,7 @@ function kCard(c) {
     const cflip = () => { kColl['cl:' + c.id] = !kColl['cl:' + c.id]; saveColl(); capply(); };
     chd.onclick = e => { e.stopPropagation(); cflip(); }; chd.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cflip(); } });
     cl.append(chd); capply();
-    timed.forEach(it => { if (!(it.time || it.date)) { cl.append(h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclr', null, it.done ? (it.tal ? kTalLine(it, c, Date.now(), '✓ done · 🔢 ') : '✓ done') : kTalLine(it, c, Date.now(), '🔢 ')))); return; } const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), ...(it.tal ? [h('div', 'kcap kclcap', null, kTalLine(it, c, Date.now(), '🔢 '))] : []), h('div', 'kclb', null, ...kPills(it, c), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
+    timed.forEach(it => { if (!(it.time || it.date)) { const u = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), h('div', 'kclr', null, it.done ? (it.tal ? kTalLine(it, c, Date.now(), '✓ done · 🔢 ') : '✓ done') : kTalLine(it, c, Date.now(), '🔢 '))); u.dataset.iid = it.id; cl.append(u); return; } const f = h('div', 'kfill'), rem = h('span', 'kclr'), rw = h('div', 'kclrow' + (it.done ? ' done' : ''), null, mdSet(h('div', 'kclt md'), it.text), ...(it.cap ? [mdSet(h('div', 'kcap kclcap md'), it.cap)] : []), ...(it.tal ? [h('div', 'kcap kclcap', null, kTalLine(it, c, Date.now(), '🔢 '))] : []), h('div', 'kclb', null, ...kPills(it, c), h('div', 'kbar', null, f)), rem); rw.dataset.iid = it.id; cl.append(rw); itRefs.push({ it, f, rem, g: rw }); });
     if (rec) box.append(rec); box.append(cl);
   } else if (rec) box.append(rec);
   if (skip) box.append(skip);
@@ -2349,7 +2350,7 @@ function kCard(c) {
   dn.title = isDone ? 'Complete: tap to mark it incomplete' : 'Mark this card complete (its checklist is completed too)'; dn.setAttribute('aria-label', dn.title); dn.setAttribute('aria-pressed', String(isDone));
   dn.onclick = e => { e.stopPropagation(); if (dn.classList.contains('kpop')) return; dn.classList.add('kpop'); setTimeout(() => kToggleDone(c.id), kReduce() ? 0 : 320); }; dn.addEventListener('keydown', e => e.stopPropagation()); box.append(dn);
   if (c.auto && c.auto.length) { const ab = h('button', 'kautob', '↶ Reverse auto-completed checklist (' + c.auto.length + ')'); ab.type = 'button'; ab.onclick = e => { e.stopPropagation(); kFlight(c, () => { kReverseAuto(c); saveKan(); kanRender(); build(); }); }; ab.addEventListener('keydown', e => e.stopPropagation()); box.append(h('div', null, null, ab)); }
-  box.onclick = () => openKan(c.id); box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKan(c.id); } });
+  box.onclick = e => { const row = e.target.closest && e.target.closest('.kclrow'); openKan(c.id, row ? row.dataset.iid : null); }; box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKan(c.id); } });
   if (kDescMain(c)) box.append(kDescBoard(c));
   kanRefs.push({ c, el: box, ob: skip, dd, tmr, ov, elp, dt, pf: pctF, ip: { box: ipb, f: ipf, t: ipt }, its: itRefs }); return box;
 }
@@ -2414,7 +2415,7 @@ function kanPin(id) {   // a card that has just been made: the board glides to i
   };
   seek(); [120, 400, 900].forEach(ms => setTimeout(seek, ms));
 }
-function kanGoto(id) {   // the 🗂 icon on a Time until row: flip to the Kanban board, scroll to that card (or checklist item) and highlight it
+function kanGoto(id, deep) {   // the 🗂 icon on a Time until row: flip to the Kanban board, scroll to that card (or checklist item) and highlight it
   const [cid, iid] = String(id || '').split(':'), c = kan.cards.find(z => z.id === cid);
   flipTo('kanban');
   if (!c) return;
@@ -2424,9 +2425,10 @@ function kanGoto(id) {   // the 🗂 icon on a Time until row: flip to the Kanba
   if (moved) { saveColl(); kSecs.forEach(s => s.box.classList.toggle('kcol', !!kColl['sec:' + s.cat.id])); kanRender(); }
   const go = () => {
     const card = [...kanSec.querySelectorAll('.kcard')].find(e => e.dataset.kid === cid); if (!card) return;
-    const el = (iid && [...card.querySelectorAll('.kclrow')].find(e => e.dataset.iid === iid)) || card;
+    const row = iid && [...card.querySelectorAll('.kclrow')].find(e => e.dataset.iid === iid), el = row || card;
     el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     el.classList.remove('khl'); void el.offsetWidth; el.classList.add('khl'); setTimeout(() => el.classList.remove('khl'), 3200);
+    if (deep && iid && !row) openKan(cid, iid);   // the board card does not list this item: open the card at it
   };
   setTimeout(go, matchMedia('(prefers-reduced-motion: reduce)').matches ? 30 : 520);   // after the board has finished flipping over
 }
@@ -2742,7 +2744,21 @@ function kanTick(n, force) {   // the days-left counters and their small 24-hour
 // ---- the animated pop-up with a card's details and checklist
 let kmod = null, kanPop = [];
 function closeKan() { if (!kmod) return; const m = kmod; kmod = null; kPopRef = kPopTk = null; kanPop = []; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
-function openKan(id) {
+function kSeekItem(pan, iid) {   // glide the card's pop-up to one checklist item and flash it
+  const calm = kReduce();
+  setTimeout(() => {   // once the pop-up has finished growing in
+    const el = [...pan.querySelectorAll('.kit')].find(r => r.kitem && r.kitem.id === iid); if (!el) return;
+    const top = pan.scrollTop + el.getBoundingClientRect().top - pan.getBoundingClientRect().top - Math.max(0, (pan.clientHeight - el.offsetHeight) / 2);
+    pan.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' });
+    el.classList.remove('khl'); void el.offsetWidth; el.classList.add('khl'); setTimeout(() => el.classList.remove('khl'), 3200);
+  }, calm ? 60 : 340);
+}
+function kItemTap(e, cid, leave) {   // a tap on a checklist item in the card view (not on its checkbox or buttons): out to the board, at that item
+  const row = e.target.closest && e.target.closest('.mnit, .fsit');
+  if (!row || e.target.closest('button,input,label,a,select,textarea')) return;
+  leave(); kanGoto(cid + ':' + row.dataset.iid, true);
+}
+function openKan(id, iid) {   // iid: open at that checklist item
   const c = kan.cards.find(x => x.id === id); if (!c) return;
   if (kmod) { kmod.remove(); kmod = null; }
   const m = h('div', 'kmod'), pan = h('div', 'kpan'); kTapSafe(pan); m.append(pan); kmod = m; m.tabIndex = -1; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Card details');
@@ -2997,7 +3013,7 @@ function openKan(id) {
   }
   function renderList() {
     if (drag) { drag.again = true; return; }   // not while an item is being held: it is redrawn when you let go
-    const total = c.items.length, done = c.items.filter(i => i.done).length, pct = total ? Math.round(100 * done / total) : 0, shown = kan.rem ? c.items.filter(i => !i.done) : c.items;
+    const total = c.items.length, done = c.items.filter(i => i.done).length, pct = total ? Math.round(100 * done / total) : 0, shown = kan.rem ? c.items.filter(i => !i.done || i.id === iid) : c.items;
     pf.style.width = pct + '%'; pbar.classList.toggle('kxh', c.cat === 'done' && done < total); pseg.upd(total, done); ptxt.textContent = pct + '%'; psub.textContent = total ? done + ' of ' + total + ' done' : 'No items yet';
     kanPop = [];
     list.replaceChildren(...(shown.length ? shown.map(itemRow) : [h('p', 'knote', total ? 'Everything is checked off 🎉' : 'Add the first item below.')]));
@@ -3040,6 +3056,7 @@ function openKan(id) {
   m.addEventListener('pointerdown', e => { if (e.target === m) closeKan(); });
   shell.append(m); m.focus(); requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('open')));
   setTimeout(growAll, 340);   // once the pop-up has finished animating in
+  if (iid) kSeekItem(pan, iid);   // (after the line above: the items are at their full height by then)
   try { let lw = 0; new ResizeObserver(() => { const w = list.clientWidth; if (w !== lw) { lw = w; growAll(); } }).observe(pan); new ResizeObserver(() => { const w = list.clientWidth; if (w !== lw) { lw = w; growAll(); } }).observe(list); } catch (e) {}   // re-fit the text whenever the width changes (a scrollbar appearing, the window resizing, a phone turning)
 }
 
@@ -3304,8 +3321,9 @@ function miniRender() {
   const cl = h('div', 'mncl'), dtl = h('div', 'mncl', null, ...kdtNodes(c)), head = h('div', 'mnch', null, (() => { const e = h('div', 'mnct md'); e.replaceChildren(...(r.t.kno ? [kpill(r.t)] : []), ...mdParse(c.title || 'Untitled')); return e; })(), arr); head.style.setProperty('--mc', kcat(c.cat).color);   // dtl: the card's due date / interval
   miniRefs.c = c; miniRefs.cl = cl; miniRefs.dt = dtl;
   const list = h('div', 'mnlist'), shown = coll ? c.items.filter(x => (x.time || x.date) && pins.has(x.id)) : c.items;
+  list.onclick = e => kItemTap(e, c.id, () => miniExit(false));
   shown.forEach(it => {
-    const body = h('div', 'mnib', null, mdSet(h('div', 'mnix md'), it.text), ...(it.cap ? [mdSet(h('div', 'mncap md'), it.cap)] : [])), row = h('div', 'mnit' + (it.done ? ' done' : ''));
+    const body = h('div', 'mnib', null, mdSet(h('div', 'mnix md'), it.text), ...(it.cap ? [mdSet(h('div', 'mncap md'), it.cap)] : [])), row = h('div', 'mnit' + (it.done ? ' done' : '')); row.dataset.iid = it.id;
     if (!coll) {
       const cb = h('input'); cb.type = 'checkbox'; cb.checked = it.done; cb.setAttribute('aria-label', 'Done: ' + it.text);
       cb.onchange = () => { it.done = cb.checked; it.dat = cb.checked ? Date.now() : 0; kSettle(c); saveKan(); kanRender(); build(); };
