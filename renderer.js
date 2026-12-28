@@ -1234,7 +1234,16 @@ textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;
 .kitr{row-gap:8px}
 .sevg{color:#7be495;font-weight:700}.sevo{color:#ffa24d;font-weight:700}.sevr{color:#ff5a6a;font-weight:700}
 .sevg,.sevo,.sevr{text-shadow:0 1px 2px rgba(0,0,0,.65)}
-:focus-visible{outline:2px solid #9db4ff;outline-offset:2px}`;
+:focus-visible{outline:2px solid #9db4ff;outline-offset:2px}
+.kitems{position:relative}
+.kpan .kdrag{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:22px;height:30px;margin:-2px -4px 0;padding:0;border-radius:6px;background:transparent;color:#14173a;opacity:.45;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.kpan .kdrag::before{content:"";width:10px;height:16px;background:radial-gradient(circle,currentColor 1.5px,transparent 2px) 0 0/5px 5.34px}
+.kpan .kdrag::after{content:"";position:absolute;inset:-7px -4px}
+.kpan .kdrag:hover,.kpan .kdrag:focus-visible{opacity:.95;background:rgba(20,23,58,.08)}
+.kit.kdragging{position:relative;z-index:4;background-color:#fff;box-shadow:0 8px 22px rgba(20,23,58,.35)}
+.kit.kdragging .kdrag{opacity:1}
+.kitems.ksorting,.kitems.ksorting *{cursor:grabbing!important}
+.kitems.ksorting .kit:not(.kdragging):hover{background-color:transparent}`;
 
 // ---------- build the panel ----------
 const panel = document.createElement('div');
@@ -2827,7 +2836,66 @@ function openKan(id) {
     kundo.style.display = 'flex';
   }
   function timeKundo() { clearTimeout(kundoT); if (undoItems.length) kundoT = setTimeout(() => { undoItems.length = 0; showKundo(); }, 8000); }   // brief: the warning fades after 8 seconds
+  // moving checklist items: drag one by its six-dot handle (mouse, finger or pen), or focus the handle and use the up / down arrows. Only the item you move changes place: every other one, hidden finished ones included, keeps its order
+  let drag = null;
+  const placeItem = (it, before, after) => {   // just before `before`, or else just after `after`
+    const a = c.items.filter(z => z !== it), i = before ? a.indexOf(before) : after ? a.indexOf(after) + 1 : -1;
+    if (i < 0 || !c.items.includes(it)) return;
+    a.splice(i, 0, it); c.items = a; sync();
+  };
+  const slide = (el, from) => { const dy = from - el.offsetTop; if (dy && el.animate && !kReduce()) el.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' }); };   // a row that makes way glides there
+  const zoomOf = () => list.getBoundingClientRect().width / (list.offsetWidth || 1) || 1;   // the pop-up may still be scaled while it opens
+  function dragStart(e, it, row, grip) {
+    if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault(); e.stopPropagation();
+    const act = pan.getRootNode().activeElement; if (act && act !== grip && pan.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) act.blur();   // what you were typing is saved first
+    if (!row.isConnected) return;
+    const d = drag = { y: e.clientY, y0: e.clientY, off: (e.clientY - row.getBoundingClientRect().top) / zoomOf(), at: [...list.children].indexOf(row), again: false, raf: 0 };
+    const place = () => {   // the row follows the pointer (kept inside the list); the rows it passes move out of its way
+      const want = Math.max(-6, Math.min(list.offsetHeight - row.offsetHeight + 6, (d.y - list.getBoundingClientRect().top) / zoomOf() - d.off));
+      let s;
+      while ((s = row.nextElementSibling) && want + row.offsetHeight > s.offsetTop + s.offsetHeight / 2) { const f = s.offsetTop; list.insertBefore(s, row); slide(s, f); }
+      while ((s = row.previousElementSibling) && want < s.offsetTop + s.offsetHeight / 2) { const f = s.offsetTop; list.insertBefore(s, row.nextSibling); slide(s, f); }
+      row.style.transform = 'translateY(' + (want - row.offsetTop) + 'px)';
+    };
+    const roll = () => {   // held near the top or bottom edge of the card, it scrolls to reach the rest of the list
+      if (drag !== d) return;
+      const pr = pan.getBoundingClientRect(), lr = list.getBoundingClientRect(), vv = window.visualViewport, top = Math.max(pr.top, 0), bot = Math.min(pr.bottom, vv ? vv.offsetTop + vv.height : innerHeight), z = 60;
+      let v = 0;
+      if (d.y < top + z && d.y < d.y0 - 6 && lr.top < top + 12) v = -Math.ceil(Math.min(z, top + z - d.y) / 4);
+      else if (d.y > bot - z && d.y > d.y0 + 6 && lr.bottom > bot - 12) v = Math.ceil(Math.min(z, d.y - (bot - z)) / 4);
+      if (v) { const s0 = pan.scrollTop; pan.scrollTop += v; if (pan.scrollTop !== s0) place(); }
+      d.raf = requestAnimationFrame(roll);
+    };
+    const finish = keep => {
+      if (drag !== d) return; drag = null; cancelAnimationFrame(d.raf);
+      evs.forEach(([n, f]) => removeEventListener(n, f, true)); removeEventListener('blur', lost);
+      const was = row.getBoundingClientRect().top;
+      row.style.transform = ''; row.classList.remove('kdragging'); list.classList.remove('ksorting');
+      if (!row.isConnected) return;
+      const moved = keep && [...list.children].indexOf(row) !== d.at;
+      if (moved) { const nx = row.nextElementSibling, pv = row.previousElementSibling; placeItem(it, nx && nx.kitem, pv && pv.kitem); }
+      if (!keep || d.again) renderList();   // cancelled (back to where it was), or something changed while it was held
+      else if (row.animate && !kReduce()) { const dy = (was - row.getBoundingClientRect().top) / zoomOf(); if (dy) row.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' }); }   // it settles into its place
+    };
+    const move = ev => { if (ev.pointerId !== e.pointerId) return; ev.preventDefault(); if (!row.isConnected) return finish(false); if (ev.pointerType === 'mouse' && !(ev.buttons & 1)) return finish(true); d.y = ev.clientY; place(); };
+    const up = ev => { if (ev.pointerId === e.pointerId) finish(true); }, off = ev => { if (ev.pointerId === e.pointerId) finish(false); };
+    const esc = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false); } }, lost = () => finish(false);
+    const evs = [['pointermove', move], ['pointerup', up], ['pointercancel', off], ['keydown', esc]];
+    evs.forEach(([n, f]) => addEventListener(n, f, true)); addEventListener('blur', lost);
+    try { grip.setPointerCapture(e.pointerId); } catch (x) {}
+    row.classList.add('kdragging'); list.classList.add('ksorting'); roll();
+  }
   function itemRow(it) {
+    const grip = h('button', 'kdrag'); grip.type = 'button'; grip.title = 'Drag to move this item'; grip.setAttribute('aria-label', 'Move item: ' + it.text + ' (drag it, or press the up and down arrow keys)');
+    grip.addEventListener('pointerdown', e => dragStart(e, it, row, grip));
+    grip.addEventListener('contextmenu', e => e.preventDefault()); grip.addEventListener('touchmove', e => e.preventDefault(), { passive: false });   // a long press or a finger drag on the handle never opens a menu or scrolls
+    grip.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); e.stopPropagation();
+      const up = e.key === 'ArrowUp', s = up ? row.previousElementSibling : row.nextElementSibling; if (drag || !s || !s.kitem) return;
+      const f = s.offsetTop; list.insertBefore(s, up ? row.nextSibling : row); slide(s, f);   // the neighbour is the one that moves, so the handle keeps the focus
+      placeItem(it, up ? s.kitem : null, up ? null : s.kitem); grip.scrollIntoView({ block: 'nearest' });
+    });
     const cb = h('input'); cb.type = 'checkbox'; cb.checked = it.done; cb.setAttribute('aria-label', 'Done: ' + it.text);
     const tx = mdArrow(h('textarea', 'kin kx')); tx.rows = 1; tx.maxLength = 200; tx.value = it.text; tx.setAttribute('aria-label', 'Item text');
     const rm = h('button', 'kdel', '×'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove item: ' + it.text);
@@ -2918,16 +2986,17 @@ function openKan(id) {
     const doRemove = () => { const i = c.items.indexOf(it); if (i < 0) return; undoItems.push({ it, i }); c.items = c.items.filter(z => z !== it); sync(); renderList(); showKundo(); timeKundo(); };
     rm.onclick = () => {   // first tap only asks; nothing is removed until "Remove" (then the warning with Undo appears)
       const yes = h('button', 'cf yes', 'Remove'), no = h('button', 'cf', 'Keep'); yes.type = no.type = 'button';
-      const conf = h('div', 'conf kconf', null, h('span', null, 'Remove this item?'), yes, no), parts = [cb, body, rm]; let timer = 0;
+      const conf = h('div', 'conf kconf', null, h('span', null, 'Remove this item?'), yes, no), parts = [grip, cb, body, rm]; let timer = 0;
       const back = () => { clearTimeout(timer); conf.remove(); parts.forEach(e => { e.style.display = ''; }); };
       yes.onclick = () => { clearTimeout(timer); doRemove(); };
       no.onclick = back;
       parts.forEach(e => { e.style.display = 'none'; }); row.append(conf); timer = setTimeout(back, 6000); no.focus();
     };
-    const row = h('div', 'kit' + (it.done ? ' done' : (c.cat === 'done' ? ' kxi' : '')), null, cb, body, rm);
+    const row = h('div', 'kit' + (it.done ? ' done' : (c.cat === 'done' ? ' kxi' : '')), null, grip, cb, body, rm); row.kitem = it;
     return row;
   }
   function renderList() {
+    if (drag) { drag.again = true; return; }   // not while an item is being held: it is redrawn when you let go
     const total = c.items.length, done = c.items.filter(i => i.done).length, pct = total ? Math.round(100 * done / total) : 0, shown = kan.rem ? c.items.filter(i => !i.done) : c.items;
     pf.style.width = pct + '%'; pbar.classList.toggle('kxh', c.cat === 'done' && done < total); pseg.upd(total, done); ptxt.textContent = pct + '%'; psub.textContent = total ? done + ' of ' + total + ' done' : 'No items yet';
     kanPop = [];
