@@ -622,7 +622,13 @@ const CSS = `
 .wrap{flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}
 .hd{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:grab;touch-action:none;user-select:none;background:rgba(0,0,0,.28);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-weight:600;font-size:12.8px}
 .atw{display:inline-block;max-width:100%;vertical-align:top}
-.atsub{display:block;margin-top:3px;padding-top:3px;border-top:1px solid #fff;font-size:12px;font-weight:600;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.atsub{position:relative;display:block;margin-top:3px;padding-top:3px;border-top:1px solid #fff;font-size:12px;font-weight:600;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.atpick{cursor:pointer;border-radius:4px}.atpick::after{content:' \\25BE';font-size:10px;opacity:.85}.atpick:hover,.atpick:focus-visible{text-decoration:underline;outline:none}
+.hd{position:relative;z-index:4}
+.atmenu{position:absolute;left:0;top:100%;margin-top:5px;z-index:30;min-width:190px;max-width:min(300px,86vw);max-height:50vh;overflow-y:auto;padding:4px;border-radius:10px;background:rgba(14,20,34,.97);border:1px solid rgba(255,255,255,.3);box-shadow:0 8px 24px rgba(0,0,0,.5);cursor:default;text-shadow:none;font-weight:600}
+.atopt{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:7px;cursor:pointer;font-size:13px;line-height:1.25;overflow-wrap:anywhere}.atopt:hover,.atopt:focus-visible{background:rgba(255,255,255,.16);outline:none}.atopt.on{background:rgba(255,255,255,.1)}.atopt .atnm{flex:1}.atopt .atx{flex:none;padding:2px 7px;font-size:12px;opacity:.85;border-radius:6px;border:1px solid rgba(255,255,255,.3)}.atopt .atx:hover,.atopt .atx:focus-visible{opacity:1;background:rgba(255,80,80,.45);outline:none}
+.atdel{display:block;padding:8px;border-radius:8px;background:rgba(255,255,255,.08);cursor:default;font-weight:600;font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}.atdel .atdh{font-weight:800;font-size:12px;letter-spacing:.02em;margin-bottom:4px}.atdel .atdq{margin:2px 0 6px}.atdel .atdw{margin:0 0 6px;padding:5px 7px;border-radius:6px;background:rgba(255,170,60,.25);font-weight:600}.atdel label{display:flex;align-items:center;gap:7px;padding:5px 4px;border-radius:6px;cursor:pointer;font-weight:600}.atdel label:hover{background:rgba(255,255,255,.12)}.atdel input{width:auto;flex:none;margin:0;accent-color:#7ab8ff}.atdel label{justify-content:flex-start;text-align:left}.atdel label span{flex:1;text-align:left}.atdel .atdb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.atdel .atdb button{display:inline-block;opacity:1;font:inherit;font-weight:700;padding:6px 10px;border-radius:7px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff;cursor:pointer}.atdel .atdb button:disabled{opacity:.4;cursor:not-allowed}.atdel .atdb .atkeep{background:rgba(70,180,110,.35)}.atdel .atdb .atgo{background:rgba(220,70,70,.55)}.atmenu .atnote{padding:6px 8px;font-size:11.5px;opacity:.8;font-weight:400}
+.atpick,.atmenu,.atmenu *{-webkit-app-region:no-drag}
 .hd span{flex:1}.hd button{background:transparent;font-size:17.6px;padding:0 6px;opacity:.85}
 .grip{position:absolute;top:0;left:0;width:20px;height:20px;z-index:3;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,rgba(255,255,255,.7) 0 2px,transparent 2px 6px,rgba(255,255,255,.55) 6px 8px,transparent 8px 12px,rgba(255,255,255,.4) 12px 14px,transparent 14px)}
 .launch{display:none;cursor:pointer;touch-action:none;padding:9px 14px;border-radius:99px;font:600 12.8px system-ui,sans-serif;color:#fff;cursor:pointer;border:1px solid rgba(255,255,255,.3);box-shadow:0 6px 20px rgba(0,0,0,.4);text-shadow:0 1px 2px rgba(0,0,0,.4);background:linear-gradient(180deg,var(--top,#12163a),var(--bot,#2b2f6e))}
@@ -1580,7 +1586,7 @@ const synRead = () => {   // returns the clean data from the pasted code, or nul
 let synPending = null;
 const synShow = ask => { synConf.style.display = ask ? 'flex' : 'none'; synBtns.style.display = ask ? 'none' : ''; };
 synGet.onclick = () => {
-  const code = synMake(); synBox.value = code; synBox.focus(); synBox.select(); synMsg.textContent = 'Code ready. Copy it if it was not copied for you, then paste it on your other device.';
+  const code = synMake(); try { instPut(instTitleOf(code), code); } catch (e) {} synBox.value = code; synBox.focus(); synBox.select(); synMsg.textContent = 'Code ready. Copy it if it was not copied for you, then paste it on your other device.';
   try { navigator.clipboard.writeText(code).then(() => { synMsg.textContent = 'Code copied. Paste it into the box on your other device and press Use this code here.'; }, () => {}); } catch (e) {}
 };
 synUse.onclick = () => { synMsg.textContent = ''; synPending = synRead(); if (synPending) synShow(true); };
@@ -1588,6 +1594,7 @@ synNo.onclick = () => { synPending = null; synShow(false); };
 synYes.onclick = () => {
   const out = synPending; if (!out) { synShow(false); return; }
   const alGive = synAlGive(out), pmMine = synPmKeep(out);   // decided before anything is stored
+  try { instSaveNow(); instPut(instTitleOf(synBox.value), synBox.value.trim()); } catch (e) {}   // keep this copy and the code being used, under their titles
   window.__wwSync = true;   // stop the running page from writing over what we are about to store
   try { SYNC_KEYS.forEach(k => { if (k in out) localStorage.setItem('skyclock:' + k, out[k]); else localStorage.removeItem('skyclock:' + k); }); if (alGive) localStorage.setItem('skyclock:alarm', JSON.stringify(JSON.stringify(alGive))); if (pmMine) localStorage.setItem('skyclock:pomo', pmMine); } catch (e) { window.__wwSync = false; synMsg.textContent = 'This browser would not let the data be saved.'; synShow(false); return; }
   synMsg.textContent = 'Done. Reloading…'; if (window.skyclock && window.skyclock.reload) window.skyclock.reload(); else location.reload();
@@ -3126,7 +3133,106 @@ function kanInit() { kanRender(); if (kan.side === 'kanban') flipTo('kanban', tr
 /* ---------- an optional title for this copy of the app: shows under the main title, with a white line the same length as the title ---------- */
 let appTtl = ''; try { appTtl = String(GM_getValue('apptitle', '') || '').slice(0, 60); } catch (e) {}
 const atIn = h('input', 'tin'), atSub = h('div', 'atsub'); atIn.type = 'text'; atIn.maxLength = 60; atIn.placeholder = 'e.g. Study desk, Work laptop'; atIn.setAttribute('aria-label', 'Title for this copy of the app'); atIn.value = appTtl;
-const applyAppTtl = () => { appTtl = atIn.value.trim(); atSub.textContent = appTtl; atSub.style.display = appTtl ? '' : 'none'; try { GM_setValue('apptitle', appTtl); } catch (e) {} };
+/* saved copies: every titled copy of the app, and every code used here, is kept in this browser (under its title) so the title can switch between them without pasting a code again */
+const instGet = () => { const v = GM_getValue('instances', {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+const instPut = (title, code) => { title = String(title || '').trim().slice(0, 60); if (!title || !code) return; const m = instGet(); m[title] = { code, t: Date.now() }; GM_setValue('instances', m); };
+const instInfo = txt => { try { const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(txt).trim().slice(5).replace(/\s+/g, '')), c => c.charCodeAt(0)))); if (!o || o.v !== 1 || !o.d || typeof o.d !== 'object') return null; const raw = o.d.apptitle; let t = ''; if (raw) { try { t = String(JSON.parse(raw) || '').trim().slice(0, 60); } catch (e) {} } return { title: t }; } catch (e) { return null; } };   // null: not a readable code
+const instTitleOf = txt => { const i = instInfo(txt); return i ? i.title : ''; };   // the title the data inside a code carries
+const instSaveNow = () => { if (window.__wwSync || !appTtl) return; try { const code = synMake(false); if (instTitleOf(code) === appTtl) instPut(appTtl, code); } catch (e) {} };   // an old tab that is still showing another copy must not write that copy's name over the data now in the browser
+const instStored = () => { try { return String(GM_getValue('apptitle', '') || '').trim().slice(0, 60); } catch (e) { return appTtl; } };   // the copy the browser holds right now
+let atNote = '';
+const instHeal = () => {   // every stored entry has to hold data titled with its own name; any that do not (overwritten by another copy, or unreadable) are put under the right name or taken off the list
+  const m = instGet(), keep = {}, ks = Object.keys(m);
+  ks.forEach(k => { const e = m[k], i = e && e.code ? instInfo(e.code) : null; if (i && i.title === k) keep[k] = e; });
+  ks.forEach(k => { const e = m[k], i = e && e.code ? instInfo(e.code) : null; if (i && i.title && i.title !== k && (!keep[i.title] || (keep[i.title].t || 0) < (e.t || 0))) keep[i.title] = e; });
+  const lost = ks.filter(k => !(k in keep)); if (ks.length === Object.keys(keep).length && !lost.length && ks.every(k => keep[k] === m[k])) return;
+  try { GM_setValue('instances', keep); } catch (e) {}
+  const gone = lost.filter(k => k !== appTtl);   // (the copy open right now is saved again by itself)
+  if (gone.length) atNote = '“' + gone.join('”, “') + '” held another copy’s data (or an unreadable code), so ' + (gone.length === 1 ? 'it was' : 'they were') + ' taken off the list. Paste ' + (gone.length === 1 ? 'its' : 'their') + ' sync code once to add ' + (gone.length === 1 ? 'it' : 'them') + ' back.';
+};
+try { instHeal(); } catch (e) {}
+addEventListener('pagehide', instSaveNow); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') instSaveNow(); });
+const unw = raw => { try { let v = JSON.parse(raw); if (typeof v === 'string') v = JSON.parse(v); return v; } catch (e) { return null; } };
+const instStats = code => {   // what is really inside a stored code
+  const st = { title: '', timers: 0, cards: 0, items: 0, open: 0, pomDays: 0, pomMin: 0 };
+  try {
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(code).trim().slice(5).replace(/\s+/g, '')), c => c.charCodeAt(0)))), d = (o && o.d) || {};
+    st.title = d.apptitle ? String(unw(d.apptitle) || '') : '';
+    const tm = unw(d.times); if (Array.isArray(tm)) st.timers = tm.length;
+    const kn = unw(d.kanban); if (kn && Array.isArray(kn.cards)) { st.cards = kn.cards.length; kn.cards.forEach(c => { const it = Array.isArray(c.items) ? c.items : []; st.items += it.length; if (c.cat !== 'done') st.open++; }); }
+    const pm = unw(d.pomo); if (pm && pm.days) st.pomDays = Object.keys(pm.days).length;
+  } catch (e) {}
+  return st;
+};
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+let atMenu = null;
+const atClose = () => { if (atMenu) { atMenu.remove(); atMenu = null; } };
+const atSwitch = title => {
+  const e = instGet()[title]; atClose(); if (!e || !e.code || (title === appTtl && instStored() === appTtl)) return;   // (an old tab can still show a title the browser has since moved on from: that one is opened again)
+  const info = instInfo(e.code);
+  if (!info || info.title !== title) { instHeal(); atOpen(); return; }   // this entry does not hold “title”: tidy the list and say so, rather than opening something else
+  instSaveNow();   // this copy's latest data is kept first, so coming back to it loses nothing
+  synBox.value = e.code; const out = synRead(); if (!out) { atNote = '“' + title + '” could not be opened: its saved code is not readable. Paste its sync code again.'; atOpen(); return; }
+  window.__wwSync = true;
+  try { SYNC_KEYS.forEach(k => { if (k in out) localStorage.setItem('skyclock:' + k, out[k]); else localStorage.removeItem('skyclock:' + k); }); } catch (er) { window.__wwSync = false; return; }
+  if (window.skyclock && window.skyclock.reload) window.skyclock.reload(); else location.reload();
+};
+const atDelete = (nm, row) => {   /* the 5-step check before a stored sync code is deleted */
+  const e = instGet()[nm]; if (!e) return; const st = instStats(e.code), label = st.title || nm; let step = 0, hesitated = 0;
+  const STEPS = [
+    ['Cross-browser continuity', 'This code is what lets you open “' + label + '” on another browser or device without starting over. How much do you NOT need to pick up where you left off in another browser?'],
+    ['Saved tasks, timers & deadlines', 'Inside it: ' + plural(st.timers, 'timer') + ', ' + plural(st.cards, 'Kanban card') + ' (' + st.open + ' still open, ' + plural(st.items, 'checklist item') + ') with their deadlines. How much do you NOT need these tasks and deadlines?'],
+    ['Pomodoro focus history & consistency', st.pomDays ? 'Inside it: ' + plural(st.pomDays, 'day') + ' of Pomodoro focus history, the record that shows how consistent you have been. How much do you NOT need that record?' : 'It holds no Pomodoro days yet. How much do you NOT need a place to build a focus streak for “' + label + '”?'],
+    ['Backup protection', 'Browsers can lose their saved data (cleared site data, a private window, a new device). This code is the backup of “' + label + '”. How much do you NOT need that protection?'],
+    ['Clutter vs. productivity', 'Keeping it costs one line in this list. How much is that clutter actually hurting your productivity, enough that “' + label + '” should be deleted for good?']
+  ];
+  const draw = () => {
+    const [name, q] = STEPS[step], last = step === 4, pan = h('div', 'atdel');
+    pan.addEventListener('click', ev => ev.stopPropagation());
+    pan.append(h('div', 'atdh', (last ? 'Final chance 5 of 5' : 'Chance ' + (step + 1) + ' of 5') + ' · ' + name), h('div', 'atdq', q));
+    if (last && hesitated) pan.append(h('div', 'atdw', '⚠ You were unsure on ' + plural(hesitated, 'earlier step') + '. If you are still unsure, keep it.'));
+    const opts = [['no', last ? 'Delete it for good' : 'I don’t need it'], ['maybe', 'Not sure'], ['keep', 'Keep it']];
+    let pick = ''; const next = h('button', null, last ? '🗑 Delete for good' : 'Next chance ›'); next.type = 'button'; next.disabled = true; next.className = last ? 'atgo' : '';
+    const grp = 'atd' + Math.random().toString(36).slice(2);
+    opts.forEach(([v, t]) => { const r = h('input'); r.type = 'radio'; r.name = grp; r.value = v; r.onchange = () => { pick = v; next.disabled = false; }; pan.append(h('label', null, null, r, h('span', null, t))); });
+    const keepBtn = h('button', 'atkeep', '🛡 Keep sync code'); keepBtn.type = 'button'; keepBtn.onclick = () => { atClose(); atOpen(); };
+    next.onclick = () => {
+      if (!pick) return;
+      if (pick === 'keep' || (last && pick !== 'no')) { atClose(); atOpen(); return; }   // keeping wins at any step; an unsure answer at the end also keeps it
+      if (pick === 'maybe') hesitated++;
+      if (last) {   // one more question before it is really gone
+        const cp = h('div', 'atdel'); cp.addEventListener('click', ev => ev.stopPropagation());
+        const yes = h('button', 'atgo', 'Yes, delete it'), no = h('button', 'atkeep', '🛡 No, keep it'); yes.type = no.type = 'button';
+        yes.onclick = () => { const mm = instGet(); delete mm[nm]; GM_setValue('instances', mm); atClose(); atOpen(); }; no.onclick = () => { atClose(); atOpen(); };
+        cp.append(h('div', 'atdh', 'Are you sure?'), h('div', 'atdq', 'Delete the stored sync code for “' + label + '”? This cannot be undone.'), h('div', 'atdb', null, yes, no)); cur.replaceWith(cp); cur = cp; no.focus(); return;
+      }
+      step++; draw();
+    };
+    pan.append(h('div', 'atdb', null, next, keepBtn));
+    if (cur) cur.replaceWith(pan); else row.replaceWith(pan); cur = pan; next.focus && 0;
+  };
+  let cur = null; draw();
+};
+const atOpen = () => {
+  if (atMenu) { atClose(); return; }
+  instSaveNow(); instHeal(); const m = instGet(), names = Object.keys(m).sort((a, b) => a.localeCompare(b));
+  atMenu = h('div', 'atmenu'); atMenu.setAttribute('role', 'menu'); atMenu.addEventListener('pointerdown', ev => ev.stopPropagation());
+  names.forEach(nm => {
+    const row = h('div', 'atopt' + (nm === appTtl ? ' on' : ''), null, h('span', 'atnm', (nm === appTtl ? '✓ ' : '') + nm)); row.tabIndex = 0; row.setAttribute('role', 'menuitem');
+    row.onclick = () => atSwitch(nm); row.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); atSwitch(nm); } };
+    if (nm !== appTtl) { const x = h('span', 'atx', '🗑 Delete'); x.tabIndex = 0; x.setAttribute('role', 'button'); x.title = 'Delete this stored sync code (5 quick questions first)'; x.setAttribute('aria-label', 'Delete the stored sync code for ' + nm); x.onclick = ev => { ev.stopPropagation(); atDelete(nm, row); }; x.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); atDelete(nm, row); } }; row.append(x); }
+    atMenu.append(row);
+  });
+  if (atNote) { atMenu.append(h('div', 'atnote', atNote)); atNote = ''; }
+  if (names.length < 2) atMenu.append(h('div', 'atnote', 'Other copies appear here after you use their sync codes once in this browser.'));
+  atSub.append(atMenu);
+};
+document.addEventListener('pointerdown', ev => { if (atMenu && !ev.composedPath().includes(atSub)) atClose(); }, true);
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') atClose(); });
+const applyAppTtl = () => {
+  appTtl = atIn.value.trim(); atClose(); atSub.replaceChildren(); atSub.style.display = appTtl ? '' : 'none'; try { GM_setValue('apptitle', appTtl); } catch (e) {}
+  if (appTtl) { const p = h('span', 'atpick', appTtl); p.tabIndex = 0; p.setAttribute('role', 'button'); p.setAttribute('aria-haspopup', 'menu'); p.title = 'Switch to another saved copy'; p.addEventListener('pointerdown', ev => ev.stopPropagation()); p.onclick = atOpen; p.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); atOpen(); } }; atSub.append(p); }   /* only the words of the title are clickable, not the rest of its line */
+};
 atIn.addEventListener('input', applyAppTtl);
 const atSec = h('section', 'g', null, h('div', 'ttl', 'Title for this copy of the app'), atIn, h('p', 'note', 'Optional. It appears at the top left, under the main title, on this copy only. Leave it empty to show nothing.'));
 const wrap = h('div', 'wrap', null,
