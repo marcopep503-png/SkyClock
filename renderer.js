@@ -1532,7 +1532,7 @@ try { locCard.open = GM_getValue('locOpen', false) === true; } catch (e) {}
 locCard.addEventListener('toggle', () => { try { GM_setValue('locOpen', locCard.open); } catch (e) {} });
 // ---------- sync between devices: a code made on one device is pasted into the site on another ----------
 // (a static site has no server or account, so the code carries the data itself. Per-device things stay put: location, running alarm/pomodoro, window state.)
-const SYNC_KEYS = ['fx', 'sleep', 'kanban', 'times', 'mode', 'wake', 'wakeEnd', 'zone', 'autoReset', 'alEl', 'pmKeep', 'pmShow', 'pmLen', 'pmOtRules', 'sndCfg', 'pomo', 'uMute', 'apptitle'];
+const SYNC_KEYS = ['fx', 'sleep', 'kanban', 'times', 'mode', 'wake', 'wakeEnd', 'zone', 'autoReset', 'alEl', 'pmKeep', 'pmShow', 'pmLen', 'pmOtRules', 'sndCfg', 'pomo', 'elDay', 'uMute', 'apptitle'];
 const synBox = h('textarea', 'synct'); synBox.rows = 4; synBox.spellcheck = false; synBox.setAttribute('autocapitalize', 'off'); synBox.setAttribute('autocorrect', 'off');
 synBox.setAttribute('aria-label', 'Sync code'); synBox.placeholder = 'Your sync code appears here, or paste a code from another device';
 const synGet = h('button', 'add sm2', 'Get code from this device'), synUse = h('button', 'add sm2', 'Use this code here');
@@ -1578,6 +1578,7 @@ const synRead = () => {   // returns the clean data from the pasted code, or nul
     const out = {};
     SYNC_KEYS.forEach(k => { const raw = obj.d[k]; if (typeof raw === 'string' && raw.length < 2e6) { try { JSON.parse(raw); out[k] = raw; } catch (e) {} } });
     if (!Object.keys(out).length) throw 0;
+    if (!out.elDay && +obj.t > 0) out.elDay = JSON.stringify(kdayStr(+obj.t));   // a code from before this stamp existed: the day it was saved stands in, so yesterday's Elapsed switches still reset when it is opened
     const a = obj.a, al = a && typeof a === 'object' && !a.done && +a.end > 0 && +a.dur >= 1000 ? { end: Math.round(+a.end), dur: Math.min(Math.round(+a.dur), 48 * 36e5), done: false, cap: typeof a.cap === 'string' ? a.cap.slice(0, 200) : '' } : null;   // the alarm that was running on the other device (older codes have none)
     Object.defineProperty(out, '$alarm', { value: al, enumerable: false });
     return out;
