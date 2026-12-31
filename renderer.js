@@ -5207,7 +5207,7 @@ const sync = async () => {
 
 /* panel */
 const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' });
-host.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483647';
+host.style.cssText = 'display:block;flex:none;align-self:flex-start;width:auto;max-width:none;margin:auto 0 -10px -10px';   // last item on the page, bottom left corner
 root.innerHTML = '<style>*{font:14px system-ui,sans-serif}button,input{padding:7px 10px;border-radius:8px;border:1px solid #666;background:#222;color:#eee}form{display:none;flex-direction:column;gap:6px;width:240px;margin-bottom:6px;padding:12px;border-radius:12px;background:#181818;color:#eee}</style><form><input type="email" placeholder="Email" autocomplete="username"><input type="password" placeholder="Password" autocomplete="current-password"><button>Sign in</button><button type="button">Create account</button><button type="button">Sign out</button><span></span></form><button type="button">☁ Sync</button>';
 const form = root.querySelector('form'), [email, pass] = form.querySelectorAll('input'), [inBtn, newBtn, outBtn] = form.querySelectorAll('button'), msg = form.querySelector('span');
 const say = t => { msg.textContent = t; };
@@ -5218,7 +5218,7 @@ newBtn.onclick = () => go(true);
 outBtn.onclick = () => { ses = null; exp = 0; ['s', 'base', 'backup'].forEach(k => LS.removeItem('wwsync:' + k)); show(); say('Signed out. Data stays on this device.'); };
 root.lastChild.onclick = () => { form.style.display = form.style.display === 'flex' ? 'none' : 'flex'; sync(); };
 host.addEventListener('keydown', e => e.stopPropagation());
-document.body.appendChild(host); show();
+wrap.appendChild(host); show();
 setInterval(sync, 15000); setTimeout(sync, 2000);
 addEventListener('online', sync); document.addEventListener('visibilitychange', sync);
 })();
