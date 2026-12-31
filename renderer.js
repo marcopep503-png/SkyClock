@@ -3637,7 +3637,7 @@ function build() {
     };
     // per-timer switch: count up after it goes off (also for a time that already went off before you switched it on)
     const sw = mkSw('Elapsed', true); setSw(sw.i, !!t.el); sw.lab.title = 'Show how long ago it went off';
-    sw.i.onchange = () => { t.el = sw.i.checked; sw.i.setAttribute('aria-checked', String(t.el)); if (t.el) { delete t.ack; delete t.elOff; } else t.elOff = kdayStr(Date.now()); save(); };   // turning it off yourself is remembered for today, so it is not switched back on
+    sw.i.onchange = () => { t.el = sw.i.checked; sw.i.setAttribute('aria-checked', String(t.el)); if (t.el) { delete t.ack; delete t.elOff; t.elOn = kdayStr(Date.now()); } else t.elOff = kdayStr(Date.now()); save(); };   // turning it off yourself is remembered for today, so it is not switched back on
     const mkChip = (cls, label, tip) => { const pName = { sun: 'Sun now', gold: 'Golden hour', blue: 'Blue hour' }[cls], live = h('span', 'trl', '● LIVE'); live.style.display = 'none'; const box = h('span', 'trk dot ' + cls, null, h('span', 'trn', label), live); box.setAttribute('aria-label', label); box.style.display = 'none'; tipOn(box, () => tip + ' ● LIVE means that window is happening right now.' + (box.classList.contains('go') ? '\n\nClick or tap to scroll up to the ' + pName + ' panel.' : '') + (box.classList.contains('past') ? '\n\nDashed ring: this time already passed today, so this shows tomorrow’s window.' : '')); const go = e => { if (!box.classList.contains('go')) return; e.preventDefault(); e.stopPropagation(); if (e.type === 'click' && e.detail) box.blur(); fxGoto(cls, t, !(e.type === 'click' && e.detail)); }; box.addEventListener('click', go); box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(e); }); return { box, live, label }; };
     const chips = [mkChip('sun', '☀️ Daylight', 'Your chosen time falls between sunrise and sunset, so there is still daylight then.'), mkChip('gold', '🌇 Golden hour', 'Your chosen time falls inside a golden-hour window: low sun and soft, warm light.'), mkChip('blue', '🔵 Blue hour', 'Your chosen time falls inside a blue-hour window: deep twilight just before sunrise or after sunset.')];
     const chipRow = h('div', 'trkr', null, ...chips.map(c => c.box)); chipRow.style.display = 'none'; tr1.append(chipRow);
@@ -4919,6 +4919,7 @@ function tick() {
     let d = tS(t) - sx; if (d < 0) d += 86400;
     const since = (86400 - d) % 86400, os = nowS - since;          // when this clock time last came round, in whole seconds
     const wrapped = !fz && !isNaN(r.last) && d > r.last + 5;
+    if (t.el && !fz && since > sod && t.elOn !== kdayStr(n)) { t.el = false; delete t.ack; setSw(r.sw.i, false); if (!t.kan) save(); }   // last went off before today: switch off, whatever date the saved data carries (unless you turned it on today)
     if (wrapped) { elAuto(r); noteOff('row', t); beep(2); notify('Time reached', (t.title ? tLabel(t) + ' · ' : '') + hl(Math.floor(t.v / 60), t.v % 60), { kind: 'row', t, id: t.kan ? t.id : null }); }
     if (!t.armed) { t.armed = n; saveSlot(t); }
     if (!t.span) { t.span = Math.max(d, 1); t.dur0 = t.span; saveSlot(t); }
@@ -5092,4 +5093,133 @@ pmRender(); renderZone(); build(); applyMode(mode, false); place(); kanInit(); a
 (document.body || document.documentElement).appendChild(panel);
 unlockAudio(true); setInterval(tick, 250);
 setInterval(() => { if (!panel.isConnected) (document.body || document.documentElement).appendChild(panel); }, 2000);
+
+/* ---------- cloud sync: Firebase sign-in, end-to-end encrypted, merged item by item ---------- */
+;(() => {
+const FB_KEY = 'AIzaSyA93rF06TE6Co3sEKRZsw91lfBzNco77C8', FB_DB = 'https://worldwidewatchfl-default-rtdb.firebaseio.com/';
+const P = 'skyclock:', LS = localStorage, KEYS = SYNC_KEYS.filter(k => k !== 'elDay' && k !== 'uMute');   // those two stay per device
+const get = k => { try { return JSON.parse(LS.getItem(k)); } catch (e) { return null; } };
+const put = (k, v) => LS.setItem(k, JSON.stringify(v));
+const u8 = s => new TextEncoder().encode(s);
+const b64 = a => { a = new Uint8Array(a); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s); };
+const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+/* data: { dashboard title: { key: value } } */
+const dec = raw => { const v = JSON.parse(raw); return typeof v === 'string' && /^[[{]/.test(v) ? { $s: JSON.parse(v) } : v; };
+const enc = v => JSON.stringify(v && v.$s !== undefined ? JSON.stringify(v.$s) : v);
+const unpack = d => { const o = {}; KEYS.forEach(k => { if (typeof d[k] === 'string') try { o[k] = dec(d[k]); } catch (e) {} }); if (o.pomo && o.pomo.$s) { delete o.pomo.$s.session; delete o.pomo.$s.last; } return o; };
+const title = () => String(get(P + 'apptitle') || '').trim().slice(0, 60);
+const liveRaw = () => { const d = {}; KEYS.forEach(k => { const r = LS.getItem(P + k); if (r !== null) d[k] = r; }); return d; };
+const readLocal = () => {
+  const all = {};
+  Object.entries(get(P + 'instances') || {}).forEach(([t, e]) => { try { all[t] = unpack(JSON.parse(new TextDecoder().decode(un64(e.code.slice(5)))).d); } catch (er) {} });
+  all[title()] = unpack(liveRaw());
+  return all;
+};
+const writeLocal = (m, was) => {
+  const inst = get(P + 'instances') || {}, cur = title();
+  Object.keys(inst).forEach(t => { if (!(t in m)) delete inst[t]; });
+  Object.entries(m).forEach(([t, o]) => {
+    if (same(o, was[t])) return;
+    const d = {}; try { const m0 = JSON.parse(new TextDecoder().decode(un64(inst[t].code.slice(5)))).d.uMute; if (m0) d.uMute = m0; } catch (e) {}
+    Object.keys(o).forEach(k => { d[k] = enc(o[k]); });
+    if (t === cur) {
+      if (o.pomo && o.pomo.$s) { let old = {}; try { old = dec(LS.getItem(P + 'pomo')).$s; } catch (e) {} d.pomo = enc({ $s: { ...o.pomo.$s, session: old.session || null, last: old.last || null } }); }
+      KEYS.forEach(k => { if (k in d) LS.setItem(P + k, d[k]); else LS.removeItem(P + k); });
+    }
+    if (t) inst[t] = { code: 'WWW1:' + b64(u8(JSON.stringify({ v: 1, t: Date.now(), d }))), t: Date.now() };
+  });
+  put(P + 'instances', inst);
+};
+
+/* three-way merge: base = what both sides last agreed on */
+const norm = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x);
+const same = (a, b) => norm(a) === norm(b);
+const core = v => JSON.stringify(v, (k, x) => /^(el|elOn|elOff|ack|armed|span|dur0)$/.test(k) ? undefined : x);   // automatic fields do not count as an edit
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const idOf = x => x && x.id !== undefined ? 'i' + x.id : x && x.v !== undefined ? norm([x.v, x.title]) : norm(x);
+const index = a => { const n = {}, m = new Map(); (Array.isArray(a) ? a : []).forEach(x => { const k = idOf(x); n[k] = (n[k] || 0) + 1; m.set(k + '#' + n[k], x); }); return m; };
+const merge = (b, l, r, sum) => {
+  if (same(l, r)) return l;
+  if (same(b, l)) return r;
+  if (same(b, r)) return l;
+  if (l === undefined) return b !== undefined && core(r) === core(b) ? undefined : r;   // deleted here: stays deleted unless it was edited there
+  if (r === undefined) return b !== undefined && core(l) === core(b) ? undefined : l;
+  if (Array.isArray(l) && Array.isArray(r)) { const B = index(b), L = index(l), R = index(r); return [...new Set([...L.keys(), ...R.keys()])].map(k => merge(B.get(k), L.get(k), R.get(k), sum)).filter(x => x !== undefined); }
+  if (isObj(l) && isObj(r)) { const o = {}; new Set([...Object.keys(l), ...Object.keys(r)]).forEach(k => { const v = merge(isObj(b) ? b[k] : undefined, l[k], r[k], sum || (k === 'days' && isObj(l[k]) && Object.keys(l[k]).some(x => /^\d{4}-/.test(x)))); if (v !== undefined) o[k] = v; }); return o; }
+  if (sum && typeof l === 'number' && typeof r === 'number') return b === undefined ? Math.max(l, r) : l + r - b;   // pomodoro counts add up
+  return b === undefined ? r : l;   // same field changed twice: first sync takes the cloud, later the device syncing now
+};
+
+/* account and network */
+let ses = get('wwsync:s'), tok = '', exp = 0, running = false;
+const call = async (url, opt) => { const res = await fetch(url, { cache: 'no-store', ...opt }), j = await res.json(); if (!res.ok) throw new Error((j.error && (j.error.message || j.error)) || res.status); return j; };
+const derive = async (pass, email) => {   // Google gets one half, the other half (the encryption key) never leaves the device
+  const k = await crypto.subtle.importKey('raw', u8(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: u8('wwwatch|' + email), iterations: 600000 }, k, 512));
+  return { auth: b64(bits.slice(0, 32)), key: b64(bits.slice(32)) };
+};
+const signIn = async (email, pass, create) => {
+  email = email.trim().toLowerCase();
+  if (create && pass.length < 12) throw new Error('Use at least 12 characters.');
+  const d = await derive(pass, email);
+  const j = await call('https://identitytoolkit.googleapis.com/v1/accounts:' + (create ? 'signUp' : 'signInWithPassword') + '?key=' + FB_KEY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: d.auth, returnSecureToken: true }) });
+  LS.removeItem('wwsync:base');
+  ses = { uid: j.localId, rt: j.refreshToken, key: d.key, email }; put('wwsync:s', ses); tok = j.idToken; exp = Date.now() + 3000000;
+};
+const token = async () => {
+  if (Date.now() < exp) return tok;
+  const j = await call('https://securetoken.googleapis.com/v1/token?key=' + FB_KEY, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: ses.rt }) });
+  ses.rt = j.refresh_token; put('wwsync:s', ses); exp = Date.now() + 3000000; return (tok = j.id_token);
+};
+const aes = () => crypto.subtle.importKey('raw', un64(ses.key), 'AES-GCM', false, ['encrypt', 'decrypt']);
+const busy = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+  return !document.hidden && (!!document.fullscreenElement || (document.hasFocus() && a && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/checkbox|radio|button|range/.test(a.type))))) || !!(window.__wwRinging && window.__wwRinging()); };
+
+const sync = async () => {
+  if (!ses || running || window.__wwSync) return;
+  running = true;
+  try {
+    const url = FB_DB.replace(/\/$/, '') + '/users/' + ses.uid, auth = '.json?auth=' + await token();
+    let saved = get('wwsync:base'), rev = (await call(url + '/rev' + auth)) || 0, base = saved && saved.data, remote = base;
+    if (!saved || rev !== saved.rev) {
+      if (saved && rev < saved.rev) base = undefined;   // cloud was reset: never treat that as deletions
+      if (rev) { const c = await call(url + auth); rev = c.rev; remote = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un64(c.iv) }, await aes(), un64(c.ct)))); }
+      else { base = undefined; remote = {}; }
+    }
+    const local = readLocal(), merged = merge(base, local, remote);
+    if (!same(merged, local)) {
+      if (busy()) return say('New changes are waiting until you finish.');
+      if (!LS.getItem('wwsync:backup')) put('wwsync:backup', local);
+      put('wwsync:base', { rev, data: remote });
+      window.__wwSync = true; writeLocal(merged, local); location.reload(); return;
+    }
+    if (!rev || !same(merged, remote)) {
+      const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(), u8(JSON.stringify(merged)));
+      await call(url + auth, { method: 'PUT', body: JSON.stringify({ rev: rev + 1, iv: b64(iv), ct: b64(ct) }) });   // the database refuses this if another device got there first
+      rev++;
+    }
+    put('wwsync:base', { rev, data: merged });
+    say('Synced ' + new Date().toLocaleTimeString());
+  } catch (e) { say('Not synced, will retry: ' + (e.message || e.name)); }
+  finally { running = false; }
+};
+
+/* panel */
+const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' });
+host.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483647';
+root.innerHTML = '<style>*{font:14px system-ui,sans-serif}button,input{padding:7px 10px;border-radius:8px;border:1px solid #666;background:#222;color:#eee}form{display:none;flex-direction:column;gap:6px;width:240px;margin-bottom:6px;padding:12px;border-radius:12px;background:#181818;color:#eee}</style><form><input type="email" placeholder="Email" autocomplete="username"><input type="password" placeholder="Password" autocomplete="current-password"><button>Sign in</button><button type="button">Create account</button><button type="button">Sign out</button><span></span></form><button type="button">☁ Sync</button>';
+const form = root.querySelector('form'), [email, pass] = form.querySelectorAll('input'), [inBtn, newBtn, outBtn] = form.querySelectorAll('button'), msg = form.querySelector('span');
+const say = t => { msg.textContent = t; };
+const show = () => { email.hidden = pass.hidden = inBtn.hidden = newBtn.hidden = !!ses; outBtn.hidden = !ses; if (ses) say('Signed in as ' + ses.email); };
+const go = async create => { if (FB_KEY.startsWith('PASTE')) return say('Add your Firebase key and URL in the file first.'); say('Working…'); try { await signIn(email.value, pass.value, create); pass.value = ''; show(); await sync(); } catch (e) { say(e.message); } };
+form.onsubmit = e => { e.preventDefault(); go(false); };
+newBtn.onclick = () => go(true);
+outBtn.onclick = () => { ses = null; exp = 0; ['s', 'base', 'backup'].forEach(k => LS.removeItem('wwsync:' + k)); show(); say('Signed out. Data stays on this device.'); };
+root.lastChild.onclick = () => { form.style.display = form.style.display === 'flex' ? 'none' : 'flex'; sync(); };
+host.addEventListener('keydown', e => e.stopPropagation());
+document.body.appendChild(host); show();
+setInterval(sync, 15000); setTimeout(sync, 2000);
+addEventListener('online', sync); document.addEventListener('visibilitychange', sync);
+})();
 })();
