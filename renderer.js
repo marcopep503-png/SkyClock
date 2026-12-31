@@ -5218,8 +5218,16 @@ const show = () => { email.hidden = pass.hidden = inBtn.hidden = newBtn.hidden =
 const go = async create => { if (FB_KEY.startsWith('PASTE')) return say('Add your Firebase key and URL in the file first.'); say('Working…'); try { await signIn(email.value, pass.value, create); pass.value = ''; show(); await sync(); } catch (e) { say(e.message); } };
 form.onsubmit = e => { e.preventDefault(); go(false); };
 newBtn.onclick = () => go(true);
-outBtn.onclick = () => { ses = null; exp = 0; ['s', 'base', 'backup'].forEach(k => LS.removeItem('wwsync:' + k)); show(); say('Signed out. Data stays on this device.'); };
-root.lastChild.onclick = () => { form.style.display = form.style.display === 'flex' ? 'none' : 'flex'; sync(); };
+const up = () => requestAnimationFrame(() => wrap.scrollTo({ top: wrap.scrollHeight, behavior: 'smooth' }));   // push the page up so the whole panel shows
+const sure = document.createElement('div'); sure.hidden = true;
+sure.innerHTML = '<p>Sign out on this device? Syncing will stop, and you will need your email and password to sign back in. Your data stays here.</p><button type="button">Stay signed in</button> <button type="button">Yes, sign out</button>';
+outBtn.after(sure);
+const [noBtn, yesBtn] = sure.querySelectorAll('button');
+const ask = on => { sure.hidden = !on; outBtn.hidden = on || !ses; up(); };
+outBtn.onclick = () => ask(true);
+noBtn.onclick = () => ask(false);
+yesBtn.onclick = () => { sure.hidden = true; ses = null; exp = 0; ['s', 'base', 'backup'].forEach(k => LS.removeItem('wwsync:' + k)); show(); say('Signed out. Data stays on this device.'); up(); };
+root.lastChild.onclick = () => { form.style.display = form.style.display === 'flex' ? 'none' : 'flex'; ask(false); sync(); };
 host.addEventListener('keydown', e => e.stopPropagation());
 wrap.appendChild(host); show();
 setInterval(sync, 15000); setTimeout(sync, 2000);
