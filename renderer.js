@@ -5153,7 +5153,7 @@ const merge = (b, l, r, sum) => {
 
 /* account and network */
 let ses = get('wwsync:s'), tok = '', exp = 0, running = false;
-const call = async (url, opt) => { const res = await fetch(url, { cache: 'no-store', ...opt }), j = await res.json(); if (!res.ok) throw new Error((j.error && (j.error.message || j.error)) || res.status); return j; };
+const call = async (url, opt) => { const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, ...opt }), j = await res.json(); if (!res.ok) throw new Error((j.error && (j.error.message || j.error)) || res.status); return j; };
 const derive = async (pass, email) => {   // Google gets one half, the other half (the encryption key) never leaves the device
   const k = await crypto.subtle.importKey('raw', u8(pass), 'PBKDF2', false, ['deriveBits']);
   const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: u8('wwwatch|' + email), iterations: 600000 }, k, 512));
@@ -5177,8 +5177,9 @@ const busy = () => { let a = document.activeElement; while (a && a.shadowRoot &&
   return !document.hidden && (!!document.fullscreenElement || (document.hasFocus() && a && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/checkbox|radio|button|range/.test(a.type))))) || !!(window.__wwRinging && window.__wwRinging()); };
 
 const sync = async () => {
-  if (!ses || running || window.__wwSync) return;
-  running = true;
+  if (!ses || running) return;
+  if (window.__wwSync) return say('Close and reopen to finish syncing.');
+  running = true; say('Syncing…');
   try {
     const url = FB_DB.replace(/\/$/, '') + '/users/' + ses.uid, auth = '.json?auth=' + await token();
     let saved = get('wwsync:base'), rev = (await call(url + '/rev' + auth)) || 0, base = saved && saved.data, remote = base;
@@ -5192,7 +5193,9 @@ const sync = async () => {
       if (busy()) return say('New changes are waiting until you finish.');
       if (!LS.getItem('wwsync:backup')) put('wwsync:backup', local);
       put('wwsync:base', { rev, data: remote });
-      window.__wwSync = true; writeLocal(merged, local); location.reload(); return;
+      window.__wwSync = true; writeLocal(merged, local);
+      if (window.skyclock && window.skyclock.reload) window.skyclock.reload(); else location.reload();   // the desktop app has its own reload
+      setTimeout(() => say('Close and reopen to finish syncing.'), 5000); return;
     }
     if (!rev || !same(merged, remote)) {
       const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(), u8(JSON.stringify(merged)));
