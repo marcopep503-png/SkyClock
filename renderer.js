@@ -712,6 +712,7 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .karow{display:flex;align-items:center;gap:8px;margin:8px 0}
 .karow .kin{flex:1;min-width:0;width:auto}
 .kalb{margin:10px 0;padding:8px;border-radius:10px;border:1.5px solid rgba(20,23,58,.25);background:#fff}
+.kpan .kalfold{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:10px 14px;text-align:left;font-size:14px;white-space:normal;overflow-wrap:anywhere}
 .kalnm{font-weight:700}
 textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;display:block}
 .kalx.arm,.kacard .kdel.arm{background:#b3122a;color:#fff;font-size:12px}
@@ -1603,7 +1604,7 @@ synYes.onclick = () => {
 // ---------- sky extras: toggles under Day and night (all worked out from your latitude and longitude, no network) ----------
 const SYN = 29.530588853, H0M = 0.133, EPS = R * 23.4397, SVGNS = 'http://www.w3.org/2000/svg';
 let fx = { sun: false, gold: false, blue: false, moon: false }, fxLast = 0, moonCache = { key: '', ev: [] };
-try { const v = JSON.parse(GM_getValue('fx', 'null')); if (v) Object.keys(fx).forEach(k => { fx[k] = !!v[k]; }); } catch (e) {}
+const fxRead = () => { try { const v = JSON.parse(GM_getValue('fx', 'null')); if (v) Object.keys(fx).forEach(k => { fx[k] = !!v[k]; }); } catch (e) {} }; fxRead();
 const baseOf = (d, o) => { const q = ymd.formatToParts(d), g = t => +q.find(x => x.type === t).value; return Date.UTC(g('year'), g('month') - 1, g('day'), 16) + o * 864e5; };
 const dj = ms => ms / 864e5 + 2440587.5 - 2451545;
 function sunPos(ms) {                                  // altitude and compass bearing of the sun right now
@@ -1736,7 +1737,7 @@ const RISE_AT = ['near sunrise', 'mid-morning', 'around noon', 'in the afternoon
 const cyRise = h('div', 'fxcn');
 cyStrip.setAttribute('role', 'img');
 let slp = { b: 1320, w: 360 };   // bedtime and wake time, minutes after midnight
-try { const v = JSON.parse(GM_getValue('sleep', 'null')); if (v && v.b >= 0 && v.b < 1440 && v.w >= 0 && v.w < 1440) slp = { b: +v.b, w: +v.w }; } catch (e) {}
+const sleepRead = () => { try { const v = JSON.parse(GM_getValue('sleep', 'null')); if (v && v.b >= 0 && v.b < 1440 && v.w >= 0 && v.w < 1440) slp = { b: +v.b, w: +v.w }; } catch (e) {} }; sleepRead();
 let slGoal = 0; try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if (v && +v.s > 0) slGoal = Math.min(1440, Math.round(+v.s)); } catch (e) {}   // the sleep goal in minutes (set under ⚙ Overtime rules), 0 = off
 const tmStr = m => p2(Math.floor(m / 60)) + ':' + p2(m % 60);
 const slBed = h('input'), slWake = h('input'); [slBed, slWake].forEach((i, k) => { i.type = 'time'; i.setAttribute('aria-label', k ? 'Wake-up time' : 'Bedtime'); });
@@ -1875,11 +1876,13 @@ function fxTick(n, force) {
 }
 const fxDefs = [['sun', '☀️ Sun now', pSun], ['gold', '🌇 Golden hour', pGold], ['blue', '🔵 Blue hour', pBlue], ['moon', '🌙 Moon', pMoon]];
 const fxRow = h('div', 'fxrow'); fxRow.setAttribute('role', 'group'); fxRow.setAttribute('aria-label', 'Sky extras for your location');
+const fxRemote = [];   // sets each sky panel switch from the saved choice (used when another device changes it)
 fxDefs.forEach(([k, label, pn]) => {
   const sw = mkSw(label, true), nm = label.replace(/^\S+\s/, ''), inSw = mkSw('', true);   // the same switch twice: once in the top row and once inside the box itself
   inSw.lab.querySelector('.sl').remove(); inSw.lab.title = 'Turn ' + nm + ' off'; inSw.i.setAttribute('aria-label', 'Turn ' + nm + ' off');
   const apply = v => { fx[k] = !!v; if (!fx[k]) fxBackDrop(k); setSw(sw.i, fx[k]); setSw(inSw.i, fx[k]); pn.box.style.display = fx[k] ? '' : 'none'; try { GM_setValue('fx', JSON.stringify(fx)); } catch (e) {} fxTick(Date.now(), true); };
   setSw(sw.i, fx[k]); setSw(inSw.i, fx[k]); pn.box.style.display = fx[k] ? '' : 'none';
+  fxRemote.push(() => apply(fx[k]));
   sw.i.onchange = () => apply(sw.i.checked); inSw.i.onchange = () => apply(inSw.i.checked); pn.apply = apply;
   pn.box.querySelector('.fxh').prepend(inSw.lab);
   fxRow.append(sw.lab);
@@ -1962,7 +1965,7 @@ const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || ''
   items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0), tal: kTalClean(i.tal) })) });
 const kArchClean = a => (Array.isArray(a) ? a : []).filter(x => x && x.id).slice(0, 200).map(x => ({ id: String(x.id), name: String(x.name || 'Album').slice(0, 60), cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && c.id).map(c => { const k = kclean(c), ad = Math.floor(+c.ad); if (ad > 0 && ad < 8.64e15) k.ad = ad; return k; }), at: Math.max(0, +x.at || 0) }));
 let kan = { cards: [], inc: false, rem: false, side: 'time', sp: {}, dsd: false, iss: false, arch: [] };   // dsd / iss: show the days since the due date (Done cards) / since the start date (interval cards); arch: the archive's albums   // sp: the saved progress-bar spans of Kanban times on the Time until side, kept with the cards
-try { const v = JSON.parse(GM_getValue('kanban', 'null')); if (v && Array.isArray(v.cards)) kan = { cards: v.cards.filter(c => c && c.id).map(kclean), inc: !!v.inc, rem: !!v.rem, dsd: !!v.dsd, iss: !!v.iss, arch: kArchClean(v.arch), side: v.side === 'kanban' ? 'kanban' : 'time', sp: v.sp && typeof v.sp === 'object' && !Array.isArray(v.sp) ? v.sp : {} }; } catch (e) {}
+const kanRead = () => { try { const v = JSON.parse(GM_getValue('kanban', 'null')); if (v && Array.isArray(v.cards)) kan = { cards: v.cards.filter(c => c && c.id).map(kclean), inc: !!v.inc, rem: !!v.rem, dsd: !!v.dsd, iss: !!v.iss, arch: kArchClean(v.arch), side: v.side === 'kanban' ? 'kanban' : 'time', sp: v.sp && typeof v.sp === 'object' && !Array.isArray(v.sp) ? v.sp : {} }; } catch (e) {} }; kanRead();
 const saveKan = () => { try { GM_setValue('kanban', JSON.stringify(kan, (k, v) => (k[0] === '_' ? undefined : v))); } catch (e) {} };
 // a date and a clock time in the chosen time zone, as a moment (cached on the card)
 let kzf = null, kzt = '';
@@ -2525,8 +2528,9 @@ function kArchAz(kids, pan, mkRow) {   // every archived card from every album i
     kids.push(hd); list.forEach(x => { const r = mkRow(x.a, x.c); r.insertBefore(h('div', 'ksub kaalb', '📁 ' + x.a.name), r.firstChild); kids.push(r); });
   });
 }
+const kArchOpened = new Set();   /* folders tapped open; all closed again when the archive is closed */
 let kArchGone = [];   /* albums deleted while the archive is open, so they can be brought back until it is closed */
-function kArchClose() { cancelAnimationFrame(kAzAnim); kArchQ = ''; kArchGone = []; if (!kArchM) return; const m = kArchM; kArchM = null; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
+function kArchClose() { cancelAnimationFrame(kAzAnim); kArchQ = ''; kArchGone = []; kArchOpened.clear(); kArchView = 'albums'; if (!kArchM) return; const m = kArchM; kArchM = null; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
 const kFitTa = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; };   // a one-line box that grows to fit what is typed in it
 function kArchRender() {
   kArchSync(); if (!kArchM) return; const pan = kArchM.firstChild, keep = pan.scrollTop;
@@ -2542,14 +2546,14 @@ function kArchRender() {
     si.oninput = () => { clearTimeout(st); sx.hidden = !si.value; st = setTimeout(go, 120); };
     si.onkeydown = e => { if (e.key === 'Escape' && si.value) { e.preventDefault(); e.stopPropagation(); clearTimeout(st); si.value = ''; go(); return; } if (e.key === 'Enter') { e.preventDefault(); clearTimeout(st); go(); si.blur(); } e.stopPropagation(); };
     sx.onclick = () => { clearTimeout(st); si.value = ''; go(); si.focus(); };
-    kids.push(h('div', 'karow kasr', null, si, sx), h('div', 'karow', null, ni, nb));
+    kids.push(h('div', 'karow kasr', null, si, sx));
   }
   if (kArchView === 'albums') kArchGone.forEach(g => {   /* an undo for every album deleted since the archive was opened */
     const ub = h('button', 'add sm2 kaundo', '↶ Undo'); ub.type = 'button'; ub.setAttribute('aria-label', 'Bring back the album ' + g.a.name);
     ub.onclick = () => { kArchGone = kArchGone.filter(z => z !== g); kan.arch.splice(Math.min(Math.max(0, g.i), kan.arch.length), 0, g.a); saveKan(); kArchRender(); };
     kids.push(h('div', 'karow kaundorow', null, h('span', 'ksub', 'Deleted the album “' + g.a.name + '”' + (g.a.cards.length ? ' and its ' + g.a.cards.length + ' card' + (g.a.cards.length === 1 ? '' : 's') : '')), ub));
   });
-  if (kArchView === 'albums' && !kan.arch.length) kids.push(h('p', 'knote', 'No albums yet. Open a card and tap the 🗃 in its top corner to put it in an album, or make an empty album above.'));
+  if (kArchView === 'albums' && !kan.arch.length) kids.push(h('p', 'knote', 'No albums yet. Open a card and tap the 🗃 in its top corner to put it in an album, or make an empty album below.'));
   const kArchRow = (a, c) => {   // one archived card with its Restore / Move / Delete buttons (the same in the album view and the A–Z index)
 const rs = h('button', 'add sm2', '↩ Restore'), rm = h('button', 'kdel', '×'); rs.type = rm.type = 'button'; rs.title = 'Put it back on the board'; rm.title = 'Delete this card for good'; rm.setAttribute('aria-label', 'Delete the card ' + c.title); rm.style.width = 'auto'; rm.style.padding = '0 8px';
     rs.onclick = () => kArchRestore(a, c); kTwoTap(rm, 'Delete?', () => { a.cards = a.cards.filter(z => z !== c); saveKan(); kArchRender(); });
@@ -2566,7 +2570,12 @@ const rs = h('button', 'add sm2', '↩ Restore'), rm = h('button', 'kdel', '×')
   const fillAlb = () => { const out = [], ws = kArchWords(kArchQ); let shown = 0;
   kan.arch.forEach(a => {
     const hit = ws.length ? a.cards.filter(c => kArchHit(a, c, ws)) : a.cards; if (ws.length && !hit.length) return; shown += hit.length;
-    const nm = h('textarea', 'kin kalnm'); nm.rows = 1; nm.maxLength = 60; nm.spellcheck = false; nm.value = a.name; nm.setAttribute('aria-label', 'Album name'); nm.oninput = () => { if (nm.value.includes('\n')) nm.value = nm.value.replace(/\s*\n\s*/g, ' '); kFitTa(nm); }; nm.onchange = () => { a.name = nm.value.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Album'; nm.value = a.name; kFitTa(nm); saveKan(); }; nm.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } e.stopPropagation(); };   // the name wraps onto as many lines as it needs
+    const open = ws.length > 0 || kArchOpened.has(a.id);   // a search opens the folders that match
+    const label = () => '📁 ' + a.name + ' · ' + (ws.length ? hit.length + ' of ' + a.cards.length : a.cards.length);
+    const fold = h('button', 'add sm2 kalfold', label()); fold.type = 'button'; fold.setAttribute('aria-expanded', String(open));
+    fold.onclick = () => { if (ws.length) return; if (!kArchOpened.delete(a.id)) kArchOpened.add(a.id); const i = [...kRes.querySelectorAll('.kalfold')].indexOf(fold); fillAlb(); kRes.querySelectorAll('.kalfold')[i].focus({ preventScroll: true }); };
+    out.push(fold); if (!open) return;
+    const nm = h('textarea', 'kin kalnm'); nm.rows = 1; nm.maxLength = 60; nm.spellcheck = false; nm.value = a.name; nm.setAttribute('aria-label', 'Album name'); nm.oninput = () => { if (nm.value.includes('\n')) nm.value = nm.value.replace(/\s*\n\s*/g, ' '); kFitTa(nm); }; nm.onchange = () => { a.name = nm.value.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Album'; nm.value = a.name; fold.textContent = label(); kFitTa(nm); saveKan(); }; nm.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } e.stopPropagation(); };   // the name wraps onto as many lines as it needs
     const dl = h('button', 'kdel kalx', '🗑'); dl.type = 'button'; dl.title = 'Delete this album' + (a.cards.length ? ' and its ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : ''); dl.setAttribute('aria-label', 'Delete the album ' + a.name);
     dl.style.width = 'auto'; dl.style.padding = '0 8px'; kTwoTap(dl, 'Delete album' + (a.cards.length ? ' + ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : '') + '?', () => { kArchGone.push({ a, i: kan.arch.indexOf(a) }); kan.arch = kan.arch.filter(z => z !== a); saveKan(); kArchRender(); });
     const box = h('div', 'kalb', null, h('div', 'karow', null, nm, h('span', 'ksub', (ws.length ? hit.length + ' of ' + a.cards.length : a.cards.length) + ' card' + (a.cards.length === 1 ? '' : 's')), dl));
@@ -2576,7 +2585,7 @@ const rs = h('button', 'add sm2', '↩ Restore'), rm = h('button', 'kdel', '×')
   });
   if (ws.length) out.unshift(h('p', 'knote', shown ? shown + ' archived card' + (shown === 1 ? ' matches' : 's match') + ' “' + kArchQ.trim() + '”.' : 'No archived cards match “' + kArchQ.trim() + '”.'));
   kRes.replaceChildren(...out); kRes.querySelectorAll('.kalnm').forEach(kFitTa); };
-  if (kArchView === 'albums') { kids.push(kRes); fillAlb(); }
+  if (kArchView === 'albums') { kids.push(kRes, h('div', 'karow', null, ni, nb)); fillAlb(); }
   pan.replaceChildren(...kids); pan.querySelectorAll('.kalnm').forEach(kFitTa); pan.scrollTop = keep;
 }
 function kArchOpen() {
@@ -3913,7 +3922,7 @@ const sndFileId = id => id === 'custom' || sndSmpOk(id) || /^up:(mb|mg|eg|eb)$/.
 const sndIsFile = k => sndFileId(sndEffId(k));   // an uploaded file or a built-in sample
 const sndHasUp = {};   // the file name you uploaded for each sound (saved on this device)
 let sndCfg = { alarm: 'classic', test: 'same', pomo: 'classic', until: 'classic', vol: 100, tod: Object.fromEntries(['alarm', 'test', 'pomo', 'until'].map(k => [k, { on: false, mb: '', mg: '', eg: '', eb: '' }])), cyc: Object.fromEntries(['alarm', 'test', 'pomo', 'until'].map(k => [k, { on: false, l: { main: ['', '', ''], mb: ['', '', ''], mg: ['', '', ''], eg: ['', '', ''], eb: ['', '', ''] }, pos: {}, rnd: true, nxt: {} }])) };   // tod: per sound, the time-of-day switch and the pick for each period ('' = same as the main sound)
-try { const v = JSON.parse(GM_getValue('sndCfg', 'null')); if (v) { ['alarm', 'test', 'pomo', 'until'].forEach(k => { if (typeof v[k] === 'string' && (SOUNDS[v[k]] || v[k] === 'custom' || sndSmpOk(v[k]) || (k === 'test' && v[k] === 'same'))) sndCfg[k] = v[k]; }); sndCfg.vol = Math.min(100, Math.max(10, +v.vol || 100)); sndCycLoad(v); if (v.tod && typeof v.tod === 'object') ['alarm', 'test', 'pomo', 'until'].forEach(k => { const t = v.tod[k]; if (!t || typeof t !== 'object') return; sndCfg.tod[k].on = t.on === true; SND_PERIODS.forEach(p => { const x = t[p.id]; if (typeof x === 'string' && (x === '' || SOUNDS[x] || x === 'custom' || sndSmpOk(x) || /^up:(mb|mg|eg|eb)$/.test(x))) sndCfg.tod[k][p.id] = x; }); }); } } catch (e) {}
+const sndCfgRead = () => { try { const v = JSON.parse(GM_getValue('sndCfg', 'null')); if (v) { ['alarm', 'test', 'pomo', 'until'].forEach(k => { if (typeof v[k] === 'string' && (SOUNDS[v[k]] || v[k] === 'custom' || sndSmpOk(v[k]) || (k === 'test' && v[k] === 'same'))) sndCfg[k] = v[k]; }); sndCfg.vol = Math.min(100, Math.max(10, +v.vol || 100)); sndCycLoad(v); if (v.tod && typeof v.tod === 'object') ['alarm', 'test', 'pomo', 'until'].forEach(k => { const t = v.tod[k]; if (!t || typeof t !== 'object') return; sndCfg.tod[k].on = t.on === true; SND_PERIODS.forEach(p => { const x = t[p.id]; if (typeof x === 'string' && (x === '' || SOUNDS[x] || x === 'custom' || sndSmpOk(x) || /^up:(mb|mg|eg|eb)$/.test(x))) sndCfg.tod[k][p.id] = x; }); }); } } catch (e) {} }; sndCfgRead();
 const sndOf = k => SOUNDS[sndEffId(k)] || SOUNDS.classic;
 const sndSave = () => { try { GM_setValue('sndCfg', JSON.stringify(sndCfg)); } catch (e) {} };
 const sndRetrying = {};
@@ -4050,7 +4059,7 @@ const PM_SLIP = 15;                                    // seconds: stopping soon
 const pmDay = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.find(x => x.type === t).value; return g('year') + '-' + p2(g('month')) + '-' + p2(g('day')); };
 const pmEmpty = () => ({ fc: 0, fs: 0, pc: 0, ps: 0, pn: 0, pp: 0, pf: 0, ss: 0 });
 let pm = { days: {}, session: null, last: null, log: [] };
-try { const v = JSON.parse(GM_getValue('pomo', 'null')); if (v && v.days) pm = { days: v.days, session: v.session || null, last: v.last || null, log: Array.isArray(v.log) ? v.log : [], carry: v.carry || null, inc: v.inc }; } catch (e) {}
+const pomoRead = () => { try { const v = JSON.parse(GM_getValue('pomo', 'null')); if (v && v.days) pm = { days: v.days, session: v.session || null, last: v.last || null, log: Array.isArray(v.log) ? v.log : [], carry: v.carry || null, inc: v.inc }; } catch (e) {} }; pomoRead();
 function savePm() {
   const ks = Object.keys(pm.days).sort(); while (ks.length > 120) delete pm.days[ks.shift()];   // about four months of days
   if (ks.length) { const oldest = ks[0]; pm.log = (pm.log || []).filter(e => e.day >= oldest).slice(-400); }   // the session log follows the same four months
@@ -4102,7 +4111,7 @@ const pmEff = (s, n) => s.pauseAt || n;                                    // wh
 const pmElapsed = (s, n) => Math.max(0, Math.min(s.cur.dur, pmEff(s, n) - s.cur.start - (s.cur.shift || 0)));   // ms of the running pomodoro, paused time left out
 let pmRules = { g: 5, w: 12, r: 25, p: 25, d: 0, s: 0, c: '#ffb347' };   // overtime rules (Overtime rules panel): g = minutes of full credit after a pomodoro ends, w = minutes of overtime before counting stops, r = percent credited in overtime, p = percent credited for paused time when "Pause keeps session running" is on
 const pmNum = (x, d) => (x === null || x === '' || x === undefined || !Number.isFinite(+x)) ? d : +x;
-try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if (v) pmRules = { g: Math.max(0, pmNum(v.g, 5)), w: Math.max(0, pmNum(v.w, 12)), r: Math.min(100, Math.max(0, pmNum(v.r, 25))), p: Math.min(100, Math.max(0, pmNum(v.p, 25))), d: Math.max(0, pmNum(v.d, 0)), s: Math.min(1440, Math.max(0, pmNum(v.s, 0))), c: /^#[0-9a-f]{6}$/i.test(v.c) ? v.c : '#ffb347' }; } catch (e) {}
+const pmRulesRead = () => { try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if (v) pmRules = { g: Math.max(0, pmNum(v.g, 5)), w: Math.max(0, pmNum(v.w, 12)), r: Math.min(100, Math.max(0, pmNum(v.r, 25))), p: Math.min(100, Math.max(0, pmNum(v.p, 25))), d: Math.max(0, pmNum(v.d, 0)), s: Math.min(1440, Math.max(0, pmNum(v.s, 0))), c: /^#[0-9a-f]{6}$/i.test(v.c) ? v.c : '#ffb347' }; } catch (e) {} }; pmRulesRead();
 const pmPsApply = () => shell.style.setProperty('--pmc', pmRules.c); pmPsApply();   /* the colour of the pulsing 'stopped' / 'paused' text in the small window */
 const pmRateTxt = () => pmRules.r === 0 ? 'no longer counts' : 'now counts at ' + pmRules.r + '%';
 const pmRaw = (s, n) => (s.extra || 0) + (s.mark ? Math.max(0, pmEff(s, n) - s.mark) / 1000 : 0);   // seconds really elapsed since the last pomodoro ended
@@ -5135,6 +5144,7 @@ const writeLocal = (m, was) => {
 /* three-way merge: base = what both sides last agreed on */
 const norm = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x);
 const same = (a, b) => norm(a) === norm(b);
+const noSide = all => Object.fromEntries(Object.entries(all || {}).map(([t, d]) => [t, d && d.kanban && d.kanban.$s ? { ...d, kanban: { $s: { ...d.kanban.$s, side: 0 } } } : d]));   // the data without which side each device is looking at
 const core = v => JSON.stringify(v, (k, x) => /^(el|elOn|elOff|ack|armed|span|dur0)$/.test(k) ? undefined : x);   // automatic fields do not count as an edit
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const idOf = x => x && x.id !== undefined ? 'i' + x.id : x && x.v !== undefined ? norm([x.v, x.title]) : norm(x);
@@ -5174,7 +5184,58 @@ const token = async () => {
 };
 const aes = () => crypto.subtle.importKey('raw', un64(ses.key), 'AES-GCM', false, ['encrypt', 'decrypt']);
 const busy = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
-  return !document.hidden && (!!document.fullscreenElement || (document.hasFocus() && a && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/checkbox|radio|button|range/.test(a.type))))) || !!(window.__wwRinging && window.__wwRinging()); };
+  return !document.hidden && (!!document.fullscreenElement || (document.hasFocus() && a && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/checkbox|radio|button|range/.test(a.type))))) || !!(window.__wwRinging && window.__wwRinging()) || !!shell.querySelector('.kmod') || shell.classList.contains('fson'); };   // never reload over an open card, the archive or full screen
+
+/* where you were, for the rare case that the page does have to reload */
+const mark = get('wwsync:y'), keepPlace = s => put('wwsync:y', { y: wrap.scrollTop, t: Date.now(), s });
+let bySync = false;
+
+/* what changed on another device is drawn where it is, without reloading the page, so you stay where you were */
+const LIVE = {   // saved entry -> read it again and redraw just that part (settings first, then the lists)
+  fx: () => { fxRead(); fxRemote.forEach(f => f()); },
+  mode: () => applyMode(GM_getValue('mode', 'sky') === 'grain' ? 'grain' : 'sky', false),
+  zone: () => { const z = JSON.parse(GM_getValue('zone', 'null')) || {}; setZone(z.id || '', !!z.on, false); },
+  wake: () => { const v = +GM_getValue('wake', -1); setWake(v >= 0 && v < 1440 ? v : null, false); },
+  wakeEnd: () => LIVE.wake(),
+  autoReset: () => { autoReset = GM_getValue('autoReset', true) !== false; autoCb.checked = autoReset; tick(); },
+  alEl: () => { alEl = GM_getValue('alEl', true) !== false; setSw(alElSw.i, alEl); tick(); },
+  pmKeep: () => { pmKeep = GM_getValue('pmKeep', true) !== false; setSw(pmKeepSw.i, pmKeep); pmRender(); pmTick(Date.now()); },
+  pmShow: () => { pmShow = GM_getValue('pmShow', true) !== false; setSw(pmShowSw.i, pmShow); pmRender(); pmTick(Date.now()); },
+  pmLen: () => { const len = +GM_getValue('pmLen', 25) || 25; pmH.value = len >= 60 ? String(Math.floor(len / 60)) : ''; pmMin.value = String(len % 60); },
+  pmOtRules: () => { pmRulesRead(); slGoal = pmRules.s; pmRuleShow(); pmPsApply(); slDurShow(); pmTick(Date.now()); },
+  sndCfg: () => { sndCfgRead(); sndUiSync(); },
+  sleep: () => { sleepRead(); slBed.value = tmStr(slp.b); slWake.value = tmStr(slp.w); fxTick(Date.now(), true); bedSync(); slDurShow(); },
+  alarm: () => { alarm = loadAlarm(); alarmTick(Date.now()); },
+  pomo: () => { const mineNow = pm.session, last = pm.last; pomoRead(); pm.session = mineNow; pm.last = last; savePm(); pmDayKey = ''; pmRender(); pmTick(Date.now()); },   // the session running here stays
+  times: () => { tracked = load(); build(); },
+  kanban: () => { const side = kan.side; kanRead(); kan.side = side; kanRender(); build(); },   // you stay on the side you are looking at
+};
+const holdPlace = () => {   // remember where you are: every scrolled box, and the card or countdown at the top of the screen (so something added above it does not push it away)
+  const moved = [document.scrollingElement, wrap, ...shell.querySelectorAll('*')].filter(e => e && (e.scrollTop || e.scrollLeft)).map(e => [e, e.scrollTop, e.scrollLeft]);
+  const items = () => kan.side === 'kanban' ? [...wrap.querySelectorAll('.kcard[data-kid]')].map(e => ['k' + e.dataset.kid, e]) : rows.filter(r => r.row && r.t).map(r => ['t' + (r.t.id || r.t.v + '|' + (r.t.title || '')), r.row]);
+  const at = e => { let y = 0; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };   // where it is laid out (a card still gliding into place does not count)
+  const spot = e => at(e) - at(wrap) - wrap.scrollTop;
+  let anchor = null;
+  if (wrap.scrollTop > 0) {   // the one starting near the top of the screen; failing that, the one you are part-way through
+    const vis = items().filter(([, e]) => e.offsetHeight && spot(e) + e.offsetHeight > 40 && spot(e) < wrap.clientHeight), hit = vis.find(([, e]) => spot(e) >= -8 && spot(e) < wrap.clientHeight / 2) || vis[0];
+    if (hit) anchor = [hit[0], spot(hit[1])];
+  }
+  return () => {
+    const back = () => {
+      moved.forEach(([e, y, x]) => { if (e.isConnected) { e.scrollTop = y; e.scrollLeft = x; } });
+      if (anchor) { const hit = items().find(([k]) => k === anchor[0]); if (hit) { const d = spot(hit[1]) - anchor[1]; if (Math.abs(d) >= 1) wrap.scrollTop += d; } }
+    };
+    let touched = false; const stop = () => { touched = true; }; ['wheel', 'pointerdown', 'touchstart', 'keydown'].forEach(ev => wrap.addEventListener(ev, stop, { once: true, passive: true }));
+    back(); [60, 350].forEach(ms => setTimeout(() => { if (!touched) back(); }, ms));   // and once more as the layout settles, unless you have started scrolling
+  };
+};
+const applyLive = keys => {   // false: something here cannot be redrawn in place
+  if (keys.some(k => !LIVE[k])) return false;
+  try { const back = holdPlace(); Object.keys(LIVE).forEach(k => { if (keys.includes(k)) LIVE[k](); }); back(); return true; }
+  catch (e) { console.warn('live update', e); return false; }
+};
+const seen = keys => { if (typeof WW_SEEN !== 'undefined') keys.forEach(k => { WW_SEEN[k] = LS.getItem(P + k); }); };   // what this tab has now taken in
+window.__wwLive = keys => { if (!keys.length || keys.some(k => !LIVE[k])) return 'reload'; if (busy()) return 'wait'; seen(keys); return applyLive(keys) ? 'done' : 'reload'; };   // changes saved by another tab of this app are drawn the same way
 
 const sync = async () => {
   if (!ses || running) return;
@@ -5188,16 +5249,25 @@ const sync = async () => {
       if (rev) { const c = await call(url + auth); rev = c.rev; remote = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un64(c.iv) }, await aes(), un64(c.ct)))); }
       else { base = undefined; remote = {}; }
     }
-    const local = readLocal(), merged = merge(base, local, remote);
-    if (!same(merged, local)) {
+    const local = readLocal(), cur = title();
+    if (cur && local[''] === undefined && remote[''] !== undefined) local[''] = remote[''];   // leave an unnamed dashboard alone online, or two devices reload forever
+    const merged = merge(base, local, remote), here = noSide(merged)[cur], mineNow = noSide(local)[cur] || {};
+    const keys = here === undefined ? [] : KEYS.filter(k => !same(here[k], mineNow[k]));   // what another device changed here
+    { const a = merged[cur] && merged[cur].kanban, b = (local[cur] || {}).kanban; if (a && a.$s && b && b.$s) a.$s.side = b.$s.side; }   // which side you are looking at belongs to this device
+    if (keys.length) {
       if (busy()) return say('New changes are waiting until you finish.');
       if (!LS.getItem('wwsync:backup')) put('wwsync:backup', local);
-      put('wwsync:base', { rev, data: remote });
-      window.__wwSync = true; writeLocal(merged, local);
-      if (window.skyclock && window.skyclock.reload) window.skyclock.reload(); else location.reload();   // the desktop app has its own reload
-      setTimeout(() => say('Close and reopen to finish syncing.'), 5000); return;
     }
-    if (!rev || !same(merged, remote)) {
+    if (!same(noSide(merged), noSide(local))) writeLocal(merged, local);
+    if (keys.length) {
+      seen(KEYS);
+      if (!applyLive(keys.includes('apptitle') ? ['apptitle'] : keys)) {   // only a renamed copy of the app still needs a fresh start
+        window.__wwSync = true; bySync = true; keepPlace(true); put('wwsync:base', { rev, data: merged });
+        if (window.skyclock && window.skyclock.reload) window.skyclock.reload(); else location.reload();
+        setTimeout(() => say('Close and reopen to finish syncing.'), 5000); return;
+      }
+    }
+    if (!rev || !same(noSide(merged), noSide(remote))) {   // switching sides alone is never uploaded
       const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(), u8(JSON.stringify(merged)));
       await call(url + auth, { method: 'PUT', body: JSON.stringify({ rev: rev + 1, iv: b64(iv), ct: b64(ct) }) });   // the database refuses this if another device got there first
       rev++;
@@ -5230,6 +5300,11 @@ yesBtn.onclick = () => { sure.hidden = true; ses = null; exp = 0; ['s', 'base', 
 root.lastChild.onclick = () => { form.style.display = form.style.display === 'flex' ? 'none' : 'flex'; ask(false); sync(); };
 host.addEventListener('keydown', e => e.stopPropagation());
 wrap.appendChild(host); show();
+if (mark && mark.y > 0 && Date.now() - mark.t < 20000) {   // after a reload, go back to where you were
+  let moved = false; ['wheel', 'pointerdown', 'touchstart', 'keydown'].forEach(ev => wrap.addEventListener(ev, () => { moved = true; }, { once: true, passive: true }));
+  [0, 100, 300, 700, 1500].forEach(ms => setTimeout(() => { if (!moved) wrap.scrollTop = mark.y; }, ms));
+}
+addEventListener('pagehide', () => keepPlace(bySync));
 setInterval(sync, 15000); setTimeout(sync, 2000);
 addEventListener('online', sync); document.addEventListener('visibilitychange', sync);
 })();
