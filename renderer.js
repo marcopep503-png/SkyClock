@@ -3778,9 +3778,7 @@ function alarmTick(n) {
         else cand.push({ t, at, d: Math.round((at - R) / 1000) }); });   // goes off after the alarm ends: shows how much time will be left
       alNextC.sig = sig; alNextC.nx = cand.sort((a, b) => a.at - b.at);
     }
-    const n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);   // when this alarm began
-    const twinDue = q => q.t.twin && n >= n0 + ((tS(q.t) - s0 + 86400) % 86400 || 86400) * 1000;   // a checklist item due at the very same time as its card leaves the list once the clock reaches that time (overdue card or not): the card's own row says it already
-    const nx = alNextC.nx.filter(q => !twinDue(q)).slice(0, 3);
+    const nx = alNextC.nx.filter(q => !q.t.twin).slice(0, 3);   // a checklist item due at the same time as its card is left out: the card's own row says it already
     if (fin && alNextC.fk !== alarm.end + '|' + alSrc.length) {   // the figures as they stood when the alarm began (its end was fixed then), kept to sit beside the live ones after the alarm ends
       alNextC.fk = alarm.end + '|' + alSrc.length; alNextC.fz = new Map(); const Rs = Math.round(alarm.end / 1000) * 1000, n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);
       alSrc.forEach(t => { if (!t || !isFinite(t.v)) return; let dn = tS(t) - s0; if (dn <= 0) dn += 86400; const at0 = n0 + dn * 1000; if (at0 > Rs) alNextC.fz.set(t, { at: at0, d: Math.round((at0 - Rs) / 1000) }); });
