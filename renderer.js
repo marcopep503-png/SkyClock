@@ -3404,8 +3404,10 @@ function miniPeek(t, b, hold) {   // no animation: the lines simply appear and d
 }
 mini.addEventListener('mousemove', e => { if (!miniOn || miniPeekT) return; const r = mini.getBoundingClientRect(); miniPeek(e.clientY - r.top < 30, r.bottom - e.clientY < 30 && !e.target.closest('.mnfoot label, .xsil'), false); });   // (not over a footer switch: the line would cover it)
 mini.addEventListener('mouseleave', () => { if (!miniPeekT) miniPeek(false, false, false); });
+let miniListAt = null;   // how far the small window's checklist is scrolled: { cid, y }. The list is a new element after every redraw
 function miniRender() {
   if (!miniOn) return;
+  { const was = mnBody.querySelector('.mnlist'); if (was && was.offsetParent) miniListAt = { cid: was.dataset.cid, y: was.scrollTop }; }
   const L = miniList(), n = L.length;
   let i = miniIdx();
   if (i < 0 && n) { i = Math.min(miniIdxLast, n - 1); miniSetEntry(L[i]); }   // the chosen timer was removed or finished: land on its neighbour
@@ -3437,6 +3439,7 @@ function miniRender() {
   const cl = h('div', 'mncl'), dtl = h('div', 'mncl', null, ...kdtNodes(c)), head = h('div', 'mnch', null, (() => { const e = h('div', 'mnct md'); e.replaceChildren(...(r.t.kno ? [kpill(r.t)] : []), ...mdParse(c.title || 'Untitled')); return e; })(), arr); head.style.setProperty('--mc', kcat(c.cat).color);   // dtl: the card's due date / interval
   miniRefs.c = c; miniRefs.cl = cl; miniRefs.dt = dtl;
   const list = h('div', 'mnlist'), shown = coll ? c.items.filter(x => (x.time || x.date) && pins.has(x.id)) : c.items;
+  list.dataset.cid = cid;
   list.onclick = e => kItemTap(e, c.id, () => miniExit(false));
   shown.forEach(it => {
     const body = h('div', 'mnib', null, mdSet(h('div', 'mnix md'), it.text), ...(it.cap ? [mdSet(h('div', 'mncap md'), it.cap)] : [])), row = h('div', 'mnit' + (it.done ? ' done' : '')); row.dataset.iid = it.id;
@@ -3460,6 +3463,7 @@ function miniRender() {
   });
   if (!shown.length && !coll) list.append(h('p', 'mnnote', 'No checklist items yet.'));
   mnBody.replaceChildren(head, cl, dtl, ipb, h('div', 'mnprog', null, mnSeg, pt), ...(coll && !shown.length ? [] : [list]), h('div', 'mnfoot', null, mnStay.lab));
+  if (miniListAt && miniListAt.cid === cid) list.scrollTop = miniListAt.y;
 }
 function miniTimerRender(kind) {   // the alarm and the pomodoro share one small layout: end time top left, countdown top right, bar, length bottom left, Elapsed switch bottom right
   const al = kind === 'alarm';
@@ -5231,7 +5235,7 @@ const holdPlace = () => {   // remember where you are: every scrolled box, and t
 };
 const applyLive = keys => {   // false: something here cannot be redrawn in place
   if (keys.some(k => !LIVE[k])) return false;
-  try { const back = holdPlace(); Object.keys(LIVE).forEach(k => { if (keys.includes(k)) LIVE[k](); }); back(); return true; }
+  try { const back = holdPlace(); Object.keys(LIVE).forEach(k => { if (keys.includes(k)) LIVE[k](); }); if (miniOn) { miniRender(); miniTick(); } back(); return true; }
   catch (e) { console.warn('live update', e); return false; }
 };
 const seen = keys => { if (typeof WW_SEEN !== 'undefined') keys.forEach(k => { WW_SEEN[k] = LS.getItem(P + k); }); };   // what this tab has now taken in
@@ -5263,7 +5267,7 @@ const sync = async () => {
       seen(KEYS);
       if (!applyLive(keys.includes('apptitle') ? ['apptitle'] : keys)) {   // only a renamed copy of the app still needs a fresh start
         window.__wwSync = true; bySync = true;
-        if (miniOn) { const m = miniSel || {}; put('wwsync:mini', { t: Date.now(), y: miniScroll, view: miniView, coll: miniColl, sel: { kind: m.kind, id: m.id, v: m.v, title: m.title } }); miniExit(); }   // remembered for after the reload; left first so the desktop window is back to its full size
+        if (miniOn) { const m = miniSel || {}, ml = mnBody.querySelector('.mnlist'); put('wwsync:mini', { t: Date.now(), list: ml ? { cid: ml.dataset.cid, y: ml.scrollTop } : null, y: miniScroll, view: miniView, coll: miniColl, sel: { kind: m.kind, id: m.id, v: m.v, title: m.title } }); miniExit(); }   // remembered for after the reload; left first so the desktop window is back to its full size
         keepPlace(true); put('wwsync:base', { rev, data: merged });
         if (window.skyclock && window.skyclock.reload) window.skyclock.reload(); else location.reload();
         setTimeout(() => say('Close and reopen to finish syncing.'), 5000); return;
@@ -5308,7 +5312,7 @@ if (mark && mark.y > 0 && Date.now() - mark.t < 20000) {   // after a reload, go
 }
 const wasMini = get('wwsync:mini'); LS.removeItem('wwsync:mini');
 if (wasMini && Date.now() - wasMini.t < 20000) {   // mini mode was open when a sync reloaded the page: open it again on the same card
-  miniSel = wasMini.sel.kind ? wasMini.sel : null; miniView = wasMini.view; Object.assign(miniColl, wasMini.coll);
+  miniSel = wasMini.sel.kind ? wasMini.sel : null; miniView = wasMini.view; Object.assign(miniColl, wasMini.coll); miniListAt = wasMini.list;
   miniEnter(); miniScroll = wasMini.y;
 }
 addEventListener('pagehide', () => keepPlace(bySync));
