@@ -712,7 +712,6 @@ select{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(255,255,25
 .karow{display:flex;align-items:center;gap:8px;margin:8px 0}
 .karow .kin{flex:1;min-width:0;width:auto}
 .kalb{margin:10px 0;padding:8px;border-radius:10px;border:1.5px solid rgba(20,23,58,.25);background:#fff}
-.kpan .kalfold{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:10px 14px;text-align:left;font-size:14px;white-space:normal;overflow-wrap:anywhere}
 .kalnm{font-weight:700}
 textarea.kalnm{resize:none;overflow:hidden;line-height:1.25;font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;display:block}
 .kalx.arm,.kacard .kdel.arm{background:#b3122a;color:#fff;font-size:12px}
@@ -1417,10 +1416,11 @@ const PM_MAX = 7, PM_PRESETS = [[5, '5 min'], [10, '10 min'], [15, '15 min'], [2
 const pmH = h('input'), pmMin = h('input');
 [[pmH, 'h', 'Pomodoro hours'], [pmMin, 'min', 'Pomodoro minutes']].forEach(([i, p, a]) => { i.type = 'number'; i.min = '0'; i.setAttribute('inputmode', 'numeric'); i.placeholder = p; i.setAttribute('aria-label', a); });
 try { const len = +GM_getValue('pmLen', 25) || 25; pmH.value = len >= 60 ? String(Math.floor(len / 60)) : ''; pmMin.value = String(len % 60); } catch (e) { pmMin.value = '25'; }
-const pmGo = h('button', 'add', 'Start'), pmChips = h('div', 'chips'), pmLbl = h('div', 'pms');
+const pmGo = h('button', 'add', 'Start'), pmBrkBtn = h('button', 'add sm2', '☕ Break'), pmChips = h('div', 'chips'), pmLbl = h('div', 'pms');
+pmBrkBtn.type = 'button'; pmBrkBtn.title = 'Start a break. Not counted as work';
 const pmCarryTxt = h('span'), pmCarryY = h('button', 'add sm2', 'Yes, carry it over'), pmCarryN = h('button', 'add sm2', 'No, start fresh'), pmCarryBox = h('div', 'pmcarry', null, pmCarryTxt, pmCarryY, pmCarryN); pmCarryBox.style.display = 'none'; pmCarryY.type = pmCarryN.type = 'button';
 pmCarryY.onclick = () => { if (pm.carry) { pm.carry.yes = true; savePm(); pmRender(); } }; pmCarryN.onclick = () => { pm.carry = null; savePm(); pmRender(); };
-const pmCtl = h('div', null, null, pmCarryBox, pmLbl, h('div', 'ctl', null, pmH, h('span', 'unit', 'h'), pmMin, h('span', 'unit', 'min'), pmGo), pmChips);
+const pmCtl = h('div', null, null, pmCarryBox, pmLbl, h('div', 'ctl', null, pmH, h('span', 'unit', 'h'), pmMin, h('span', 'unit', 'min'), pmGo, pmBrkBtn), pmChips);
 const pmShowSw = mkSw('Show time worked', true); setSw(pmShowSw.i, pmShow);
 const pmRulesBtn = h('button', 'add sm2', '⚙ Overtime rules'); pmRulesBtn.setAttribute('aria-expanded', 'false'); pmRulesBtn.title = 'Choose how long you get full credit, when counting stops by itself, and how overtime and paused time are credited';
 const pmOpts = h('div', 'pmopts', null, pmShowSw.lab);
@@ -1447,12 +1447,22 @@ const pmMini = h('button', 'add sm2', '⌚ Mini'); pmMini.title = 'Show only thi
 const pmBtns = h('div', 'ctl', null, sndMkSil('pomo'), pmPause, pmHalt, pmDone, pmQuit, pmExit, pmStop, pmMini); pmBtns.style.marginTop = '10px'; pmBtns.style.flexWrap = 'wrap';
 const pmOt = h('div', 'pmot'); pmOt.style.display = 'none'; const pmEntries = h('div', 'pments'); pmEntries.style.display = 'none'; const pmTlLine = h('div', 'pmtll'); pmTlLine.style.display = 'none'; const pmRunBox = h('div', null, null, pmHead, pmTlLine, pmTime, pmEnd, pmOt, pmBar, pmWork, pmEntries, pmKeepBox, pmBtns, pmConf);
 const pmSumTxt = h('div', 'pmt'), pmSumOk = h('button', 'add sm2', 'OK'), pmSum = h('div', 'pmsum', null, pmSumTxt, pmSumOk); pmSum.style.display = 'none';
-const pmDayT = h('div', 'pms'), pmFull = h('b', 'pmv'), pmPart = h('b', 'pmv'), pmRate = h('b', 'pmv'), pmTot = h('b', 'pmv'), pmWeek = h('div', 'note'), pmIns = h('div', 'note'), pmCons = h('div', 'note');
+const pmDayT = h('div', 'pms'), pmFull = h('b', 'pmv'), pmPart = h('b', 'pmv'), pmRate = h('b', 'pmv'), pmTot = h('b', 'pmv'), pmBrk = h('b', 'pmv'), pmWeek = h('div', 'note'), pmIns = h('div', 'note'), pmCons = h('div', 'note');
+const pmFitBox = h('details', 'rel'), pmFitDl = h('input', 'tin'), pmFitBuf = h('input', 'tin relnum'), pmFitOut = h('div', 'relprev'), pmFitMeta = h('p', 'note');
+pmFitDl.type = 'time'; pmFitDl.setAttribute('aria-label', 'Deadline time'); pmFitBuf.type = 'number'; pmFitBuf.min = '0'; pmFitBuf.max = '60'; pmFitBuf.value = '0'; pmFitBuf.setAttribute('aria-label', 'Transition buffer in minutes');
+let pmFitEnd = 0;   // the deadline as a moment in time, so it stays put while it counts down
+const pmFitHms = ['Hours', 'Minutes', 'Seconds'].map(n => { const i = h('input', 'tin relnum'); i.type = 'number'; i.min = '0'; i.inputMode = 'numeric'; i.placeholder = '0'; i.setAttribute('aria-label', n + ' from now'); return i; });
+const pmFitRow = h('div', 'relrow', null, h('span', null, 'Or from now'), pmFitHms[0], h('span', 'unit', 'h'), pmFitHms[1], h('span', 'unit', 'min'), pmFitHms[2], h('span', 'unit', 'sec')); pmFitRow.style.flexWrap = 'wrap';
+pmFitDl.step = '1';
+const pmDefBrk = h('input', 'tin relnum'); pmDefBrk.type = 'number'; pmDefBrk.min = '0'; pmDefBrk.max = '720'; pmDefBrk.step = 'any'; pmDefBrk.inputMode = 'decimal'; pmDefBrk.setAttribute('aria-label', 'Default break in minutes (0 uses 5)');
+try { pmDefBrk.value = String(+GM_getValue('pmBrkDef', 0) || 0); } catch (e) { pmDefBrk.value = '0'; }
+const pmBrkDef = () => +pmDefBrk.value > 0 ? Math.min(720, Math.max(1, +pmDefBrk.value)) : 5;   // 0 or empty: the built-in 5 minutes
+pmFitBox.append(h('summary', null, '🎯 Work blocks before a time'), h('div', 'relrow', null, h('span', null, 'Deadline'), pmFitDl), pmFitRow, h('div', 'relrow', null, h('span', null, 'Buffer / cycle'), pmFitBuf, h('span', 'unit', 'min'), h('span', null, 'Default break'), pmDefBrk, h('span', 'unit', 'min')), pmFitOut, pmFitMeta); pmDefBrk.parentNode.style.flexWrap = 'wrap';
 const pmHistBtn = h('button', 'add sm2', 'Show history'), pmClear = h('button', 'add sm2', 'Clear history'), pmPdfBtn = h('button', 'add sm2', '📄 Save PDF'), pmPdfMsg = h('p', 'note', 'Only about four months of history are kept. Save a PDF now and then to keep your older days.'), pmHist = h('div'); pmHist.style.display = 'none';
 const pmFoot = h('div', 'ctl', null, pmHistBtn, pmPdfBtn, pmClear); pmFoot.style.marginTop = '8px'; pmFoot.style.flexWrap = 'wrap'; pmPdfBtn.title = 'Make a printable PDF of your whole pomodoro history'; pmPdfMsg.setAttribute('role', 'status'); pmPdfMsg.style.marginTop = '6px';
 const pmStats = h('div', null, null, pmDayT,
   h('div', 'ev', null, h('span', null, 'Full pomodoros'), pmFull), h('div', 'ev', null, h('span', null, 'Quit early'), pmPart),
-  h('div', 'ev', null, h('span', null, 'Completion'), pmRate), h('div', 'ev', null, h('span', null, 'Worked today'), pmTot),
+  h('div', 'ev', null, h('span', null, 'Completion'), pmRate), h('div', 'ev', null, h('span', null, 'Worked today'), pmTot), h('div', 'ev', null, h('span', null, 'Breaks today'), pmBrk), pmFitBox,
   pmWeek, pmIns, pmCons, pmFoot, pmPdfMsg, pmHist);
 const pmSilIdle = h('div', 'pmsilidle', null, sndMkSil('pomo'));   // Silence stays reachable after the session has closed
 const pomoCard = h('section', 'g', null, cmpHdr('Pomodoro (focus timer)', 'pomo'), pmOpts, pmCtl, pmRunBox, pmSum, pmSilIdle, pmStats);
@@ -1533,7 +1543,7 @@ try { locCard.open = GM_getValue('locOpen', false) === true; } catch (e) {}
 locCard.addEventListener('toggle', () => { try { GM_setValue('locOpen', locCard.open); } catch (e) {} });
 // ---------- sync between devices: a code made on one device is pasted into the site on another ----------
 // (a static site has no server or account, so the code carries the data itself. Per-device things stay put: location, running alarm/pomodoro, window state.)
-const SYNC_KEYS = ['fx', 'sleep', 'kanban', 'times', 'mode', 'wake', 'wakeEnd', 'zone', 'autoReset', 'alEl', 'pmKeep', 'pmShow', 'pmLen', 'pmOtRules', 'sndCfg', 'pomo', 'elDay', 'uMute', 'apptitle'];
+const SYNC_KEYS = ['fx', 'sleep', 'kanban', 'times', 'mode', 'wake', 'wakeEnd', 'zone', 'autoReset', 'alEl', 'pmKeep', 'pmShow', 'pmLen', 'pmOtRules', 'sndCfg', 'pomo', 'uMute', 'apptitle'];
 const synBox = h('textarea', 'synct'); synBox.rows = 4; synBox.spellcheck = false; synBox.setAttribute('autocapitalize', 'off'); synBox.setAttribute('autocorrect', 'off');
 synBox.setAttribute('aria-label', 'Sync code'); synBox.placeholder = 'Your sync code appears here, or paste a code from another device';
 const synGet = h('button', 'add sm2', 'Get code from this device'), synUse = h('button', 'add sm2', 'Use this code here');
@@ -1579,7 +1589,6 @@ const synRead = () => {   // returns the clean data from the pasted code, or nul
     const out = {};
     SYNC_KEYS.forEach(k => { const raw = obj.d[k]; if (typeof raw === 'string' && raw.length < 2e6) { try { JSON.parse(raw); out[k] = raw; } catch (e) {} } });
     if (!Object.keys(out).length) throw 0;
-    if (!out.elDay && +obj.t > 0) out.elDay = JSON.stringify(kdayStr(+obj.t));   // a code from before this stamp existed: the day it was saved stands in, so yesterday's Elapsed switches still reset when it is opened
     const a = obj.a, al = a && typeof a === 'object' && !a.done && +a.end > 0 && +a.dur >= 1000 ? { end: Math.round(+a.end), dur: Math.min(Math.round(+a.dur), 48 * 36e5), done: false, cap: typeof a.cap === 'string' ? a.cap.slice(0, 200) : '' } : null;   // the alarm that was running on the other device (older codes have none)
     Object.defineProperty(out, '$alarm', { value: al, enumerable: false });
     return out;
@@ -1604,7 +1613,7 @@ synYes.onclick = () => {
 // ---------- sky extras: toggles under Day and night (all worked out from your latitude and longitude, no network) ----------
 const SYN = 29.530588853, H0M = 0.133, EPS = R * 23.4397, SVGNS = 'http://www.w3.org/2000/svg';
 let fx = { sun: false, gold: false, blue: false, moon: false }, fxLast = 0, moonCache = { key: '', ev: [] };
-const fxRead = () => { try { const v = JSON.parse(GM_getValue('fx', 'null')); if (v) Object.keys(fx).forEach(k => { fx[k] = !!v[k]; }); } catch (e) {} }; fxRead();
+try { const v = JSON.parse(GM_getValue('fx', 'null')); if (v) Object.keys(fx).forEach(k => { fx[k] = !!v[k]; }); } catch (e) {}
 const baseOf = (d, o) => { const q = ymd.formatToParts(d), g = t => +q.find(x => x.type === t).value; return Date.UTC(g('year'), g('month') - 1, g('day'), 16) + o * 864e5; };
 const dj = ms => ms / 864e5 + 2440587.5 - 2451545;
 function sunPos(ms) {                                  // altitude and compass bearing of the sun right now
@@ -1737,7 +1746,7 @@ const RISE_AT = ['near sunrise', 'mid-morning', 'around noon', 'in the afternoon
 const cyRise = h('div', 'fxcn');
 cyStrip.setAttribute('role', 'img');
 let slp = { b: 1320, w: 360 };   // bedtime and wake time, minutes after midnight
-const sleepRead = () => { try { const v = JSON.parse(GM_getValue('sleep', 'null')); if (v && v.b >= 0 && v.b < 1440 && v.w >= 0 && v.w < 1440) slp = { b: +v.b, w: +v.w }; } catch (e) {} }; sleepRead();
+try { const v = JSON.parse(GM_getValue('sleep', 'null')); if (v && v.b >= 0 && v.b < 1440 && v.w >= 0 && v.w < 1440) slp = { b: +v.b, w: +v.w }; } catch (e) {}
 let slGoal = 0; try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if (v && +v.s > 0) slGoal = Math.min(1440, Math.round(+v.s)); } catch (e) {}   // the sleep goal in minutes (set under ⚙ Overtime rules), 0 = off
 const tmStr = m => p2(Math.floor(m / 60)) + ':' + p2(m % 60);
 const slBed = h('input'), slWake = h('input'); [slBed, slWake].forEach((i, k) => { i.type = 'time'; i.setAttribute('aria-label', k ? 'Wake-up time' : 'Bedtime'); });
@@ -1876,13 +1885,11 @@ function fxTick(n, force) {
 }
 const fxDefs = [['sun', '☀️ Sun now', pSun], ['gold', '🌇 Golden hour', pGold], ['blue', '🔵 Blue hour', pBlue], ['moon', '🌙 Moon', pMoon]];
 const fxRow = h('div', 'fxrow'); fxRow.setAttribute('role', 'group'); fxRow.setAttribute('aria-label', 'Sky extras for your location');
-const fxRemote = [];   // sets each sky panel switch from the saved choice (used when another device changes it)
 fxDefs.forEach(([k, label, pn]) => {
   const sw = mkSw(label, true), nm = label.replace(/^\S+\s/, ''), inSw = mkSw('', true);   // the same switch twice: once in the top row and once inside the box itself
   inSw.lab.querySelector('.sl').remove(); inSw.lab.title = 'Turn ' + nm + ' off'; inSw.i.setAttribute('aria-label', 'Turn ' + nm + ' off');
   const apply = v => { fx[k] = !!v; if (!fx[k]) fxBackDrop(k); setSw(sw.i, fx[k]); setSw(inSw.i, fx[k]); pn.box.style.display = fx[k] ? '' : 'none'; try { GM_setValue('fx', JSON.stringify(fx)); } catch (e) {} fxTick(Date.now(), true); };
   setSw(sw.i, fx[k]); setSw(inSw.i, fx[k]); pn.box.style.display = fx[k] ? '' : 'none';
-  fxRemote.push(() => apply(fx[k]));
   sw.i.onchange = () => apply(sw.i.checked); inSw.i.onchange = () => apply(inSw.i.checked); pn.apply = apply;
   pn.box.querySelector('.fxh').prepend(inSw.lab);
   fxRow.append(sw.lab);
@@ -1965,7 +1972,7 @@ const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || ''
   items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0), tal: kTalClean(i.tal) })) });
 const kArchClean = a => (Array.isArray(a) ? a : []).filter(x => x && x.id).slice(0, 200).map(x => ({ id: String(x.id), name: String(x.name || 'Album').slice(0, 60), cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && c.id).map(c => { const k = kclean(c), ad = Math.floor(+c.ad); if (ad > 0 && ad < 8.64e15) k.ad = ad; return k; }), at: Math.max(0, +x.at || 0) }));
 let kan = { cards: [], inc: false, rem: false, side: 'time', sp: {}, dsd: false, iss: false, arch: [] };   // dsd / iss: show the days since the due date (Done cards) / since the start date (interval cards); arch: the archive's albums   // sp: the saved progress-bar spans of Kanban times on the Time until side, kept with the cards
-const kanRead = () => { try { const v = JSON.parse(GM_getValue('kanban', 'null')); if (v && Array.isArray(v.cards)) kan = { cards: v.cards.filter(c => c && c.id).map(kclean), inc: !!v.inc, rem: !!v.rem, dsd: !!v.dsd, iss: !!v.iss, arch: kArchClean(v.arch), side: v.side === 'kanban' ? 'kanban' : 'time', sp: v.sp && typeof v.sp === 'object' && !Array.isArray(v.sp) ? v.sp : {} }; } catch (e) {} }; kanRead();
+try { const v = JSON.parse(GM_getValue('kanban', 'null')); if (v && Array.isArray(v.cards)) kan = { cards: v.cards.filter(c => c && c.id).map(kclean), inc: !!v.inc, rem: !!v.rem, dsd: !!v.dsd, iss: !!v.iss, arch: kArchClean(v.arch), side: v.side === 'kanban' ? 'kanban' : 'time', sp: v.sp && typeof v.sp === 'object' && !Array.isArray(v.sp) ? v.sp : {} }; } catch (e) {}
 const saveKan = () => { try { GM_setValue('kanban', JSON.stringify(kan, (k, v) => (k[0] === '_' ? undefined : v))); } catch (e) {} };
 // a date and a clock time in the chosen time zone, as a moment (cached on the card)
 let kzf = null, kzt = '';
@@ -2528,9 +2535,8 @@ function kArchAz(kids, pan, mkRow) {   // every archived card from every album i
     kids.push(hd); list.forEach(x => { const r = mkRow(x.a, x.c); r.insertBefore(h('div', 'ksub kaalb', '📁 ' + x.a.name), r.firstChild); kids.push(r); });
   });
 }
-const kArchOpened = new Set();   /* folders tapped open; all closed again when the archive is closed */
 let kArchGone = [];   /* albums deleted while the archive is open, so they can be brought back until it is closed */
-function kArchClose() { cancelAnimationFrame(kAzAnim); kArchQ = ''; kArchGone = []; kArchOpened.clear(); kArchView = 'albums'; if (!kArchM) return; const m = kArchM; kArchM = null; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
+function kArchClose() { cancelAnimationFrame(kAzAnim); kArchQ = ''; kArchGone = []; if (!kArchM) return; const m = kArchM; kArchM = null; m.classList.remove('open'); setTimeout(() => m.remove(), 260); }
 const kFitTa = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; };   // a one-line box that grows to fit what is typed in it
 function kArchRender() {
   kArchSync(); if (!kArchM) return; const pan = kArchM.firstChild, keep = pan.scrollTop;
@@ -2546,14 +2552,14 @@ function kArchRender() {
     si.oninput = () => { clearTimeout(st); sx.hidden = !si.value; st = setTimeout(go, 120); };
     si.onkeydown = e => { if (e.key === 'Escape' && si.value) { e.preventDefault(); e.stopPropagation(); clearTimeout(st); si.value = ''; go(); return; } if (e.key === 'Enter') { e.preventDefault(); clearTimeout(st); go(); si.blur(); } e.stopPropagation(); };
     sx.onclick = () => { clearTimeout(st); si.value = ''; go(); si.focus(); };
-    kids.push(h('div', 'karow kasr', null, si, sx));
+    kids.push(h('div', 'karow kasr', null, si, sx), h('div', 'karow', null, ni, nb));
   }
   if (kArchView === 'albums') kArchGone.forEach(g => {   /* an undo for every album deleted since the archive was opened */
     const ub = h('button', 'add sm2 kaundo', '↶ Undo'); ub.type = 'button'; ub.setAttribute('aria-label', 'Bring back the album ' + g.a.name);
     ub.onclick = () => { kArchGone = kArchGone.filter(z => z !== g); kan.arch.splice(Math.min(Math.max(0, g.i), kan.arch.length), 0, g.a); saveKan(); kArchRender(); };
     kids.push(h('div', 'karow kaundorow', null, h('span', 'ksub', 'Deleted the album “' + g.a.name + '”' + (g.a.cards.length ? ' and its ' + g.a.cards.length + ' card' + (g.a.cards.length === 1 ? '' : 's') : '')), ub));
   });
-  if (kArchView === 'albums' && !kan.arch.length) kids.push(h('p', 'knote', 'No albums yet. Open a card and tap the 🗃 in its top corner to put it in an album, or make an empty album below.'));
+  if (kArchView === 'albums' && !kan.arch.length) kids.push(h('p', 'knote', 'No albums yet. Open a card and tap the 🗃 in its top corner to put it in an album, or make an empty album above.'));
   const kArchRow = (a, c) => {   // one archived card with its Restore / Move / Delete buttons (the same in the album view and the A–Z index)
 const rs = h('button', 'add sm2', '↩ Restore'), rm = h('button', 'kdel', '×'); rs.type = rm.type = 'button'; rs.title = 'Put it back on the board'; rm.title = 'Delete this card for good'; rm.setAttribute('aria-label', 'Delete the card ' + c.title); rm.style.width = 'auto'; rm.style.padding = '0 8px';
     rs.onclick = () => kArchRestore(a, c); kTwoTap(rm, 'Delete?', () => { a.cards = a.cards.filter(z => z !== c); saveKan(); kArchRender(); });
@@ -2570,12 +2576,7 @@ const rs = h('button', 'add sm2', '↩ Restore'), rm = h('button', 'kdel', '×')
   const fillAlb = () => { const out = [], ws = kArchWords(kArchQ); let shown = 0;
   kan.arch.forEach(a => {
     const hit = ws.length ? a.cards.filter(c => kArchHit(a, c, ws)) : a.cards; if (ws.length && !hit.length) return; shown += hit.length;
-    const open = ws.length > 0 || kArchOpened.has(a.id);   // a search opens the folders that match
-    const label = () => '📁 ' + a.name + ' · ' + (ws.length ? hit.length + ' of ' + a.cards.length : a.cards.length);
-    const fold = h('button', 'add sm2 kalfold', label()); fold.type = 'button'; fold.setAttribute('aria-expanded', String(open));
-    fold.onclick = () => { if (ws.length) return; if (!kArchOpened.delete(a.id)) kArchOpened.add(a.id); const i = [...kRes.querySelectorAll('.kalfold')].indexOf(fold); fillAlb(); kRes.querySelectorAll('.kalfold')[i].focus({ preventScroll: true }); };
-    out.push(fold); if (!open) return;
-    const nm = h('textarea', 'kin kalnm'); nm.rows = 1; nm.maxLength = 60; nm.spellcheck = false; nm.value = a.name; nm.setAttribute('aria-label', 'Album name'); nm.oninput = () => { if (nm.value.includes('\n')) nm.value = nm.value.replace(/\s*\n\s*/g, ' '); kFitTa(nm); }; nm.onchange = () => { a.name = nm.value.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Album'; nm.value = a.name; fold.textContent = label(); kFitTa(nm); saveKan(); }; nm.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } e.stopPropagation(); };   // the name wraps onto as many lines as it needs
+    const nm = h('textarea', 'kin kalnm'); nm.rows = 1; nm.maxLength = 60; nm.spellcheck = false; nm.value = a.name; nm.setAttribute('aria-label', 'Album name'); nm.oninput = () => { if (nm.value.includes('\n')) nm.value = nm.value.replace(/\s*\n\s*/g, ' '); kFitTa(nm); }; nm.onchange = () => { a.name = nm.value.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Album'; nm.value = a.name; kFitTa(nm); saveKan(); }; nm.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } e.stopPropagation(); };   // the name wraps onto as many lines as it needs
     const dl = h('button', 'kdel kalx', '🗑'); dl.type = 'button'; dl.title = 'Delete this album' + (a.cards.length ? ' and its ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : ''); dl.setAttribute('aria-label', 'Delete the album ' + a.name);
     dl.style.width = 'auto'; dl.style.padding = '0 8px'; kTwoTap(dl, 'Delete album' + (a.cards.length ? ' + ' + a.cards.length + ' card' + (a.cards.length === 1 ? '' : 's') : '') + '?', () => { kArchGone.push({ a, i: kan.arch.indexOf(a) }); kan.arch = kan.arch.filter(z => z !== a); saveKan(); kArchRender(); });
     const box = h('div', 'kalb', null, h('div', 'karow', null, nm, h('span', 'ksub', (ws.length ? hit.length + ' of ' + a.cards.length : a.cards.length) + ' card' + (a.cards.length === 1 ? '' : 's')), dl));
@@ -2585,7 +2586,7 @@ const rs = h('button', 'add sm2', '↩ Restore'), rm = h('button', 'kdel', '×')
   });
   if (ws.length) out.unshift(h('p', 'knote', shown ? shown + ' archived card' + (shown === 1 ? ' matches' : 's match') + ' “' + kArchQ.trim() + '”.' : 'No archived cards match “' + kArchQ.trim() + '”.'));
   kRes.replaceChildren(...out); kRes.querySelectorAll('.kalnm').forEach(kFitTa); };
-  if (kArchView === 'albums') { kids.push(kRes, h('div', 'karow', null, ni, nb)); fillAlb(); }
+  if (kArchView === 'albums') { kids.push(kRes); fillAlb(); }
   pan.replaceChildren(...kids); pan.querySelectorAll('.kalnm').forEach(kFitTa); pan.scrollTop = keep;
 }
 function kArchOpen() {
@@ -3344,19 +3345,17 @@ let miniOn = false, miniSel = null, miniView = 'time', miniIdxLast = 0, miniRefs
 try { const v = GM_getValue('miniPins', {}); if (v && typeof v === 'object' && !Array.isArray(v)) miniPinned = v; } catch (e) {}
 const savePins = () => { try { GM_setValue('miniPins', { ...miniPinned }); } catch (e) {} };
 let miniStay = false; try { miniStay = !!GM_getValue('miniStay', false); } catch (e) {}   // "Stay put": a finished pomodoro does not take you out of the small window (an alarm still does)
-const mnStay = mkSw('Stay put', true); mnStay.i.checked = miniStay; mnStay.lab.title = 'Stops Time until countdowns from jumping away (alarms and pomodoros still take over). Turn this off while one is still sounding to go to it';
+const mnStay = mkSw('Stay put', true); mnStay.i.checked = miniStay; mnStay.lab.title = 'When another countdown finishes, stay on this one (alarms still take over). Turn this off while one is still sounding to go to it';
 mnStay.i.onchange = () => { miniStay = mnStay.i.checked; try { GM_setValue('miniStay', miniStay); } catch (e) {} if (!miniStay) goSounding(); };
 // a countdown that is still sounding: turning "Stay put" off takes you to it
 const wentOff = {};   // the last countdown to set off each sound
 const wentTag = k => (k === 'row' ? 'until' : k);
 const noteOff = (kind, t) => { wentOff[kind] = { kind, t, id: t && t.kan ? t.id : null, at: Date.now() }; };
 setInterval(() => { for (const k in wentOff) if (Date.now() - wentOff[k].at > 5000 && !sndActive(wentTag(k))) delete wentOff[k]; }, 400);   // quiet again (finished or silenced): forget it, so a later sound preview does not count
-const alarmRinging = () => !!(alarm && alarm.done && sndActive('alarm'));
-function goSounding() {   // turning Stay put off jumps to the highest-priority sounding countdown (alarm > pomodoro > Time until), never away from a ringing alarm or sounding pomodoro
+function goSounding() {   // the newest one still sounding that is not already on screen: go there, the same way as clicking its notification
   const here = w => !!miniSel && miniSel.kind === w.kind && (w.kind !== 'row' || miniSel.t === w.t || (!!w.id && miniSel.id === w.id));
-  const alOn = alarmRinging(), pmOn = sndActive('pomo');
-  const w = Object.values(wentOff).filter(w => sndActive(wentTag(w.kind)) && (w.kind === 'alarm' || (!alOn && (w.kind === 'pomo' || !pmOn)))).sort((a, b) => b.at - a.at)[0];
-  if (w && !here(w)) notifyGo(w);
+  const w = Object.values(wentOff).filter(w => sndActive(wentTag(w.kind)) && !here(w)).sort((a, b) => b.at - a.at)[0];
+  if (w) notifyGo(w);
 }
 const mnPk = h('div', 'mnpk t'), mnPkB = h('div', 'mnpk b'), mnBody = h('div', 'mnbody');
 const mnBack = h('div', 'mnback'); mnBack.setAttribute('role', 'button'); mnBack.tabIndex = 0; mnBack.title = 'Go back to the countdown you were on before the notification took you here (Backspace)';
@@ -3367,8 +3366,8 @@ mnBack.onclick = e => { e.stopPropagation(); miniReturn(); }; mnBack.onkeydown =
 mnPk.onclick = e => { e.stopPropagation(); miniGo(-1); }; mnPkB.onclick = e => { e.stopPropagation(); miniGo(1); };   // clicking a banner moves to that timer
 shell.append(mini);
 const miniList = () => [...rows.map(r => ({ kind: 'row', r })), ...(alarm ? [{ kind: 'alarm' }] : []), ...(pm.session ? [{ kind: 'pomo' }] : [])];   // everything the small window can show: the Time until rows, then the alarm, then the pomodoro
-const miniIdx = () => { if (!miniSel) return -1; const L = miniList(); if (miniSel.kind && miniSel.kind !== 'row') return L.findIndex(e => e.kind === miniSel.kind); const i = L.findIndex(e => e.kind === 'row' && (e.r.t === miniSel.t || (miniSel.id && e.r.t.kan && e.r.t.id === miniSel.id))); if (i >= 0 || miniSel.id) return i; return L.findIndex(e => e.kind === 'row' && !e.r.t.kan && e.r.t.v === miniSel.v && (e.r.t.title || '') === miniSel.title); };   // a sync brings the list back as new objects: the same timer is found by its time and title
-const miniSet = t => { miniSel = { kind: 'row', t, id: t.kan ? t.id : null, v: t.v, title: t.title || '' }; };
+const miniIdx = () => { if (!miniSel) return -1; const L = miniList(); if (miniSel.kind && miniSel.kind !== 'row') return L.findIndex(e => e.kind === miniSel.kind); return L.findIndex(e => e.kind === 'row' && (e.r.t === miniSel.t || (miniSel.id && e.r.t.kan && e.r.t.id === miniSel.id))); };
+const miniSet = t => { miniSel = { kind: 'row', t, id: t.kan ? t.id : null }; };
 const miniSetEntry = en => { if (en.kind === 'row') miniSet(en.r.t); else miniSel = { kind: en.kind }; };
 const miniLine = (en, a) => {
   if (en.kind === 'alarm') return a + ' ⏰ Alarm · ' + (alLap.style.display !== 'none' ? alLapMain.textContent : alTime.textContent);
@@ -3406,14 +3405,12 @@ function miniPeek(t, b, hold) {   // no animation: the lines simply appear and d
 }
 mini.addEventListener('mousemove', e => { if (!miniOn || miniPeekT) return; const r = mini.getBoundingClientRect(); miniPeek(e.clientY - r.top < 30, r.bottom - e.clientY < 30 && !e.target.closest('.mnfoot label, .xsil'), false); });   // (not over a footer switch: the line would cover it)
 mini.addEventListener('mouseleave', () => { if (!miniPeekT) miniPeek(false, false, false); });
-let miniListAt = null;   // how far the small window's checklist is scrolled: { cid, y }. The list is a new element after every redraw
 function miniRender() {
   if (!miniOn) return;
-  { const was = mnBody.querySelector('.mnlist'); if (was && was.offsetParent) miniListAt = { cid: was.dataset.cid, y: was.scrollTop }; }
   const L = miniList(), n = L.length;
   let i = miniIdx();
   if (i < 0 && n) { i = Math.min(miniIdxLast, n - 1); miniSetEntry(L[i]); }   // the chosen timer was removed or finished: land on its neighbour
-  if (i >= 0) { miniIdxLast = i; miniSetEntry(L[i]); }
+  if (i >= 0) miniIdxLast = i;
   const en = L[i], r = en && en.kind === 'row' ? en.r : null;
   miniRefs = { en, r, prev: n > 1 ? L[(i - 1 + n) % n] : null, next: n > 1 ? L[(i + 1) % n] : null, t: null, c: null, a: null, ip: null, items: [] };
   if (!en) { mnBody.replaceChildren(h('p', 'mnnote', 'No timers yet. Click here to go back, then add a time under Time until.')); return; }
@@ -3441,7 +3438,6 @@ function miniRender() {
   const cl = h('div', 'mncl'), dtl = h('div', 'mncl', null, ...kdtNodes(c)), head = h('div', 'mnch', null, (() => { const e = h('div', 'mnct md'); e.replaceChildren(...(r.t.kno ? [kpill(r.t)] : []), ...mdParse(c.title || 'Untitled')); return e; })(), arr); head.style.setProperty('--mc', kcat(c.cat).color);   // dtl: the card's due date / interval
   miniRefs.c = c; miniRefs.cl = cl; miniRefs.dt = dtl;
   const list = h('div', 'mnlist'), shown = coll ? c.items.filter(x => (x.time || x.date) && pins.has(x.id)) : c.items;
-  list.dataset.cid = cid;
   list.onclick = e => kItemTap(e, c.id, () => miniExit(false));
   shown.forEach(it => {
     const body = h('div', 'mnib', null, mdSet(h('div', 'mnix md'), it.text), ...(it.cap ? [mdSet(h('div', 'mncap md'), it.cap)] : [])), row = h('div', 'mnit' + (it.done ? ' done' : '')); row.dataset.iid = it.id;
@@ -3465,7 +3461,6 @@ function miniRender() {
   });
   if (!shown.length && !coll) list.append(h('p', 'mnnote', 'No checklist items yet.'));
   mnBody.replaceChildren(head, cl, dtl, ipb, h('div', 'mnprog', null, mnSeg, pt), ...(coll && !shown.length ? [] : [list]), h('div', 'mnfoot', null, mnStay.lab));
-  if (miniListAt && miniListAt.cid === cid) list.scrollTop = miniListAt.y;
 }
 function miniTimerRender(kind) {   // the alarm and the pomodoro share one small layout: end time top left, countdown top right, bar, length bottom left, Elapsed switch bottom right
   const al = kind === 'alarm';
@@ -3510,7 +3505,7 @@ function miniTick() {
       const cls = pmTime.className;
       const otTxt = pmOt.style.display === 'none' ? '' : pmOt.textContent, post = !s.cur && !!otTxt;   // post: the countdown has finished and the penalty system has begun
       const note = pmWorkedNote(s), headTxt = pmTlText(pmHeadTxt.textContent.endsWith(note) ? pmHeadTxt.textContent.slice(0, pmHeadTxt.textContent.length - note.length) : pmHeadTxt.textContent, s) + pmTlAddedTxt(s);   // the small window also says how much was added, only while the pomodoro is still running   // the small window keeps its short heading (the full window shows the worked-so-far note)
-      const ovrOn = pmHeadSup.style.display !== 'none', stopTxt = pmKeep && !s.cur && s.lastDur && s.endedAt ? (() => { const rw = pmRawC(s, Date.now()), cp = pmCap(s); return rw >= cp ? 'Counting stopped' : 'Stops: ' + clockFmt(Math.ceil(cp - rw)); })() : ''; x.head.textContent = stopTxt ? headTxt.replace(/ · [^·]*$/, '') + ' · ' + stopTxt : headTxt + (ovrOn ? ' ' + pmHeadSup.textContent : '');  mnPsSet(x.endEl, pmEnd.textContent + (post ? ' ⚠' : ''));   // all the small window shows of the penalty system is the caution symbol (the full text is its tooltip), so it never changes size
+      const ovrOn = pmHeadSup.style.display !== 'none', stopTxt = pmKeep && !s.cur && !s.lastBrk && s.lastDur && s.endedAt ? (() => { const rw = pmRawC(s, Date.now()), cp = pmCap(s); return rw >= cp ? 'Counting stopped' : 'Stops: ' + clockFmt(Math.ceil(cp - rw)); })() : ''; x.head.textContent = stopTxt ? headTxt.replace(/ · [^·]*$/, '') + ' · ' + stopTxt : headTxt + (ovrOn ? ' ' + pmHeadSup.textContent : '');  mnPsSet(x.endEl, pmEnd.textContent + (post ? ' ⚠' : ''));   // all the small window shows of the penalty system is the caution symbol (the full text is its tooltip), so it never changes size
       x.head.classList.toggle('pmtly', pmTlOver(s));
       x.cdM.textContent = pmTMain.textContent; x.cdM.classList.toggle('mnps', pmTMain.textContent === 'Stopped'); const supOn = pmTSup.style.display !== 'none'; x.cdS.textContent = supOn ? pmTSup.textContent : '\u00a0'; x.cdS.style.display = ''; x.cdS.style.visibility = supOn ? '' : 'hidden';   // the small line under the countdown keeps its place even when empty, so the pomodoro card never changes height
       x.cd.className = 'mncd' + (cls.includes('lapc') ? ' lap' + (cls.includes('over') ? ' over' : '') : cls.includes('ring') ? ' ring' : '');
@@ -3547,13 +3542,10 @@ function miniEnter(t) {   // t: a Time until timer, or 'alarm' / 'pomo'
   miniRender(); miniTick();
   requestAnimationFrame(() => { miniFit(true); setTimeout(() => miniFit(true), 200); });   // sized once now, and once more after fonts and layout have settled
 }
-let miniAlertSeq = 0;
 function miniAlert(target, canStay) {   // an alarm or pomodoro just finished: leave the small window if it is open, then scroll the full window to it if it is not already in view
   if (miniOn && miniStay && canStay) { miniRender(); miniTick(); return; }   // "Stay put" is on and the small window was showing something else: stay on it
-  const seq = ++miniAlertSeq;
   if (miniOn) miniExit(false);
   const go = () => {
-    if (seq !== miniAlertSeq) return;
     try {
       const wr = wrap.getBoundingClientRect(), tr = target.getBoundingClientRect();
       if (tr.height && (tr.top < wr.top || tr.bottom > wr.bottom)) target.scrollIntoView({ block: 'center', behavior: 'auto' });
@@ -3655,7 +3647,7 @@ function build() {
     };
     // per-timer switch: count up after it goes off (also for a time that already went off before you switched it on)
     const sw = mkSw('Elapsed', true); setSw(sw.i, !!t.el); sw.lab.title = 'Show how long ago it went off';
-    sw.i.onchange = () => { t.el = sw.i.checked; sw.i.setAttribute('aria-checked', String(t.el)); if (t.el) { delete t.ack; delete t.elOff; t.elOn = kdayStr(Date.now()); } else t.elOff = kdayStr(Date.now()); save(); };   // turning it off yourself is remembered for today, so it is not switched back on
+    sw.i.onchange = () => { t.el = sw.i.checked; sw.i.setAttribute('aria-checked', String(t.el)); if (t.el) { delete t.ack; delete t.elOff; } else t.elOff = kdayStr(Date.now()); save(); };   // turning it off yourself is remembered for today, so it is not switched back on
     const mkChip = (cls, label, tip) => { const pName = { sun: 'Sun now', gold: 'Golden hour', blue: 'Blue hour' }[cls], live = h('span', 'trl', '● LIVE'); live.style.display = 'none'; const box = h('span', 'trk dot ' + cls, null, h('span', 'trn', label), live); box.setAttribute('aria-label', label); box.style.display = 'none'; tipOn(box, () => tip + ' ● LIVE means that window is happening right now.' + (box.classList.contains('go') ? '\n\nClick or tap to scroll up to the ' + pName + ' panel.' : '') + (box.classList.contains('past') ? '\n\nDashed ring: this time already passed today, so this shows tomorrow’s window.' : '')); const go = e => { if (!box.classList.contains('go')) return; e.preventDefault(); e.stopPropagation(); if (e.type === 'click' && e.detail) box.blur(); fxGoto(cls, t, !(e.type === 'click' && e.detail)); }; box.addEventListener('click', go); box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(e); }); return { box, live, label }; };
     const chips = [mkChip('sun', '☀️ Daylight', 'Your chosen time falls between sunrise and sunset, so there is still daylight then.'), mkChip('gold', '🌇 Golden hour', 'Your chosen time falls inside a golden-hour window: low sun and soft, warm light.'), mkChip('blue', '🔵 Blue hour', 'Your chosen time falls inside a blue-hour window: deep twilight just before sunrise or after sunset.')];
     const chipRow = h('div', 'trkr', null, ...chips.map(c => c.box)); chipRow.style.display = 'none'; tr1.append(chipRow);
@@ -3783,7 +3775,9 @@ function alarmTick(n) {
         else cand.push({ t, at, d: Math.round((at - R) / 1000) }); });   // goes off after the alarm ends: shows how much time will be left
       alNextC.sig = sig; alNextC.nx = cand.sort((a, b) => a.at - b.at);
     }
-    const nx = alNextC.nx.filter(q => !q.t.twin).slice(0, 3);   // a checklist item due at the same time as its card is left out: the card's own row says it already
+    const n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);   // when this alarm began
+    const twinDue = q => q.t.twin && n >= n0 + ((tS(q.t) - s0 + 86400) % 86400 || 86400) * 1000;   // a checklist item due at the very same time as its card leaves the list once the clock reaches that time (overdue card or not): the card's own row says it already
+    const nx = alNextC.nx.filter(q => !twinDue(q)).slice(0, 3);
     if (fin && alNextC.fk !== alarm.end + '|' + alSrc.length) {   // the figures as they stood when the alarm began (its end was fixed then), kept to sit beside the live ones after the alarm ends
       alNextC.fk = alarm.end + '|' + alSrc.length; alNextC.fz = new Map(); const Rs = Math.round(alarm.end / 1000) * 1000, n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);
       alSrc.forEach(t => { if (!t || !isFinite(t.v)) return; let dn = tS(t) - s0; if (dn <= 0) dn += 86400; const at0 = n0 + dn * 1000; if (at0 > Rs) alNextC.fz.set(t, { at: at0, d: Math.round((at0 - Rs) / 1000) }); });
@@ -3850,8 +3844,7 @@ function notifyGo(tg) {   // you clicked a notification (not its close button): 
   const find = () => tg.kind === 'alarm' ? alBox : tg.kind === 'pomo' ? (pm.session ? pmRunBox : pmSum) : (rows.find(z => z.t === t || (tg.id && z.t.kan && z.t.id === tg.id)) || {}).row;
   if (tg.kind === 'row' && kan.side !== 'time') { if (row.t.kan) { kanGoto(String(row.t.id).split(':')[0]); return; } flipTo('time', true); }   // on the Kanban side: a card goes to its card, anything else flips back to the Time until side
   const hl2 = el => { el.classList.remove('khl'); void el.offsetWidth; el.classList.add('khl'); setTimeout(() => el.classList.remove('khl'), 3200); };
-  const seq = ++miniAlertSeq;
-  const go = mark => { if (seq !== miniAlertSeq) return; const el = find(); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'auto' }); if (mark) hl2(el); };
+  const go = mark => { const el = find(); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'auto' }); if (mark) hl2(el); };
   go(false); setTimeout(() => go(false), 150); setTimeout(() => go(true), 500);   // again once the window has settled
 }
 let AC = null;   // one shared audio context, unlocked by a tap/click (phones and browsers block sound until then)
@@ -3930,7 +3923,7 @@ const sndFileId = id => id === 'custom' || sndSmpOk(id) || /^up:(mb|mg|eg|eb)$/.
 const sndIsFile = k => sndFileId(sndEffId(k));   // an uploaded file or a built-in sample
 const sndHasUp = {};   // the file name you uploaded for each sound (saved on this device)
 let sndCfg = { alarm: 'classic', test: 'same', pomo: 'classic', until: 'classic', vol: 100, tod: Object.fromEntries(['alarm', 'test', 'pomo', 'until'].map(k => [k, { on: false, mb: '', mg: '', eg: '', eb: '' }])), cyc: Object.fromEntries(['alarm', 'test', 'pomo', 'until'].map(k => [k, { on: false, l: { main: ['', '', ''], mb: ['', '', ''], mg: ['', '', ''], eg: ['', '', ''], eb: ['', '', ''] }, pos: {}, rnd: true, nxt: {} }])) };   // tod: per sound, the time-of-day switch and the pick for each period ('' = same as the main sound)
-const sndCfgRead = () => { try { const v = JSON.parse(GM_getValue('sndCfg', 'null')); if (v) { ['alarm', 'test', 'pomo', 'until'].forEach(k => { if (typeof v[k] === 'string' && (SOUNDS[v[k]] || v[k] === 'custom' || sndSmpOk(v[k]) || (k === 'test' && v[k] === 'same'))) sndCfg[k] = v[k]; }); sndCfg.vol = Math.min(100, Math.max(10, +v.vol || 100)); sndCycLoad(v); if (v.tod && typeof v.tod === 'object') ['alarm', 'test', 'pomo', 'until'].forEach(k => { const t = v.tod[k]; if (!t || typeof t !== 'object') return; sndCfg.tod[k].on = t.on === true; SND_PERIODS.forEach(p => { const x = t[p.id]; if (typeof x === 'string' && (x === '' || SOUNDS[x] || x === 'custom' || sndSmpOk(x) || /^up:(mb|mg|eg|eb)$/.test(x))) sndCfg.tod[k][p.id] = x; }); }); } } catch (e) {} }; sndCfgRead();
+try { const v = JSON.parse(GM_getValue('sndCfg', 'null')); if (v) { ['alarm', 'test', 'pomo', 'until'].forEach(k => { if (typeof v[k] === 'string' && (SOUNDS[v[k]] || v[k] === 'custom' || sndSmpOk(v[k]) || (k === 'test' && v[k] === 'same'))) sndCfg[k] = v[k]; }); sndCfg.vol = Math.min(100, Math.max(10, +v.vol || 100)); sndCycLoad(v); if (v.tod && typeof v.tod === 'object') ['alarm', 'test', 'pomo', 'until'].forEach(k => { const t = v.tod[k]; if (!t || typeof t !== 'object') return; sndCfg.tod[k].on = t.on === true; SND_PERIODS.forEach(p => { const x = t[p.id]; if (typeof x === 'string' && (x === '' || SOUNDS[x] || x === 'custom' || sndSmpOk(x) || /^up:(mb|mg|eg|eb)$/.test(x))) sndCfg.tod[k][p.id] = x; }); }); } } catch (e) {}
 const sndOf = k => SOUNDS[sndEffId(k)] || SOUNDS.classic;
 const sndSave = () => { try { GM_setValue('sndCfg', JSON.stringify(sndCfg)); } catch (e) {} };
 const sndRetrying = {};
@@ -4065,9 +4058,9 @@ function ringOn() {
 // Lengths differ between pomodoros, so "how far you get" is measured as a fraction of the planned time (pf / pn), never as raw seconds.
 const PM_SLIP = 15;                                    // seconds: stopping sooner than this is a slip and is never recorded
 const pmDay = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.find(x => x.type === t).value; return g('year') + '-' + p2(g('month')) + '-' + p2(g('day')); };
-const pmEmpty = () => ({ fc: 0, fs: 0, pc: 0, ps: 0, pn: 0, pp: 0, pf: 0, ss: 0 });
+const pmEmpty = () => ({ fc: 0, fs: 0, pc: 0, ps: 0, pn: 0, pp: 0, pf: 0, ss: 0, bc: 0, bs: 0 });
 let pm = { days: {}, session: null, last: null, log: [] };
-const pomoRead = () => { try { const v = JSON.parse(GM_getValue('pomo', 'null')); if (v && v.days) pm = { days: v.days, session: v.session || null, last: v.last || null, log: Array.isArray(v.log) ? v.log : [], carry: v.carry || null, inc: v.inc }; } catch (e) {} }; pomoRead();
+try { const v = JSON.parse(GM_getValue('pomo', 'null')); if (v && v.days) pm = { days: v.days, session: v.session || null, last: v.last || null, log: Array.isArray(v.log) ? v.log : [], carry: v.carry || null, inc: v.inc }; } catch (e) {}
 function savePm() {
   const ks = Object.keys(pm.days).sort(); while (ks.length > 120) delete pm.days[ks.shift()];   // about four months of days
   if (ks.length) { const oldest = ks[0]; pm.log = (pm.log || []).filter(e => e.day >= oldest).slice(-400); }   // the session log follows the same four months
@@ -4082,12 +4075,12 @@ const pmTlAdded = s => (s && s.tlAdd > 0 ? s.tlAdd : 0);   // everything added s
 const pmTlTally = s => (s && s.cur ? (s.tlT != null ? s.tlT : s.cur.dur) : 0);   // the session's tally: the first pomodoro's length, which only grows when you add time (an unchanged tally carries on to every next pomodoro)
 const pmTlOver = s => pmRules.d > 0 && !!s && !!s.cur && pmTlTally(s) >= pmRules.d * 6e4;   // the tally has reached the self-set deadline
 const pmTlAddedTxt = s => s && s.cur && s.cur.tlA > 0 ? ' (' + pmLen(s.cur.tlA) + ' added' + (s.cur.tlPen ? ' \u26a0' : '') + ')' : '';   // the warning sign: part of that was credited at the overtime rate
-const pmTlOk = s => (s.full || 0) >= 1 || !!s.carried;   // time can only be added once the session's first pomodoro has been completed
+const pmTlOk = s => (s.full || 0) >= 1 || (s.part || 0) >= 1 || !!s.carried;   // time can only be added once the session's first pomodoro has been completed
 function pmTlChange(sign) {   // adds the running pomodoro's allotted time to its tally once (sign > 0), or takes that back (sign < 0); the buttons and the shortcuts both come here
-  const s = pm.session; if (!s || !s.cur) return false; const d = s.cur.dur, on = s.cur.tlA > 0; let ch = false, fl = d;
+  const s = pm.session; if (!s || !s.cur || s.cur.brk) return false; const d = s.cur.dur, on = s.cur.tlA > 0; let ch = false, fl = d;
   if (sign > 0 && !on && pmTlOk(s)) { const base = pmTlTally(s); s.cur.tlAp = s.tlApprox ? 1 : 0; s.tlApprox = !!s.tlAct; const dl = pmRules.d * 6e4; let credit = d; s.cur.tlPen = 0;
     if (dl > 0) { const full = Math.min(d, Math.max(0, dl - base)); credit = Math.max(1, Math.round(full + (d - full) * pmRules.r / 100)); if (d - full > 0) s.cur.tlPen = 1; }   // up to the deadline an add counts in full; whatever goes past it is credited at the overtime rate
-    s.cur.tlA = credit; s.tlAdd = pmTlAdded(s) + credit; s.tlT = base + credit; fl = credit; ch = true; } else if (sign < 0 && on) { s.tlT = Math.max(0, pmTlTally(s) - s.cur.tlA); s.tlAdd = Math.max(0, pmTlAdded(s) - s.cur.tlA); if (s.cur.tlAp) s.tlApprox = true; fl = s.cur.tlA; delete s.cur.tlA; delete s.cur.tlAp; delete s.cur.tlPen; ch = true; }   // the tally belongs to the session; only what was added in this pomodoro can be taken back
+    s.cur.tlA = credit; s.tlAdd = pmTlAdded(s) + credit; s.tlT = base + credit; fl = credit; ch = true; } else if (sign < 0 && on) { s.tlT = Math.max(0, pmTlTally(s) - s.cur.tlA); s.tlAdd = Math.max(0, pmTlAdded(s) - s.cur.tlA); if (s.cur.tlAp) s.tlApprox = true; fl = s.cur.tlA; delete s.cur.tlA; delete s.cur.tlAp; delete s.cur.tlPen; delete s.cur.tlAuto; ch = true; }   // the tally belongs to the session; only what was added in this pomodoro can be taken back
   if (!ch) return false; savePm();
   try { pmRender(); pmTick(Date.now()); } catch (e) {}   // (this may rebuild the full-screen / small-window layout, so the note is played after it)
   for (let i = pmTlHooks.length - 1; i >= 0; i--) { const k = pmTlHooks[i]; if (!k.head.isConnected) { pmTlHooks.splice(i, 1); continue; } try { k.float(sign, fl); k.tick(); } catch (e) {} }
@@ -4101,7 +4094,7 @@ function pmTlHook(head, host, onOpen, tickFn, leftAlign) {
   host.append(box); head.classList.add('pmtlh'); head.setAttribute('role', 'button'); head.setAttribute('aria-label', 'Add or remove this pomodoro’s time from the tally');
   let tm = 0; const close = () => { clearTimeout(tm); box.style.display = 'none'; };
   const rel = el => { const a = el.getBoundingClientRect(), b = host.getBoundingClientRect(); let w = a.width; if (leftAlign) { try { const r = document.createRange(); r.selectNodeContents(el); w = Math.min(w, r.getBoundingClientRect().width); } catch (e) {} } return { l: a.left - b.left + host.scrollLeft, t: a.top - b.top + host.scrollTop, w, h: a.height }; };   // the small window's heading is a wide strip with short text at its left: the pop-up and the floating note line up with the text
-  const open = () => { const s = pm.session; if (!s || !s.cur) return; const d = pmLen(s.cur.dur); minus.textContent = '− ' + d; plus.textContent = '+ ' + d; minus.setAttribute('aria-label', 'Remove ' + d); plus.setAttribute('aria-label', 'Add ' + d); const on = s.cur.tlA > 0; plus.style.display = on ? 'none' : ''; minus.style.display = on ? '' : 'none'; if (!on && !pmTlOk(s)) { plus.textContent = '\uD83D\uDD12 After your 1st pomodoro'; plus.disabled = true; } else { plus.disabled = false; }   // one allotment can be added per pomodoro; the minus only shows to undo it
+  const open = () => { const s = pm.session; if (!s || !s.cur || s.cur.brk) return; const d = pmLen(s.cur.dur); minus.textContent = '− ' + d; plus.textContent = '+ ' + d; minus.setAttribute('aria-label', 'Remove ' + d); plus.setAttribute('aria-label', 'Add ' + d); const on = s.cur.tlA > 0; plus.style.display = on ? 'none' : ''; minus.style.display = on ? '' : 'none'; if (!on && !pmTlOk(s)) { plus.textContent = '\uD83D\uDD12 After your 1st pomodoro'; plus.disabled = true; } else { plus.disabled = false; }   // one allotment can be added per pomodoro; the minus only shows to undo it
     box.style.display = 'flex'; const p = rel(head), bw = box.offsetWidth; box.style.left = Math.max(2, Math.min(host.clientWidth - bw - 2, p.l + p.w / 2 - bw / 2)) + 'px'; box.style.top = (p.t + p.h + 3) + 'px'; if (onOpen) onOpen(); clearTimeout(tm); tm = setTimeout(close, 4500); };
   head.onclick = () => { if (box.style.display === 'none') open(); else close(); };
   const float = (sign, d) => { const f = h('span', 'pmtlf' + (sign < 0 ? ' neg' : ''), (sign < 0 ? '- ' : '+ ') + pmLen(d)), p = rel(head); f.style.left = (p.l + p.w / 2) + 'px'; f.style.top = (p.t - 2) + 'px'; host.append(f); setTimeout(() => { try { f.remove(); } catch (e) {} }, 2600); };
@@ -4119,7 +4112,7 @@ const pmEff = (s, n) => s.pauseAt || n;                                    // wh
 const pmElapsed = (s, n) => Math.max(0, Math.min(s.cur.dur, pmEff(s, n) - s.cur.start - (s.cur.shift || 0)));   // ms of the running pomodoro, paused time left out
 let pmRules = { g: 5, w: 12, r: 25, p: 25, d: 0, s: 0, c: '#ffb347' };   // overtime rules (Overtime rules panel): g = minutes of full credit after a pomodoro ends, w = minutes of overtime before counting stops, r = percent credited in overtime, p = percent credited for paused time when "Pause keeps session running" is on
 const pmNum = (x, d) => (x === null || x === '' || x === undefined || !Number.isFinite(+x)) ? d : +x;
-const pmRulesRead = () => { try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if (v) pmRules = { g: Math.max(0, pmNum(v.g, 5)), w: Math.max(0, pmNum(v.w, 12)), r: Math.min(100, Math.max(0, pmNum(v.r, 25))), p: Math.min(100, Math.max(0, pmNum(v.p, 25))), d: Math.max(0, pmNum(v.d, 0)), s: Math.min(1440, Math.max(0, pmNum(v.s, 0))), c: /^#[0-9a-f]{6}$/i.test(v.c) ? v.c : '#ffb347' }; } catch (e) {} }; pmRulesRead();
+try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if (v) pmRules = { g: Math.max(0, pmNum(v.g, 5)), w: Math.max(0, pmNum(v.w, 12)), r: Math.min(100, Math.max(0, pmNum(v.r, 25))), p: Math.min(100, Math.max(0, pmNum(v.p, 25))), d: Math.max(0, pmNum(v.d, 0)), s: Math.min(1440, Math.max(0, pmNum(v.s, 0))), c: /^#[0-9a-f]{6}$/i.test(v.c) ? v.c : '#ffb347' }; } catch (e) {}
 const pmPsApply = () => shell.style.setProperty('--pmc', pmRules.c); pmPsApply();   /* the colour of the pulsing 'stopped' / 'paused' text in the small window */
 const pmRateTxt = () => pmRules.r === 0 ? 'no longer counts' : 'now counts at ' + pmRules.r + '%';
 const pmRaw = (s, n) => (s.extra || 0) + (s.mark ? Math.max(0, pmEff(s, n) - s.mark) / 1000 : 0);   // seconds really elapsed since the last pomodoro ended
@@ -4136,14 +4129,14 @@ const pmPLive = (s, n) => s.pk && s.pauseAt ? Math.max(0, n - s.pauseAt) / 1000 
 const pmPCredit = r => r * (pmRules.p / 100);                                         // what that paused time is worth
 function pmPSettle(s, n) {   // closes a keep-running pause: credits its share as worked time and remembers what was not credited
   const r = pmPLive(s, n); if (!r) return 0;
-  const c = pmPCredit(r); s.worked += c; s.pls = (s.pls || 0) + (r - c); s.ptime = (s.ptime || 0) + r; return c;
+  const c = pmPCredit(r); if (!s.cur || !s.cur.brk) { s.worked += c; s.pls = (s.pls || 0) + (r - c); s.ptime = (s.ptime || 0) + r; } return c;
 }
 function pmOtUpdate(s, n) {   // the note under the timer, plus the warnings
   let txt = '', cls = '';
   if (s.cur && s.pk && s.pauseAt) {   // a pause that keeps the session running
     const live = pmPLive(s, n);
-    txt = '⏸ Paused, but the session keeps running. Paused time ' + (pmRules.p === 0 ? 'is not credited' : 'counts at ' + pmRules.p + '%') + ' (' + fmt(Math.floor(pmPCredit(live))) + ' credited so far of ' + fmt(Math.floor(live)) + ' paused).'; cls = 'sevo';
-  } else if (!s.cur && pmKeep && s.lastDur) {
+    txt = s.cur.brk ? '⏸ Break paused.' : '⏸ Paused, but the session keeps running. Paused time ' + (pmRules.p === 0 ? 'is not credited' : 'counts at ' + pmRules.p + '%') + ' (' + fmt(Math.floor(pmPCredit(live))) + ' credited so far of ' + fmt(Math.floor(live)) + ' paused).'; cls = 'sevo';
+  } else if (!s.cur && pmKeep && s.lastDur && !s.lastBrk) {
     const raw = pmRawC(s, n), g = pmGrace(s), cap = pmCap(s);
     if (raw >= cap) { txt = '⏹ Counting stopped by itself (you were away, or went far past the pomodoro). Nothing past this point is counted. Start the next pomodoro or end the session.'; cls = 'sevr'; }
     else if (raw > g) { txt = '⚠ Overtime: extra time ' + pmRateTxt() + '. Counting stops by itself in ' + clockFmt(Math.ceil(cap - raw)) + '. A break or the next pomodoro beats pushing on.'; cls = 'sevo'; }
@@ -4154,27 +4147,36 @@ function pmOtUpdate(s, n) {   // the note under the timer, plus the warnings
   pmOt.textContent = txt; pmOt.className = 'pmot ' + cls; pmOt.style.display = txt ? '' : 'none';
 }              // seconds counted since the last pomodoro ended
 const pmKindTxt = k => k === 'early' ? 'done early' : k === 'quit' ? 'quit early' : 'completed';
-const pmRank = l => { const g = k => k === 'early' ? 0 : k === 'full' ? 1 : 2; return (l || []).slice().sort((a, b) => g(a.kind) - g(b.kind) || (a.kind === 'early' ? a.worked - b.worked : 0) || a.n - b.n).map((e, i) => Object.assign({}, e, { rank: i + 1 })); };   // done early first (quickest = #1), then completed on time, then quit early
-const pmEntryTxt = e => '#' + e.rank + ' · pomodoro ' + e.n + ' · ' + clk.format(e.start) + ' – ' + clk.format(e.end) + ' · worked ' + fmt(Math.round(e.worked)) + ' of ' + fmt(Math.round(e.plan)) + ' · ' + pmKindTxt(e.kind);   // one pomodoro's entry: when, how long you actually worked, and how it ended
+const pmRank = l => { const g = k => k === 'early' ? 0 : k === 'full' ? 1 : 2; return (l || []).filter(e => !e.brk).sort((a, b) => g(a.kind) - g(b.kind) || (a.kind === 'early' ? a.worked - b.worked : 0) || a.n - b.n).map((e, i) => Object.assign({}, e, { rank: i + 1 })).concat((l || []).filter(e => e.brk).sort((a, b) => a.start - b.start)); };
+const pmEntryTxt = e => (e.brk ? '☕ break · ' : '#' + e.rank + ' · pomodoro ' + e.n + ' · ') + clk.format(e.start) + ' – ' + clk.format(e.end) + (e.brk ? ' · ' : ' · worked ') + fmt(Math.round(e.worked)) + ' of ' + fmt(Math.round(e.plan)) + ' · ' + pmKindTxt(e.kind);
 function pmWorkedNote(s) {   // after Done early (or a quit): how much of that pomodoro you actually worked
   if (s.cur || !s.pomos || !s.pomos.length) return '';
-  const e = s.pomos[s.pomos.length - 1]; return e.n === s.n && e.kind !== 'full' ? ' · worked ' + fmt(Math.round(e.worked)) + ' of ' + fmt(Math.round(e.plan)) : '';
+  const e = s.pomos[s.pomos.length - 1]; return !e.brk && e.n === s.n && e.kind !== 'full' ? ' · worked ' + fmt(Math.round(e.worked)) + ' of ' + fmt(Math.round(e.plan)) : '';
 }
 // kind: 'full' (ran out) | 'early' (you marked it done early: counts as completed) | 'quit' (stopped early) | 'discard' (never mind: not recorded)
 function pmEndCur(kind, endMs) {
   const s = pm.session, c = s && s.cur; if (!c) return;
   const done = Math.max(0, Math.round(Math.min(pmEff(s, endMs) - c.start - (c.shift || 0), c.dur) / 1000)), plan = Math.round(c.dur / 1000);
   const secs = kind === 'full' ? plan : done;
+  if (c.brk) {   // breaks stay out of fc/fs/pc/ps/worked, tally, averages and completion rate
+    if (s.pk && s.pauseAt) { pmPSettle(s, endMs); s.pk = 0; s.pauseAt = endMs; }
+    s.cur = null; s.lastBrk = true; s.lastTl = false; s.lastKind = kind; s.endedAt = endMs; s.lastDur = c.dur; s.extra = 0; s.ot1 = 0; s.ot2 = 0; s.mark = null;
+    if (kind === 'discard' || (kind !== 'full' && secs < PM_SLIP)) { s.lastKind = 'discard'; if (s.n === 0 && !(s.bc > 0)) pm.session = null; return; }
+    const d = pm.days[c.day] = Object.assign(pmEmpty(), pm.days[c.day]); d.bc++; d.bs += secs; s.bc = (s.bc || 0) + 1; s.bs = (s.bs || 0) + secs;
+    s.t = s.t || {}; const t = s.t[c.day] = s.t[c.day] || { fc: 0, fs: 0, pc: 0, ps: 0, pn: 0, pp: 0, pf: 0 }; t.bc = (t.bc || 0) + 1; t.bs = (t.bs || 0) + secs;
+    (s.pomos = s.pomos || []).push({ n: s.n, kind, brk: 1, start: c.start, end: endMs, worked: secs, plan });
+    return;
+  }
   let tlKept = false;
   if (c.tlA > 0) {   // time was added to the tally during this pomodoro
     const base = pmTlTally(s), slip = kind === 'discard' || (kind !== 'full' && secs < PM_SLIP);
     tlKept = !slip;   /* a green check mark by the heading: time was added to the tally and kept */
     if (slip) { if (c.tlAp) s.tlApprox = true; s.tlT = Math.max(0, base - c.tlA); s.tlAdd = Math.max(0, pmTlAdded(s) - c.tlA); }   // discarded: the time added to the tally is taken back
-    else if (kind === 'early') { s.tlApprox = true; const keep = Math.round(c.tlA * Math.min(1, done / plan)); s.tlT = Math.max(0, base - c.tlA + keep); s.tlAdd = Math.max(0, pmTlAdded(s) - c.tlA + keep); }   // done early: only the part of the added time you actually worked is kept
+    else if (kind === 'early' || (kind === 'quit' && c.tlAuto)) { s.tlApprox = true; const keep = Math.round(c.tlA * Math.min(1, done / plan)); s.tlT = Math.max(0, base - c.tlA + keep); s.tlAdd = Math.max(0, pmTlAdded(s) - c.tlA + keep); }   // done early: only the part of the added time you actually worked is kept
   }
-  if (kind === 'early' && secs >= PM_SLIP) { s.tlApprox = true; if (s.n === 1 && !s.carried && s.tlT === c.dur) { s.tlT = done * 1000; s.tlAct = 1; } }   /* finished early (not a slip): the tally from here on is marked with a ~, and the first pomodoro counts as the time actually worked (12m 38s of 25m), so adding the next 25 minutes gives about 37 minutes, not 50 */
+  if ((kind === 'early' || (kind === 'quit' && (c.tlAuto || (s.n === 1 && !s.carried)))) && secs >= PM_SLIP) { s.tlApprox = true; if (s.n === 1 && !s.carried && s.tlT === c.dur) { s.tlT = done * 1000; s.tlAct = 1; } }   /* finished early (not a slip): the tally from here on is marked with a ~, and the first pomodoro counts as the time actually worked (12m 38s of 25m), so adding the next 25 minutes gives about 37 minutes, not 50 */
   if (s.pk && s.pauseAt) { pmPSettle(s, endMs); s.pk = 0; s.pauseAt = endMs; }   // ended during a keep-running pause: credit the pause so far; from here on it is an ordinary pause
-  s.cur = null; s.lastTl = tlKept; s.lastKind = kind; s.endedAt = endMs; s.lastDur = c.dur; s.extra = 0; s.ot1 = 0; s.ot2 = 0; s.mark = pmKeep && !s.pauseAt ? endMs : null;
+  s.cur = null; s.lastBrk = false; s.lastTl = tlKept; s.lastKind = kind; s.endedAt = endMs; s.lastDur = c.dur; s.extra = 0; s.ot1 = 0; s.ot2 = 0; s.mark = pmKeep && !s.pauseAt ? endMs : null;
   if (kind === 'discard' || (kind !== 'full' && secs < PM_SLIP)) {                 // a slip or a discard: not recorded and it does not use up one of the 7
     s.lastKind = 'discard'; s.n = Math.max(0, s.n - 1);
     if (s.n === 0) pm.session = null;                                              // nothing left of the session
@@ -4190,12 +4192,12 @@ function pmEndCur(kind, endMs) {
 }
 function pmEndSession(endMs) {
   const s = pm.session; if (!s) return;
-  if (s.cur) pmEndCur('quit', endMs); else s.worked += pmSettle(s, endMs);   // time still being counted lands in the total
+  if (s.cur) pmEndCur('quit', endMs); else if (!s.lastBrk) s.worked += pmSettle(s, endMs);   // time still being counted lands in the total
   const recorded = s.full + s.part > 0;                // a session in which nothing was recorded is not counted (no "ghost sessions")
   if (recorded) { const d = pm.days[s.day] = Object.assign(pmEmpty(), pm.days[s.day]); d.ss++; }
   const span = Math.max(0, Math.round((pmSpanEnd(s, endMs) - s.startAt - (s.pausedTotal || 0)) / 1000));
-  pm.last = { pomos: (s.pomos || []).slice(), day: s.day, startAt: s.startAt, endAt: endMs, span, n: s.n, full: s.full, part: s.part, worked: s.worked, lost: Math.round(s.lost || 0), plost: Math.round(s.pls || 0), ptime: Math.round(s.ptime || 0), empty: !recorded };
-  if (recorded) { pm.log = pm.log || []; const sumF = f => Object.values(s.t || {}).reduce((a, x) => a + x[f], 0), whole = sumF('fc') === s.full && sumF('pc') === s.part; pm.log.push({ day: s.day, startAt: s.startAt, endAt: endMs, span, worked: Math.round(s.worked), n: s.n, full: s.full, part: s.part, sums: whole ? s.t : undefined, pomos: (s.pomos || []).slice() }); }   // one entry per finished session: when it started and how long it lasted
+  pm.last = { pomos: (s.pomos || []).slice(), day: s.day, startAt: s.startAt, endAt: endMs, span, n: s.n, full: s.full, part: s.part, bc: s.bc || 0, bs: s.bs || 0, worked: s.worked, lost: Math.round(s.lost || 0), plost: Math.round(s.pls || 0), ptime: Math.round(s.ptime || 0), empty: !recorded };
+  if (recorded) { pm.log = pm.log || []; const sumF = f => Object.values(s.t || {}).reduce((a, x) => a + (x[f] || 0), 0), whole = sumF('fc') === s.full && sumF('pc') === s.part; pm.log.push({ day: s.day, startAt: s.startAt, endAt: endMs, span, worked: Math.round(s.worked), n: s.n, full: s.full, part: s.part, bc: s.bc || 0, bs: s.bs || 0, sums: whole ? s.t : undefined, pomos: (s.pomos || []).slice() }); }   // one entry per finished session: when it started and how long it lasted
   if (s.tlT != null && pmTlAdded(s) > 0) pm.carry = { tlT: s.tlT, ap: !!s.tlApprox, yes: null, all: s.n >= PM_MAX };   // the session is over (all 7 done, or you quit early): if you added time to the tally at least once, the next session may take it on
   pm.session = null;
 }
@@ -4210,23 +4212,25 @@ function pmDeleteSession(e) {                         // take one session out of
   savePm(); pmRender();
 }
 function pmFinishCur(kind) {                           // end only the running pomodoro; the session carries on (it ends by itself after the 7th)
-  const now = Date.now(); pmEndCur(kind, now);
-  if (pm.session && pm.session.n >= PM_MAX) pmEndSession(now);
+  const now = Date.now(), wasBrk = !!(pm.session && pm.session.cur && pm.session.cur.brk); pmEndCur(kind, now);
+  if (!wasBrk && pm.session && pm.session.n >= PM_MAX) pmEndSession(now);
   savePm(); pmRender();
 }
-function pmStart(minutes) {
+function pmStart(minutes, isBreak = false) {
   const ms = Math.round(+minutes * 6e4); if (!(ms >= 6e4) || ms > 720 * 6e4) return;
   let s = pm.session; if (s && s.cur) return;          // one pomodoro at a time
   const now = Date.now(); unlockAudio(true);
-  const carryIn = !pm.session && pm.carry && pm.carry.yes ? pm.carry : null; if (!pm.session) pm.carry = null;
-  if (!s) s = pm.session = { day: pmDay(now), startAt: now, n: 0, worked: 0, full: 0, part: 0, cur: null, extra: 0, mark: null, pauseAt: null, pausedTotal: 0 };
+  const first = !isBreak && (!s || s.n === 0), carryIn = first && pm.carry && pm.carry.yes ? pm.carry : null; if (first) pm.carry = null;
+  if (!s) s = pm.session = { day: pmDay(now), startAt: now, n: 0, worked: 0, full: 0, part: 0, bc: 0, bs: 0, cur: null, extra: 0, mark: null, pauseAt: null, pausedTotal: 0 };
   if (carryIn && s.n === 0) { s.tlT = carryIn.tlT; s.tlApprox = carryIn.ap; s.tlAct = carryIn.ap ? 1 : 0; s.carried = 1; }   // the previous session's tally carries on (and can be added to from the very first pomodoro)
-  if (s.n >= PM_MAX) return;
+  if (!isBreak && s.n >= PM_MAX) return;
   if (s.pauseAt) { s.pausedTotal = (s.pausedTotal || 0) + (now - s.pauseAt); s.pauseAt = null; s.pk = 0; }   // starting the next one ends a pause
-  s.worked += pmSettle(s, now); s.extra = 0; s.mark = null; s.endedAt = null;   // (a finishing sound keeps playing until Silence)
-  pm.last = null; s.n++; s.cur = { start: now, dur: ms, day: pmDay(now), shift: 0 }; if (s.tlT == null) s.tlT = ms;   // the first pomodoro sets the tally
-  try { GM_setValue('pmLen', Math.round(ms / 6e4)); } catch (e) {}
+  s.worked += pmSettle(s, now); s.extra = 0; s.mark = null; s.endedAt = null; s.lastBrk = false;   // (a finishing sound keeps playing until Silence)
+  const autoTl = !isBreak && s.tlT != null;   // a carried tally, or an earlier pomodoro, is there to add to
+  pm.last = null; if (!isBreak) s.n++; s.cur = { start: now, dur: ms, day: pmDay(now), shift: 0, brk: isBreak === true }; if (!isBreak && s.tlT == null) s.tlT = ms;   // the first pomodoro sets the tally
+  if (!isBreak) try { GM_setValue('pmLen', Math.round(ms / 6e4)); } catch (e) {}
   savePm(); pmRender(); pmTick(now);
+  if (autoTl) { s.cur.tlAuto = 1; pmTlChange(1); }   // choosing work over a break adds this pomodoro to the time tally; the − button still takes it back
 }
 function pmPauseNow(keep) {   // keep = true is Pause: the countdown stops, the session clock keeps running and the paused time is credited at the pause rate. false is Stop: the countdown and the session clock both freeze
   const s = pm.session; if (!s) return;
@@ -4245,7 +4249,7 @@ function pmResume() {                                  // the end time moves lat
   const now = Date.now(), dt = now - s.pauseAt;
   if (s.pk) pmPSettle(s, now); else s.pausedTotal = (s.pausedTotal || 0) + dt;   // a keep-running pause stays in the session clock and is credited instead
   s.pk = 0;
-  if (s.cur) s.cur.shift = (s.cur.shift || 0) + dt; else if (pmKeep) s.mark = now;
+  if (s.cur) s.cur.shift = (s.cur.shift || 0) + dt; else if (pmKeep && !s.lastBrk) s.mark = now;
   s.pauseAt = null; savePm(); pmRender(); pmTick(now);
 }
 function pmChime(over) {
@@ -4264,8 +4268,12 @@ function pmAsk(msg, a, b) {                            // one confirm row for ev
 }
 const pmGoNow = () => pmStart((+pmH.value || 0) * 60 + (+pmMin.value || 0));
 pmGo.onclick = pmGoNow;
+pmBrkBtn.onclick = () => { const m = (+pmH.value || 0) * 60 + (+pmMin.value || 0); pmStart(m > 0 && m !== +GM_getValue('pmLen', 25) ? m : pmBrkDef(), true); };   // the boxes normally hold the work length
 [pmH, pmMin].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') pmGoNow(); }));
 PM_PRESETS.forEach(([m, l]) => { const b = h('button', 'chip', l); b.onclick = () => pmStart(m); pmChips.append(b); });
+const pmBrkChip = h('button', 'chip'); pmBrkChip.onclick = () => pmStart(pmBrkDef(), true); pmChips.append(pmBrkChip);
+const pmBrkShow = () => { pmBrkChip.textContent = '☕ ' + pmBrkDef() + ' min break'; }; pmBrkShow();
+pmDefBrk.addEventListener('input', () => { try { GM_setValue('pmBrkDef', +pmDefBrk.value || 0); } catch (e) {} pmBrkShow(); pmFitUpdate(); });
 pmC3.onclick = pmCancelConf;
 pmPause.onclick = () => pmToggle(true); pmHalt.onclick = () => pmToggle(false);
 function pmToggle(keep) {   // the Pause and Stop buttons and keybinds (keep = true for Pause): Pause / resume, Stop / un-stop; Stop also turns a running Pause into a Stop
@@ -4616,7 +4624,7 @@ pmKeepSw.i.onchange = () => {                          // keep counting after a 
   pmKeep = pmKeepSw.i.checked; pmKeepSw.i.setAttribute('aria-checked', String(pmKeep)); try { GM_setValue('pmKeep', pmKeep); } catch (e) {}
   const s = pm.session, now = Date.now();
   if (s && !s.cur) {
-    if (pmKeep && !s.pauseAt) s.mark = now;                                                       // counts from now on
+    if (pmKeep && !s.pauseAt && !s.lastBrk) s.mark = now;                                                       // counts from now on
     else if (!pmKeep && s.mark) { s.extra = (s.extra || 0) + (now - s.mark) / 1000; s.mark = null; }   // stops; what was counted stays
     savePm();
   }
@@ -4674,6 +4682,7 @@ function pmPdfBuild() {
   kv('Pomodoros', (tot.fc + tot.pc) + ' (' + tot.fc + ' completed, ' + tot.pc + ' quit early)');
   kv('Completion', tot.fc + tot.pc ? Math.round(100 * tot.fc / (tot.fc + tot.pc)) + '% of pomodoros completed' : '-');
   kv('Time in pomodoros', fmt(Math.round(tot.fs + tot.ps)) + '  (about ' + fmt(avgOf(tot.fs + tot.ps, keys.length) || 0) + ' per day)');
+  if (tot.bc) kv('Breaks', tot.bc + ' (' + fmt(Math.round(tot.bs)) + ' total, not counted as worked)');
   if (tot.pn) kv('When quitting early', 'about ' + Math.round(100 * tot.pf / tot.pn) + '% of the planned time was done');
   y -= 8;
   line([['Consistency: session length vs time worked', M]], 12, true, 3, 0); rule();
@@ -4731,6 +4740,33 @@ function pmPdfBuild() {
   out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + off.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xr + '\n%%EOF';
   return new TextEncoder().encode(out);
 }
+function pmFitUpdate() {   // work blocks = floor((time_left + break_len) / (work_len + break_len + buffer))
+  if (!pmFitBox.open) return;
+  if (!pmFitEnd) { pmFitOut.textContent = 'Pick a deadline time, or enter how long you have.'; pmFitMeta.textContent = ''; return; }
+  const now = Date.now(), left = Math.max(0, (pmFitEnd - now) / 60000);
+  const w = pmAgg(pmLastDays(7, now)), box = (+pmH.value || 0) * 60 + (+pmMin.value || 0);
+  const work = w.fc ? w.fs / w.fc / 60 : (box || 25), brk = w.bc ? w.bs / w.bc / 60 : pmBrkDef(), buf = Math.max(0, +pmFitBuf.value || 0);
+  const n = left > 0 ? Math.max(0, Math.floor((left + brk) / (work + brk + buf))) : 0;
+  const t = Math.floor(sodOf(pmFitEnd)), hr = Math.floor(t / 3600), at = (hr % 12 || 12) + ':' + p2(Math.floor(t / 60) % 60) + ':' + p2(t % 60) + (hr < 12 ? ' AM' : ' PM');
+  const day = pmDay(pmFitEnd) === pmDay(now) ? '' : pmDay(pmFitEnd) === pmDay(now + 864e5) ? ' tomorrow' : ' on ' + pmDay(pmFitEnd);
+  pmFitOut.textContent = left > 0 ? n + (n === 1 ? ' work block fits' : ' work blocks fit') + ' before ' + at + day + ' (' + fmt(Math.round(left * 60)) + ' left)' : 'That deadline (' + at + ') has passed.';
+  pmFitMeta.textContent = 'Using ' + (w.fc ? '7-day work avg ' : 'length ') + work.toFixed(1) + ' min + ' + (w.bc ? '7-day break avg ' : 'default break ') + brk.toFixed(1) + ' min + ' + buf + ' min buffer.';
+}
+['input', 'change'].forEach(ev => pmFitDl.addEventListener(ev, () => {   // a clock time was picked
+  const [hh, mm, ss = 0] = pmFitDl.value.split(':').map(Number), now = Date.now();
+  pmFitHms.forEach(i => { i.value = ''; });
+  pmFitEnd = pmFitDl.value ? now - now % 1000 + ((((hh * 3600 + mm * 60 + ss) - Math.floor(sodOf(now))) % 86400 + 86400) % 86400) * 1000 : 0;
+}));
+pmFitHms.forEach(i => i.addEventListener('input', () => {   // a length of time was typed: show its clock time in the Deadline box
+  const [a, b, c] = pmFitHms.map(x => Math.max(0, +x.value || 0)), sec = Math.round(a * 3600 + b * 60 + c);
+  pmFitEnd = sec > 0 ? Date.now() + sec * 1000 : 0;
+  const t = sec > 0 ? Math.floor(sodOf(pmFitEnd)) : 0;
+  pmFitDl.value = sec > 0 ? p2(Math.floor(t / 3600) % 24) + ':' + p2(Math.floor(t / 60) % 60) + ':' + p2(t % 60) : '';
+  pmFitUpdate();
+}));
+[pmFitDl, pmFitBuf, pmH, pmMin].forEach(e => { e.addEventListener('input', pmFitUpdate); e.addEventListener('change', pmFitUpdate); });
+pmFitBox.addEventListener('toggle', pmFitUpdate);
+setInterval(() => { if (pmFitBox.open && !document.hidden) pmFitUpdate(); }, 1000);
 function pmStatsRender() {
   const now = Date.now(), today = pmDay(now), d = dayOf(today);
   pmDayT.textContent = 'Today · ' + pmFmtDay.format(now) + (d.ss ? ' · ' + d.ss + (d.ss === 1 ? ' session' : ' sessions') : '');
@@ -4739,6 +4775,7 @@ function pmStatsRender() {
   const tp = timePct(d);
   pmRate.textContent = d.fc + d.pc ? d.fc + ' of ' + (d.fc + d.pc) + ' (' + Math.round(100 * d.fc / (d.fc + d.pc)) + '%)' + (tp != null ? ' · ' + tp + '% of planned time' : '') : 'nothing yet';
   pmTot.textContent = d.fc + d.pc ? fmt(d.fs + d.ps) : 'nothing yet';
+  pmBrk.textContent = d.bc ? d.bc + ' · ' + fmt(d.bs) + ' (avg ' + fmt(avgOf(d.bs, d.bc)) + ')' : 'none yet'; pmFitUpdate();
   const w = pmAgg(pmLastDays(7, now)), fa = avgOf(w.fs, w.fc), pa = avgOf(w.ps, w.pc);
   pmWeek.textContent = 'Last 7 days: full avg ' + fmtOr(fa) + ' (' + w.fc + ' pomodoros) · quit-early avg ' + fmtOr(pa) + ' (' + w.pc + ')';
   pmIns.textContent = w.pn ? 'When you quit early, it is at about ' + Math.round(100 * w.pf / w.pn) + '% of the planned time on average.' : '';
@@ -4756,7 +4793,7 @@ function pmStatsRender() {
         h('b', 'pmv', (x.fc ? x.fc + ' full avg ' + fmt(avgOf(x.fs, x.fc)) : '0 full') + ' · ' + (x.pc ? x.pc + ' quit avg ' + fmt(avgOf(x.ps, x.pc)) : '0 quit') , ...(logByDay[k] ? [' · ' + fmt(pmOpen(...logByDay[k])) + ' open'] : []), ...(dc ? [' · ', pmSevEl(fmt(Math.round(dc.TS - dc.TW)) + ' not worked', dc.TS - dc.TW, dc.TS), ' · ' + Math.round(100 * dc.ratio) + '% focus'] : [])));
       const sess = (logByDay[k] || []).sort((a, b) => a.startAt - b.startAt).flatMap(e => {
         const rowEl = h('div', 'ev sess'), x = h('button', 'x', '×'); x.title = 'Delete this session'; x.setAttribute('aria-label', 'Delete the session that started at ' + clk.format(e.startAt));
-        const info = [h('span', null, clk.format(e.startAt) + ' – ' + clk.format(e.endAt)), h('b', 'pmv', fmt(pmOpen(e)) + ' open · ' + fmt(e.span) + ' session · ' + fmt(e.worked) + ' worked · ' + e.n + (e.n === 1 ? ' pomodoro' : ' pomodoros'), ...(e.span > 0 ? [' · ', pmSevEl(fmt(pmGapOf(e)) + ' not worked', pmGapOf(e), e.span), ' · ' + pmFocus(e.worked, e.span) + '% focus'] : []))];
+        const info = [h('span', null, clk.format(e.startAt) + ' – ' + clk.format(e.endAt)), h('b', 'pmv', fmt(pmOpen(e)) + ' open · ' + fmt(e.span) + ' session · ' + fmt(e.worked) + ' worked' + (e.bs > 0 ? ' · ' + fmt(Math.round(e.bs)) + ' break' : '') + ' · ' + e.n + (e.n === 1 ? ' pomodoro' : ' pomodoros'), ...(e.span > 0 ? [' · ', pmSevEl(fmt(pmGapOf(e)) + ' not worked', pmGapOf(e), e.span), ' · ' + pmFocus(e.worked, e.span) + '% focus'] : []))];
         const showRow = () => rowEl.replaceChildren(...info, x);
         x.onclick = () => {                              // first tap only asks; nothing is deleted until "Delete"
           const yes = h('button', 'cf yes', 'Delete'), no = h('button', 'cf', 'Keep');
@@ -4766,7 +4803,7 @@ function pmStatsRender() {
           yes.onclick = () => { clearTimeout(timer); pmDeleteSession(e); };
           rowEl.replaceChildren(conf);
         };
-        showRow(); return [rowEl, ...pmRank(e.pomos).map(q => { const r = h('div', 'ev pent' + (q.kind === 'early' ? ' early' + (q.rank === 1 ? ' top' : '') : '')); r.append(h('span', null, '#' + q.rank + ' · pomodoro ' + q.n + ' · ' + clk.format(q.start) + ' – ' + clk.format(q.end)), h('b', 'pmv', fmt(Math.round(q.worked)) + ' of ' + fmt(Math.round(q.plan)) + ' · ' + pmKindTxt(q.kind))); return r; })];
+        showRow(); return [rowEl, ...pmRank(e.pomos).map(q => { const r = h('div', 'ev pent' + (!q.brk && q.kind === 'early' ? ' early' + (q.rank === 1 ? ' top' : '') : '')); r.append(h('span', null, (q.brk ? '☕ break · ' : '#' + q.rank + ' · pomodoro ' + q.n + ' · ') + clk.format(q.start) + ' – ' + clk.format(q.end)), h('b', 'pmv', fmt(Math.round(q.worked)) + ' of ' + fmt(Math.round(q.plan)) + ' · ' + pmKindTxt(q.kind))); return r; })];
       });
       return [row, ...sess];
     }) : [h('p', 'note', 'No history yet.')]));
@@ -4778,11 +4815,11 @@ function pmRender() {                                  // layout: which parts ar
   { const c = pm.carry, show = !s && !!c; pmCarryBox.style.display = show ? '' : 'none'; if (show) { const t = (c.ap ? '~' : '') + pmTlLen(c.tlT, c.ap); pmCarryTxt.textContent = c.yes ? 'Your time tally of ' + t + ' will carry into your next session (the first pomodoro can be added to as usual).' : (c.all ? 'You finished all ' + PM_MAX + ' pomodoros. ' : 'Your session ended early. ') + 'Carry your time tally (' + t + ') over to the new session?'; pmCarryY.style.display = c.yes ? 'none' : ''; pmCarryN.textContent = c.yes ? 'Never mind' : 'No, start fresh'; } }
   pmLbl.textContent = between ? 'Start pomodoro ' + (s.n + 1) + ' of ' + PM_MAX : 'Start a pomodoro (a session is up to ' + PM_MAX + ')';
   pmRunBox.style.display = s ? 'block' : 'none';
-  pmHeadTxt.textContent = !s ? '' : 'Pomodoro ' + s.n + ' of ' + PM_MAX + (running ? ' · ' + pmLen(s.cur.dur) : (s.lastKind === 'quit' ? ' stopped early' : s.lastKind === 'discard' ? ' · the last one was discarded' : ' complete') + (s.lastDur ? ' · ' + pmLen(s.lastDur) : '') + pmWorkedNote(s));
+  pmHeadTxt.textContent = !s ? '' : running && s.cur.brk ? 'Break · ' + pmLen(s.cur.dur) : !running && s.lastBrk ? 'Break' + (s.lastKind === 'quit' ? ' stopped early' : s.lastKind === 'discard' ? ' discarded' : ' complete') : 'Pomodoro ' + s.n + ' of ' + PM_MAX + (running ? ' · ' + pmLen(s.cur.dur) : (s.lastKind === 'quit' ? ' stopped early' : s.lastKind === 'discard' ? ' · the last one was discarded' : ' complete') + (s.lastDur ? ' · ' + pmLen(s.lastDur) : '') + pmWorkedNote(s));
   if (s && !running && s.lastTl && s.lastKind !== 'discard') { const ok = h('span', 'pmtlok', '✔'); ok.setAttribute('aria-label', 'Time was added to the tally'); ok.title = 'You added time to the tally in this pomodoro'; pmHeadTxt.prepend(ok); }   // the planned length shows while it runs and after it ends
   pmBar.style.display = running ? '' : 'none';
-  { const added = running && s.cur.tlA > 0; /* only what you added in THIS pomodoro */ pmTlLine.style.display = running ? '' : 'none'; if (running) { pmTlLine.textContent = 'Time tally: ' + (s.tlApprox ? '~' : '') + pmTlLen(pmTlTally(s), s.tlApprox) + pmTlAddedTxt(s); pmTlLine.classList.toggle('pmtly', pmTlOver(s)); pmTlLine.title = 'Add / take back: see Keyboard shortcuts (also by clicking the heading in the small window)'; } }   // only the normal card shows this line
-  pmKeepBox.style.display = between ? '' : 'none';                       // only after a pomodoro has finished
+  { const added = running && s.cur.tlA > 0; /* only what you added in THIS pomodoro */ pmTlLine.style.display = running && !s.cur.brk ? '' : 'none'; if (running && !s.cur.brk) { pmTlLine.textContent = 'Time tally: ' + (s.tlApprox ? '~' : '') + pmTlLen(pmTlTally(s), s.tlApprox) + pmTlAddedTxt(s); pmTlLine.classList.toggle('pmtly', pmTlOver(s)); pmTlLine.title = 'Add / take back: see Keyboard shortcuts (also by clicking the heading in the small window)'; } }   // only the normal card shows this line
+  pmKeepBox.style.display = between && !s.lastBrk ? '' : 'none';                       // only after a pomodoro has finished
   setSw(pmKeepSw.i, pmKeep);
   pmKeepTxt.textContent = pmKeep ? 'Counting: the time since it ended is added to your total. Overtime has a penalty (set it under ⚙ Overtime rules at the very bottom of the app). Press End session & see total to stop it.' : 'Not counting: your time stopped when the pomodoro ended.';
   const pk = !!(s && s.pk), stopped = paused && !pk;   // Pause (the session keeps running) or Stop (everything frozen)
@@ -4796,7 +4833,7 @@ function pmRender() {                                  // layout: which parts ar
   pmConf.style.display = 'none'; pmBtns.style.display = '';
   pmWork.style.display = s && pmShow ? '' : 'none';
   const pl = s && s.pomos ? s.pomos : []; pmEntries.style.display = pl.length ? '' : 'none';
-  pmEntries.replaceChildren(...pmRank(pl).map(e => { const i = e.kind === 'full' ? e.worked / e.plan : 1, r = h('div', 'ev pent' + (e.kind === 'early' ? ' early' + (e.rank === 1 ? ' top' : '') : '')); r.append(h('span', null, '#' + e.rank + ' · pomodoro ' + e.n + ' · ' + clk.format(e.start) + ' – ' + clk.format(e.end)), h('b', 'pmv', fmt(Math.round(e.worked)) + ' of ' + fmt(Math.round(e.plan)) + ' · ' + pmKindTxt(e.kind))); return r; }));   // every pomodoro of this session with the time you worked in it
+  pmEntries.replaceChildren(...pmRank(pl).map(e => { const i = e.kind === 'full' ? e.worked / e.plan : 1, r = h('div', 'ev pent' + (!e.brk && e.kind === 'early' ? ' early' + (e.rank === 1 ? ' top' : '') : '')); r.append(h('span', null, (e.brk ? '☕ break · ' : '#' + e.rank + ' · pomodoro ' + e.n + ' · ') + clk.format(e.start) + ' – ' + clk.format(e.end)), h('b', 'pmv', fmt(Math.round(e.worked)) + ' of ' + fmt(Math.round(e.plan)) + ' · ' + pmKindTxt(e.kind))); return r; }));   // every pomodoro of this session with the time you worked in it
   const l = pm.last;
   pmSum.style.display = !s && l ? 'block' : 'none';
   pmSilIdle.style.display = s ? 'none' : '';
@@ -4805,6 +4842,7 @@ function pmRender() {                                  // layout: which parts ar
       : 'Session finished · ' + l.n + (l.n === 1 ? ' pomodoro' : ' pomodoros') + ' (' + l.full + ' completed, ' + l.part + ' quit early)\n' +
         'You worked ' + fmt(Math.round(l.worked)) + '\nStarted ' + clk.format(l.startAt) + ' · closed ' + clk.format(l.endAt) + ' · open ' + fmt(pmOpen(l)) + '\nSession length ' + fmt(l.span != null ? l.span : Math.round((l.endAt - l.startAt) / 1000));
     if (!l.empty && l.pomos && l.pomos.length) pmSumTxt.append('\nPomodoros:\n' + pmRank(l.pomos).map(pmEntryTxt).join('\n'));
+    if (!l.empty && l.bs > 0) pmSumTxt.append('\nBreaks: ' + (l.bc || 0) + ' · ' + fmt(Math.round(l.bs)) + ' (not counted as worked)');
     if (!l.empty && l.lost > 0) pmSumTxt.append('\nOvertime penalty: ' + fmt(l.lost) + ' of extra time was not credited (overtime is credited at ' + pmRules.r + '%).'); if (!l.empty && l.ptime > 0) pmSumTxt.append('\nPaused time: ' + fmt(l.ptime) + ' kept the session running, and ' + fmt(l.plost || 0) + ' of it was not credited (paused time is credited at ' + pmRules.p + '%).'); if (!l.empty && l.span > 0) { const g = Math.max(0, Math.round(l.span - Math.min(l.worked, l.span))); pmSumTxt.append('\nNot worked ', pmSevEl(fmt(g), g, l.span), ' of the session · focus ' + pmFocus(l.worked, l.span) + '%'); }
   }
   pmStatsRender();
@@ -4816,19 +4854,20 @@ function pmTick(n) {                                   // every tick: finish a p
   if (s && s.cur && !s.pauseAt) {
     const endAt = s.cur.start + s.cur.dur + (s.cur.shift || 0);
     if (n >= endAt) {
-      pmEndCur('full', endAt);
-      const done = s.n >= PM_MAX;
-      notify(done ? 'Pomodoro session complete' : 'Pomodoro ' + s.n + ' complete', 'Worked ' + fmt(Math.round(s.worked)) + ' so far.', { kind: 'pomo' });
+      const onPomo = !!(miniSel && miniSel.kind === 'pomo');   // noted first: a finished session leaves the small window's list
+      const wasBrk = !!s.cur.brk; pmEndCur('full', endAt);
+      const done = !wasBrk && s.n >= PM_MAX;
+      notify(wasBrk ? 'Break complete' : done ? 'Pomodoro session complete' : 'Pomodoro ' + s.n + ' complete', wasBrk ? 'Ready for the next pomodoro.' : 'Worked ' + fmt(Math.round(s.worked)) + ' so far.', { kind: 'pomo' });
       pmChime();
       if (done) pmEndSession(endAt);
-      savePm(); pmRender(); s = pm.session; noteOff('pomo'); if (!alarmRinging()) miniAlert(done ? pmSum : pmRunBox);
+      savePm(); pmRender(); s = pm.session; noteOff('pomo'); miniAlert(done ? pmSum : pmRunBox, !onPomo);
     }
   } else if (s && !s.cur && pmDay(n) !== s.day) {      // a session left open overnight is closed (counting stops at midnight)
     pmEndSession(Math.min(n, eodOf(s.endedAt || s.startAt))); savePm(); pmRender(); s = null;
   }
   const dk = pmDay(n); if (pmDayKey !== dk) { pmDayKey = dk; pmStatsRender(); }
-  pmStop.classList.toggle('calc', !!(s && !s.cur && pmKeep && !s.pauseAt));   // striped border: time is still being counted
-  pmStop.title = s && !s.cur && pmKeep && !s.pauseAt ? 'Time is still being counted. Press to stop it.' : '';
+  pmStop.classList.toggle('calc', !!(s && !s.cur && pmKeep && !s.lastBrk && !s.pauseAt));   // striped border: time is still being counted
+  pmStop.title = s && !s.cur && pmKeep && !s.lastBrk && !s.pauseAt ? 'Time is still being counted. Press to stop it.' : '';
   if (!s) return;
   const c = s.cur, paused = !!s.pauseAt; pmOtUpdate(s, n);
   const ovr = !c && s.lastKind === 'full' && s.endedAt;   // a pomodoro that ran out: a small red + timer shows how long ago
@@ -4839,11 +4878,11 @@ function pmTick(n) {                                   // every tick: finish a p
     pmTMain.textContent = clockFmt(Math.max(0, Math.ceil((c.dur - elMs) / 1000))); pmTSup.style.display = 'none'; pmTime.className = 'alt';
     pmEnd.textContent = 'Ends at ' + clk.format(c.start + c.dur + (c.shift || 0)) + (paused ? (s.pk ? ' · paused' : ' · stopped') : '');
     pmFill.style.width = Math.min(100, 100 * elMs / c.dur) + '%';
-    worked = s.worked + elMs / 1000 + pmPCredit(pmPLive(s, n)); curTxt = 'This pomodoro started ' + clk.format(c.start) + ' · running ' + fmt(Math.floor(elMs / 1000)) + '\n';
+    worked = s.worked + (c.brk ? 0 : elMs / 1000 + pmPCredit(pmPLive(s, n))); curTxt = (c.brk ? 'This break started ' : 'This pomodoro started ') + clk.format(c.start) + ' · running ' + fmt(Math.floor(elMs / 1000)) + '\n';
   } else {
-    const raw = pmRawC(s, n), gap = pmCredit(s, raw), stopped = s.lastKind === 'quit' || s.lastKind === 'discard';
+    const raw = s.lastBrk ? 0 : pmRawC(s, n), gap = s.lastBrk ? 0 : pmCredit(s, raw), stopped = s.lastKind === 'quit' || s.lastKind === 'discard';
     pmEnd.textContent = (stopped ? 'Stopped at ' : 'Ended at ') + clk.format(s.endedAt || n) + (paused ? ' · paused' : '');
-    if (pmKeep) {                                      // counting up since it ended: orange, then red and pulsing past the length you gave it
+    if (pmKeep && !s.lastBrk) {                                      // counting up since it ended: orange, then red and pulsing past the length you gave it
       const lap = Math.floor(raw), allot = Math.round((s.lastDur || 0) / 1000), over = allot > 0 && lap > allot;
       pmTMain.textContent = '-' + clockFmt(lap); pmTSup.textContent = 'lapsed + ' + clockFmt(allot); pmTSup.style.display = over ? '' : 'none';
       pmTime.className = 'alt lapc' + (over ? ' over' : '');
@@ -4935,8 +4974,7 @@ function tick() {
     let d = tS(t) - sx; if (d < 0) d += 86400;
     const since = (86400 - d) % 86400, os = nowS - since;          // when this clock time last came round, in whole seconds
     const wrapped = !fz && !isNaN(r.last) && d > r.last + 5;
-    if (t.el && !fz && since > sod && t.elOn !== kdayStr(n)) { t.el = false; delete t.ack; setSw(r.sw.i, false); if (!t.kan) save(); }   // last went off before today: switch off, whatever date the saved data carries (unless you turned it on today)
-    if (wrapped) { elAuto(r); noteOff('row', t); beep(2); notify('Time reached', (t.title ? tLabel(t) + ' · ' : '') + hl(Math.floor(t.v / 60), t.v % 60), { kind: 'row', t, id: t.kan ? t.id : null }); if (!miniStay && !alarmRinging() && !sndActive('pomo')) notifyGo({ kind: 'row', t, id: t.kan ? t.id : null }); }
+    if (wrapped) { elAuto(r); noteOff('row', t); beep(2); notify('Time reached', (t.title ? tLabel(t) + ' · ' : '') + hl(Math.floor(t.v / 60), t.v % 60), { kind: 'row', t, id: t.kan ? t.id : null }); }
     if (!t.armed) { t.armed = n; saveSlot(t); }
     if (!t.span) { t.span = Math.max(d, 1); t.dur0 = t.span; saveSlot(t); }
     else if (wrapped || d > t.span) { if (!t.dur0) t.dur0 = t.span; t.span = 86400; saveSlot(t); }
@@ -5109,217 +5147,4 @@ pmRender(); renderZone(); build(); applyMode(mode, false); place(); kanInit(); a
 (document.body || document.documentElement).appendChild(panel);
 unlockAudio(true); setInterval(tick, 250);
 setInterval(() => { if (!panel.isConnected) (document.body || document.documentElement).appendChild(panel); }, 2000);
-
-/* ---------- cloud sync: Firebase sign-in, end-to-end encrypted, merged item by item ---------- */
-;(() => {
-const FB_KEY = 'AIzaSyA93rF06TE6Co3sEKRZsw91lfBzNco77C8', FB_DB = 'https://worldwidewatchfl-default-rtdb.firebaseio.com/';
-const P = 'skyclock:', LS = localStorage, KEYS = SYNC_KEYS.filter(k => k !== 'elDay' && k !== 'uMute');   // those two stay per device
-const get = k => { try { return JSON.parse(LS.getItem(k)); } catch (e) { return null; } };
-const put = (k, v) => LS.setItem(k, JSON.stringify(v));
-const u8 = s => new TextEncoder().encode(s);
-const b64 = a => { a = new Uint8Array(a); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s); };
-const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-
-/* data: { dashboard title: { key: value } } */
-const dec = raw => { const v = JSON.parse(raw); return typeof v === 'string' && /^[[{]/.test(v) ? { $s: JSON.parse(v) } : v; };
-const enc = v => JSON.stringify(v && v.$s !== undefined ? JSON.stringify(v.$s) : v);
-const unpack = d => { const o = {}; KEYS.forEach(k => { if (typeof d[k] === 'string') try { o[k] = dec(d[k]); } catch (e) {} }); if (o.pomo && o.pomo.$s) { delete o.pomo.$s.session; delete o.pomo.$s.last; } return o; };
-const title = () => String(get(P + 'apptitle') || '').trim().slice(0, 60);
-const liveRaw = () => { const d = {}; KEYS.forEach(k => { const r = LS.getItem(P + k); if (r !== null) d[k] = r; }); return d; };
-const readLocal = () => {
-  const all = {};
-  Object.entries(get(P + 'instances') || {}).forEach(([t, e]) => { try { all[t] = unpack(JSON.parse(new TextDecoder().decode(un64(e.code.slice(5)))).d); } catch (er) {} });
-  all[title()] = unpack(liveRaw());
-  return all;
-};
-const writeLocal = (m, was) => {
-  const inst = get(P + 'instances') || {}, cur = title();
-  Object.keys(inst).forEach(t => { if (!(t in m)) delete inst[t]; });
-  Object.entries(m).forEach(([t, o]) => {
-    if (same(o, was[t])) return;
-    const d = {}; try { const m0 = JSON.parse(new TextDecoder().decode(un64(inst[t].code.slice(5)))).d.uMute; if (m0) d.uMute = m0; } catch (e) {}
-    Object.keys(o).forEach(k => { d[k] = enc(o[k]); });
-    if (t === cur) {
-      if (o.pomo && o.pomo.$s) { let old = {}; try { old = dec(LS.getItem(P + 'pomo')).$s; } catch (e) {} d.pomo = enc({ $s: { ...o.pomo.$s, session: old.session || null, last: old.last || null } }); }
-      KEYS.forEach(k => { if (k in d) LS.setItem(P + k, d[k]); else LS.removeItem(P + k); });
-    }
-    if (t) inst[t] = { code: 'WWW1:' + b64(u8(JSON.stringify({ v: 1, t: Date.now(), d }))), t: Date.now() };
-  });
-  put(P + 'instances', inst);
-};
-
-/* three-way merge: base = what both sides last agreed on */
-const norm = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x);
-const same = (a, b) => norm(a) === norm(b);
-const noSide = all => Object.fromEntries(Object.entries(all || {}).map(([t, d]) => [t, d && d.kanban && d.kanban.$s ? { ...d, kanban: { $s: { ...d.kanban.$s, side: 0 } } } : d]));   // the data without which side each device is looking at
-const core = v => JSON.stringify(v, (k, x) => /^(el|elOn|elOff|ack|armed|span|dur0)$/.test(k) ? undefined : x);   // automatic fields do not count as an edit
-const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
-const idOf = x => x && x.id !== undefined ? 'i' + x.id : x && x.v !== undefined ? norm([x.v, x.title]) : norm(x);
-const index = a => { const n = {}, m = new Map(); (Array.isArray(a) ? a : []).forEach(x => { const k = idOf(x); n[k] = (n[k] || 0) + 1; m.set(k + '#' + n[k], x); }); return m; };
-const merge = (b, l, r, sum) => {
-  if (same(l, r)) return l;
-  if (same(b, l)) return r;
-  if (same(b, r)) return l;
-  if (l === undefined) return b !== undefined && core(r) === core(b) ? undefined : r;   // deleted here: stays deleted unless it was edited there
-  if (r === undefined) return b !== undefined && core(l) === core(b) ? undefined : l;
-  if (Array.isArray(l) && Array.isArray(r)) { const B = index(b), L = index(l), R = index(r); return [...new Set([...L.keys(), ...R.keys()])].map(k => merge(B.get(k), L.get(k), R.get(k), sum)).filter(x => x !== undefined); }
-  if (isObj(l) && isObj(r)) { const o = {}; new Set([...Object.keys(l), ...Object.keys(r)]).forEach(k => { const v = merge(isObj(b) ? b[k] : undefined, l[k], r[k], sum || (k === 'days' && isObj(l[k]) && Object.keys(l[k]).some(x => /^\d{4}-/.test(x)))); if (v !== undefined) o[k] = v; }); return o; }
-  if (sum && typeof l === 'number' && typeof r === 'number') return b === undefined ? Math.max(l, r) : l + r - b;   // pomodoro counts add up
-  return b === undefined ? r : l;   // same field changed twice: first sync takes the cloud, later the device syncing now
-};
-
-/* account and network */
-let ses = get('wwsync:s'), tok = '', exp = 0, running = false;
-const call = async (url, opt) => { const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, ...opt }), j = await res.json(); if (!res.ok) throw new Error((j.error && (j.error.message || j.error)) || res.status); return j; };
-const derive = async (pass, email) => {   // Google gets one half, the other half (the encryption key) never leaves the device
-  const k = await crypto.subtle.importKey('raw', u8(pass), 'PBKDF2', false, ['deriveBits']);
-  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: u8('wwwatch|' + email), iterations: 600000 }, k, 512));
-  return { auth: b64(bits.slice(0, 32)), key: b64(bits.slice(32)) };
-};
-const signIn = async (email, pass, create) => {
-  email = email.trim().toLowerCase();
-  if (create && pass.length < 12) throw new Error('Use at least 12 characters.');
-  const d = await derive(pass, email);
-  const j = await call('https://identitytoolkit.googleapis.com/v1/accounts:' + (create ? 'signUp' : 'signInWithPassword') + '?key=' + FB_KEY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: d.auth, returnSecureToken: true }) });
-  LS.removeItem('wwsync:base');
-  ses = { uid: j.localId, rt: j.refreshToken, key: d.key, email }; put('wwsync:s', ses); tok = j.idToken; exp = Date.now() + 3000000;
-};
-const token = async () => {
-  if (Date.now() < exp) return tok;
-  const j = await call('https://securetoken.googleapis.com/v1/token?key=' + FB_KEY, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: ses.rt }) });
-  ses.rt = j.refresh_token; put('wwsync:s', ses); exp = Date.now() + 3000000; return (tok = j.id_token);
-};
-const aes = () => crypto.subtle.importKey('raw', un64(ses.key), 'AES-GCM', false, ['encrypt', 'decrypt']);
-const busy = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
-  return !document.hidden && (!!document.fullscreenElement || (document.hasFocus() && a && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/checkbox|radio|button|range/.test(a.type))))) || !!(window.__wwRinging && window.__wwRinging()) || !!shell.querySelector('.kmod') || shell.classList.contains('fson'); };   // never reload over an open card, the archive or full screen
-
-/* where you were, for the rare case that the page does have to reload */
-const mark = get('wwsync:y'), keepPlace = s => put('wwsync:y', { y: wrap.scrollTop, t: Date.now(), s });
-let bySync = false;
-
-/* what changed on another device is drawn where it is, without reloading the page, so you stay where you were */
-const LIVE = {   // saved entry -> read it again and redraw just that part (settings first, then the lists)
-  fx: () => { fxRead(); fxRemote.forEach(f => f()); },
-  mode: () => applyMode(GM_getValue('mode', 'sky') === 'grain' ? 'grain' : 'sky', false),
-  zone: () => { const z = JSON.parse(GM_getValue('zone', 'null')) || {}; setZone(z.id || '', !!z.on, false); },
-  wake: () => { const v = +GM_getValue('wake', -1); setWake(v >= 0 && v < 1440 ? v : null, false); },
-  wakeEnd: () => LIVE.wake(),
-  autoReset: () => { autoReset = GM_getValue('autoReset', true) !== false; autoCb.checked = autoReset; tick(); },
-  alEl: () => { alEl = GM_getValue('alEl', true) !== false; setSw(alElSw.i, alEl); tick(); },
-  pmKeep: () => { pmKeep = GM_getValue('pmKeep', true) !== false; setSw(pmKeepSw.i, pmKeep); pmRender(); pmTick(Date.now()); },
-  pmShow: () => { pmShow = GM_getValue('pmShow', true) !== false; setSw(pmShowSw.i, pmShow); pmRender(); pmTick(Date.now()); },
-  pmLen: () => { const len = +GM_getValue('pmLen', 25) || 25; pmH.value = len >= 60 ? String(Math.floor(len / 60)) : ''; pmMin.value = String(len % 60); },
-  pmOtRules: () => { pmRulesRead(); slGoal = pmRules.s; pmRuleShow(); pmPsApply(); slDurShow(); pmTick(Date.now()); },
-  sndCfg: () => { sndCfgRead(); sndUiSync(); },
-  sleep: () => { sleepRead(); slBed.value = tmStr(slp.b); slWake.value = tmStr(slp.w); fxTick(Date.now(), true); bedSync(); slDurShow(); },
-  alarm: () => { alarm = loadAlarm(); alarmTick(Date.now()); },
-  pomo: () => { const mineNow = pm.session, last = pm.last; pomoRead(); pm.session = mineNow; pm.last = last; savePm(); pmDayKey = ''; pmRender(); pmTick(Date.now()); },   // the session running here stays
-  times: () => { tracked = load(); build(); },
-  kanban: () => { const side = kan.side; kanRead(); kan.side = side; kanRender(); build(); },   // you stay on the side you are looking at
-};
-const holdPlace = () => {   // remember where you are: every scrolled box, and the card or countdown at the top of the screen (so something added above it does not push it away)
-  const moved = [document.scrollingElement, wrap, ...shell.querySelectorAll('*')].filter(e => e && (e.scrollTop || e.scrollLeft)).map(e => [e, e.scrollTop, e.scrollLeft]);
-  const items = () => kan.side === 'kanban' ? [...wrap.querySelectorAll('.kcard[data-kid]')].map(e => ['k' + e.dataset.kid, e]) : rows.filter(r => r.row && r.t).map(r => ['t' + (r.t.id || r.t.v + '|' + (r.t.title || '')), r.row]);
-  const at = e => { let y = 0; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };   // where it is laid out (a card still gliding into place does not count)
-  const spot = e => at(e) - at(wrap) - wrap.scrollTop;
-  let anchor = null;
-  if (wrap.scrollTop > 0) {   // the one starting near the top of the screen; failing that, the one you are part-way through
-    const vis = items().filter(([, e]) => e.offsetHeight && spot(e) + e.offsetHeight > 40 && spot(e) < wrap.clientHeight), hit = vis.find(([, e]) => spot(e) >= -8 && spot(e) < wrap.clientHeight / 2) || vis[0];
-    if (hit) anchor = [hit[0], spot(hit[1])];
-  }
-  return () => {
-    const back = () => {
-      moved.forEach(([e, y, x]) => { if (e.isConnected) { e.scrollTop = y; e.scrollLeft = x; } });
-      if (anchor) { const hit = items().find(([k]) => k === anchor[0]); if (hit) { const d = spot(hit[1]) - anchor[1]; if (Math.abs(d) >= 1) wrap.scrollTop += d; } }
-    };
-    let touched = false; const stop = () => { touched = true; }; ['wheel', 'pointerdown', 'touchstart', 'keydown'].forEach(ev => wrap.addEventListener(ev, stop, { once: true, passive: true }));
-    back(); [60, 350].forEach(ms => setTimeout(() => { if (!touched) back(); }, ms));   // and once more as the layout settles, unless you have started scrolling
-  };
-};
-const applyLive = keys => {   // false: something here cannot be redrawn in place
-  if (keys.some(k => !LIVE[k])) return false;
-  try { const back = holdPlace(); Object.keys(LIVE).forEach(k => { if (keys.includes(k)) LIVE[k](); }); if (miniOn) { miniRender(); miniTick(); } back(); return true; }
-  catch (e) { console.warn('live update', e); return false; }
-};
-const seen = keys => { if (typeof WW_SEEN !== 'undefined') keys.forEach(k => { WW_SEEN[k] = LS.getItem(P + k); }); };   // what this tab has now taken in
-window.__wwLive = keys => { if (!keys.length || keys.some(k => !LIVE[k])) return 'reload'; if (busy()) return 'wait'; seen(keys); return applyLive(keys) ? 'done' : 'reload'; };   // changes saved by another tab of this app are drawn the same way
-
-const sync = async () => {
-  if (!ses || running) return;
-  if (window.__wwSync) return say('Close and reopen to finish syncing.');
-  running = true; say('Syncing…');
-  try {
-    const url = FB_DB.replace(/\/$/, '') + '/users/' + ses.uid, auth = '.json?auth=' + await token();
-    let saved = get('wwsync:base'), rev = (await call(url + '/rev' + auth)) || 0, base = saved && saved.data, remote = base;
-    if (!saved || rev !== saved.rev) {
-      if (saved && rev < saved.rev) base = undefined;   // cloud was reset: never treat that as deletions
-      if (rev) { const c = await call(url + auth); rev = c.rev; remote = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un64(c.iv) }, await aes(), un64(c.ct)))); }
-      else { base = undefined; remote = {}; }
-    }
-    const local = readLocal(), cur = title();
-    if (cur && local[''] === undefined && remote[''] !== undefined) local[''] = remote[''];   // leave an unnamed dashboard alone online, or two devices reload forever
-    const merged = merge(base, local, remote), here = noSide(merged)[cur], mineNow = noSide(local)[cur] || {};
-    const keys = here === undefined ? [] : KEYS.filter(k => !same(here[k], mineNow[k]));   // what another device changed here
-    { const a = merged[cur] && merged[cur].kanban, b = (local[cur] || {}).kanban; if (a && a.$s && b && b.$s) a.$s.side = b.$s.side; }   // which side you are looking at belongs to this device
-    if (keys.length) {
-      if (busy()) return say('New changes are waiting until you finish.');
-      if (!LS.getItem('wwsync:backup')) put('wwsync:backup', local);
-    }
-    if (!same(noSide(merged), noSide(local))) writeLocal(merged, local);
-    if (keys.length) {
-      seen(KEYS);
-      if (!applyLive(keys.includes('apptitle') ? ['apptitle'] : keys)) {   // only a renamed copy of the app still needs a fresh start
-        window.__wwSync = true; bySync = true;
-        if (miniOn) { const m = miniSel || {}, ml = mnBody.querySelector('.mnlist'); put('wwsync:mini', { t: Date.now(), list: ml ? { cid: ml.dataset.cid, y: ml.scrollTop } : null, y: miniScroll, view: miniView, coll: miniColl, sel: { kind: m.kind, id: m.id, v: m.v, title: m.title } }); miniExit(); }   // remembered for after the reload; left first so the desktop window is back to its full size
-        keepPlace(true); put('wwsync:base', { rev, data: merged });
-        if (window.skyclock && window.skyclock.reload) window.skyclock.reload(); else location.reload();
-        setTimeout(() => say('Close and reopen to finish syncing.'), 5000); return;
-      }
-    }
-    if (!rev || !same(noSide(merged), noSide(remote))) {   // switching sides alone is never uploaded
-      const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(), u8(JSON.stringify(merged)));
-      await call(url + auth, { method: 'PUT', body: JSON.stringify({ rev: rev + 1, iv: b64(iv), ct: b64(ct) }) });   // the database refuses this if another device got there first
-      rev++;
-    }
-    put('wwsync:base', { rev, data: merged });
-    say('Synced ' + new Date().toLocaleTimeString());
-  } catch (e) { say('Not synced, will retry: ' + (e.message || e.name)); }
-  finally { running = false; }
-};
-
-/* panel */
-const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' });
-host.style.cssText = 'display:block;flex:none;align-self:flex-start;width:auto;max-width:none;margin:auto 0 -10px -10px';   // last item on the page, bottom left corner
-root.innerHTML = '<style>*{font:14px system-ui,sans-serif}button,input{padding:7px 10px;border-radius:8px;border:1px solid #666;background:#222;color:#eee}form{display:none;flex-direction:column;gap:6px;width:240px;margin-bottom:6px;padding:12px;border-radius:12px;background:#181818;color:#eee}</style><form><input type="email" placeholder="Email" autocomplete="username"><input type="password" placeholder="Password" autocomplete="current-password"><button>Sign in</button><button type="button">Create account</button><button type="button">Sign out</button><span></span></form><button type="button">☁ Sync</button>';
-const form = root.querySelector('form'), [email, pass] = form.querySelectorAll('input'), [inBtn, newBtn, outBtn] = form.querySelectorAll('button'), msg = form.querySelector('span');
-const say = t => { msg.textContent = t; };
-const show = () => { email.hidden = pass.hidden = inBtn.hidden = newBtn.hidden = !!ses; outBtn.hidden = !ses; if (ses) say('Signed in as ' + ses.email); };
-const go = async create => { if (FB_KEY.startsWith('PASTE')) return say('Add your Firebase key and URL in the file first.'); say('Working…'); try { await signIn(email.value, pass.value, create); pass.value = ''; show(); await sync(); } catch (e) { say(e.message); } };
-form.onsubmit = e => { e.preventDefault(); go(false); };
-newBtn.onclick = () => go(true);
-const up = () => requestAnimationFrame(() => wrap.scrollTo({ top: wrap.scrollHeight, behavior: 'smooth' }));   // push the page up so the whole panel shows
-const sure = document.createElement('div'); sure.hidden = true;
-sure.innerHTML = '<p>Sign out on this device? Syncing will stop, and you will need your email and password to sign back in. Your data stays here.</p><button type="button">Stay signed in</button> <button type="button">Yes, sign out</button>';
-outBtn.after(sure);
-const [noBtn, yesBtn] = sure.querySelectorAll('button');
-const ask = on => { sure.hidden = !on; outBtn.hidden = on || !ses; up(); };
-outBtn.onclick = () => ask(true);
-noBtn.onclick = () => ask(false);
-yesBtn.onclick = () => { sure.hidden = true; ses = null; exp = 0; ['s', 'base', 'backup'].forEach(k => LS.removeItem('wwsync:' + k)); show(); say('Signed out. Data stays on this device.'); up(); };
-root.lastChild.onclick = () => { form.style.display = form.style.display === 'flex' ? 'none' : 'flex'; ask(false); sync(); };
-host.addEventListener('keydown', e => e.stopPropagation());
-wrap.appendChild(host); show();
-if (mark && mark.y > 0 && Date.now() - mark.t < 20000) {   // after a reload, go back to where you were
-  let moved = false; ['wheel', 'pointerdown', 'touchstart', 'keydown'].forEach(ev => wrap.addEventListener(ev, () => { moved = true; }, { once: true, passive: true }));
-  [0, 100, 300, 700, 1500].forEach(ms => setTimeout(() => { if (!moved) wrap.scrollTop = mark.y; }, ms));
-}
-const wasMini = get('wwsync:mini'); LS.removeItem('wwsync:mini');
-if (wasMini && Date.now() - wasMini.t < 20000) {   // mini mode was open when a sync reloaded the page: open it again on the same card
-  miniSel = wasMini.sel.kind ? wasMini.sel : null; miniView = wasMini.view; Object.assign(miniColl, wasMini.coll); miniListAt = wasMini.list;
-  miniEnter(); miniScroll = wasMini.y;
-}
-addEventListener('pagehide', () => keepPlace(bySync));
-setInterval(sync, 15000); setTimeout(sync, 2000);
-addEventListener('online', sync); document.addEventListener('visibilitychange', sync);
-})();
 })();
