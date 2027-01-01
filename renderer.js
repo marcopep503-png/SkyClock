@@ -3365,8 +3365,8 @@ mnBack.onclick = e => { e.stopPropagation(); miniReturn(); }; mnBack.onkeydown =
 mnPk.onclick = e => { e.stopPropagation(); miniGo(-1); }; mnPkB.onclick = e => { e.stopPropagation(); miniGo(1); };   // clicking a banner moves to that timer
 shell.append(mini);
 const miniList = () => [...rows.map(r => ({ kind: 'row', r })), ...(alarm ? [{ kind: 'alarm' }] : []), ...(pm.session ? [{ kind: 'pomo' }] : [])];   // everything the small window can show: the Time until rows, then the alarm, then the pomodoro
-const miniIdx = () => { if (!miniSel) return -1; const L = miniList(); if (miniSel.kind && miniSel.kind !== 'row') return L.findIndex(e => e.kind === miniSel.kind); return L.findIndex(e => e.kind === 'row' && (e.r.t === miniSel.t || (miniSel.id && e.r.t.kan && e.r.t.id === miniSel.id))); };
-const miniSet = t => { miniSel = { kind: 'row', t, id: t.kan ? t.id : null }; };
+const miniIdx = () => { if (!miniSel) return -1; const L = miniList(); if (miniSel.kind && miniSel.kind !== 'row') return L.findIndex(e => e.kind === miniSel.kind); const i = L.findIndex(e => e.kind === 'row' && (e.r.t === miniSel.t || (miniSel.id && e.r.t.kan && e.r.t.id === miniSel.id))); if (i >= 0 || miniSel.id) return i; return L.findIndex(e => e.kind === 'row' && !e.r.t.kan && e.r.t.v === miniSel.v && (e.r.t.title || '') === miniSel.title); };   // a sync brings the list back as new objects: the same timer is found by its time and title
+const miniSet = t => { miniSel = { kind: 'row', t, id: t.kan ? t.id : null, v: t.v, title: t.title || '' }; };
 const miniSetEntry = en => { if (en.kind === 'row') miniSet(en.r.t); else miniSel = { kind: en.kind }; };
 const miniLine = (en, a) => {
   if (en.kind === 'alarm') return a + ' ⏰ Alarm · ' + (alLap.style.display !== 'none' ? alLapMain.textContent : alTime.textContent);
@@ -3409,7 +3409,7 @@ function miniRender() {
   const L = miniList(), n = L.length;
   let i = miniIdx();
   if (i < 0 && n) { i = Math.min(miniIdxLast, n - 1); miniSetEntry(L[i]); }   // the chosen timer was removed or finished: land on its neighbour
-  if (i >= 0) miniIdxLast = i;
+  if (i >= 0) { miniIdxLast = i; miniSetEntry(L[i]); }
   const en = L[i], r = en && en.kind === 'row' ? en.r : null;
   miniRefs = { en, r, prev: n > 1 ? L[(i - 1 + n) % n] : null, next: n > 1 ? L[(i + 1) % n] : null, t: null, c: null, a: null, ip: null, items: [] };
   if (!en) { mnBody.replaceChildren(h('p', 'mnnote', 'No timers yet. Click here to go back, then add a time under Time until.')); return; }
@@ -5262,7 +5262,9 @@ const sync = async () => {
     if (keys.length) {
       seen(KEYS);
       if (!applyLive(keys.includes('apptitle') ? ['apptitle'] : keys)) {   // only a renamed copy of the app still needs a fresh start
-        window.__wwSync = true; bySync = true; keepPlace(true); put('wwsync:base', { rev, data: merged });
+        window.__wwSync = true; bySync = true;
+        if (miniOn) { const m = miniSel || {}; put('wwsync:mini', { t: Date.now(), y: miniScroll, view: miniView, coll: miniColl, sel: { kind: m.kind, id: m.id, v: m.v, title: m.title } }); miniExit(); }   // remembered for after the reload; left first so the desktop window is back to its full size
+        keepPlace(true); put('wwsync:base', { rev, data: merged });
         if (window.skyclock && window.skyclock.reload) window.skyclock.reload(); else location.reload();
         setTimeout(() => say('Close and reopen to finish syncing.'), 5000); return;
       }
@@ -5303,6 +5305,11 @@ wrap.appendChild(host); show();
 if (mark && mark.y > 0 && Date.now() - mark.t < 20000) {   // after a reload, go back to where you were
   let moved = false; ['wheel', 'pointerdown', 'touchstart', 'keydown'].forEach(ev => wrap.addEventListener(ev, () => { moved = true; }, { once: true, passive: true }));
   [0, 100, 300, 700, 1500].forEach(ms => setTimeout(() => { if (!moved) wrap.scrollTop = mark.y; }, ms));
+}
+const wasMini = get('wwsync:mini'); LS.removeItem('wwsync:mini');
+if (wasMini && Date.now() - wasMini.t < 20000) {   // mini mode was open when a sync reloaded the page: open it again on the same card
+  miniSel = wasMini.sel.kind ? wasMini.sel : null; miniView = wasMini.view; Object.assign(miniColl, wasMini.coll);
+  miniEnter(); miniScroll = wasMini.y;
 }
 addEventListener('pagehide', () => keepPlace(bySync));
 setInterval(sync, 15000); setTimeout(sync, 2000);
