@@ -1,6 +1,6 @@
 # Hop On Sky Clock!
 
-Sky clock is an analogue utility stationed inside of your device, condensing the noise of life into a single glance at your screen.  The bigness of daily life is simulated into the smallness of your personal device, to make sure your momentum can always be grounded at the core of whatever you pursue.  From Pomodoro, alarms, kanbans, checklists, day spans, blue light hours, moon cycles, and countdowns, your life is now running on your personally curated algorithm of events and activities without getting lost in the digital world.
+Sky clock is an analog utility stationed inside of your device, condensing the noise of life into a single glance at your screen.  The bigness of daily life is simulated into the smallness of your personal device, to make sure your momentum can always be grounded at the core of whatever you pursue.  From Pomodoro, alarms, kanbans, checklists, day spans, blue light hours, moon cycles, and countdowns, your life is now running on your personally curated algorithm of events and activities without getting lost in the digital world.
 
 # Sky Clock for Windows
 
