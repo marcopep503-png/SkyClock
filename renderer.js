@@ -3514,7 +3514,7 @@ function miniTick() {
       const cls = pmTime.className;
       const otTxt = pmOt.style.display === 'none' ? '' : pmOt.textContent, post = !s.cur && !!otTxt;   // post: the countdown has finished and the penalty system has begun
       const note = pmWorkedNote(s), headTxt = pmTlText(pmHeadTxt.textContent.endsWith(note) ? pmHeadTxt.textContent.slice(0, pmHeadTxt.textContent.length - note.length) : pmHeadTxt.textContent, s) + pmTlAddedTxt(s);   // the small window also says how much was added, only while the pomodoro is still running   // the small window keeps its short heading (the full window shows the worked-so-far note)
-      const ovrOn = pmHeadSup.style.display !== 'none', stopTxt = pmKeep && !s.cur && !s.lastBrk && s.lastDur && s.endedAt ? (() => { const rw = pmRawC(s, Date.now()), cp = pmCap(s); return rw >= cp ? 'Counting stopped' : 'Stops: ' + clockFmt(Math.ceil(cp - rw)); })() : ''; x.head.textContent = stopTxt ? headTxt.replace(/ · [^·]*$/, '') + ' · ' + stopTxt : headTxt + (ovrOn ? ' ' + pmHeadSup.textContent : '');  mnPsSet(x.endEl, pmEnd.textContent + (post ? ' ⚠' : ''));   // all the small window shows of the penalty system is the caution symbol (the full text is its tooltip), so it never changes size
+      const ovrOn = pmHeadSup.style.display !== 'none', stopTxt = pmKeep && !s.cur && !s.lastBrk && s.lastDur && s.endedAt ? (() => { const rw = pmRawC(s, Date.now()), cp = pmCap(s); return rw >= cp ? 'Counting stopped' : 'Stops: ' + clockFmt(Math.ceil(cp - rw)); })() : ''; x.head.textContent = stopTxt ? (s.tlDn ? headTxt : headTxt.replace(/ · [^·]*$/, '')) + ' · ' + stopTxt : headTxt + (ovrOn ? ' ' + pmHeadSup.textContent : ''); pmUl(x.head, s); x.head.style.whiteSpace = stopTxt && s.tlDn ? 'normal' : '';  mnPsSet(x.endEl, pmEnd.textContent + (post ? ' ⚠' : ''));   // all the small window shows of the penalty system is the caution symbol (the full text is its tooltip), so it never changes size
       x.head.classList.toggle('pmtly', pmTlOver(s));
       x.cdM.textContent = pmTMain.textContent; x.cdM.classList.toggle('mnps', pmTMain.textContent === 'Stopped'); const supOn = pmTSup.style.display !== 'none'; x.cdS.textContent = supOn ? pmTSup.textContent : '\u00a0'; x.cdS.style.display = ''; x.cdS.style.visibility = supOn ? '' : 'hidden';   // the small line under the countdown keeps its place even when empty, so the pomodoro card never changes height
       x.cd.className = 'mncd' + (cls.includes('lapc') ? ' lap' + (cls.includes('over') ? ' over' : '') : cls.includes('ring') ? ' ring' : '');
@@ -3552,18 +3552,9 @@ function miniEnter(t) {   // t: a Time until timer, or 'alarm' / 'pomo'
   requestAnimationFrame(() => { miniFit(true); setTimeout(() => miniFit(true), 200); });   // sized once now, and once more after fonts and layout have settled
 }
 let miniAlertSeq = 0;
-function miniAlert(target, canStay) {   // an alarm or pomodoro just finished: leave the small window if it is open, then scroll the full window to it if it is not already in view
-  if (miniOn && miniStay && canStay) { miniRender(); miniTick(); return; }   // "Stay put" is on and the small window was showing something else: stay on it
-  const seq = ++miniAlertSeq;
-  if (miniOn) miniExit(false);
-  const go = () => {
-    if (seq !== miniAlertSeq) return;
-    try {
-      const wr = wrap.getBoundingClientRect(), tr = target.getBoundingClientRect();
-      if (tr.height && (tr.top < wr.top || tr.bottom > wr.bottom)) target.scrollIntoView({ block: 'center', behavior: 'auto' });
-    } catch (e) {}
-  };
-  go(); setTimeout(go, 150); setTimeout(go, 500);   // again once the window has grown back to full size
+function miniAlert(target) {   // an alarm or pomodoro just finished: the small window jumps to it; the normal window is never moved
+  const kind = target === alBox ? 'alarm' : 'pomo';
+  if (miniOn && (kind === 'alarm' || pm.session)) notifyGo({ kind });
 }
 function miniJump() {   // clicking the mini card: back to the normal window, scrolled to whatever the card was showing (and highlighted)
   const en = miniList()[miniIdx()], kanView = !!(en && en.kind === 'row' && en.r.t.kan && miniView === 'card'), t = en && en.kind === 'row' ? en.r.t : null;
@@ -3788,8 +3779,8 @@ function alarmTick(n) {
       alNextC.sig = sig; alNextC.nx = cand.sort((a, b) => a.at - b.at);
     }
     const n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);   // when this alarm began
-    const twinDue = q => q.t.twin && n >= n0 + ((tS(q.t) - s0 + 86400) % 86400 || 86400) * 1000;   // a checklist item due at the very same time as its card leaves the list once the clock reaches that time (overdue card or not): the card's own row says it already
-    const nx = alNextC.nx.filter(q => !twinDue(q)).slice(0, 3);
+    const isItem = q => q.t.kan && String(q.t.id).includes(':'), cardAt = new Set(alNextC.nx.filter(q => q.t.kan && !isItem(q)).map(q => q.t.id + ' ' + q.t.v));
+    const nx = alNextC.nx.filter(q => !(isItem(q) && cardAt.has(String(q.t.id).split(':')[0] + ' ' + q.t.v))).slice(0, 3);   // a checklist item due at the same TIME as its card is left out, whatever the dates
     if (fin && alNextC.fk !== alarm.end + '|' + alSrc.length) {   // the figures as they stood when the alarm began (its end was fixed then), kept to sit beside the live ones after the alarm ends
       alNextC.fk = alarm.end + '|' + alSrc.length; alNextC.fz = new Map(); const Rs = Math.round(alarm.end / 1000) * 1000, n0 = Math.floor((alarm.end - alarm.dur) / 1000) * 1000, s0 = sodOf(n0);
       alSrc.forEach(t => { if (!t || !isFinite(t.v)) return; let dn = tS(t) - s0; if (dn <= 0) dn += 86400; const at0 = n0 + dn * 1000; if (at0 > Rs) alNextC.fz.set(t, { at: at0, d: Math.round((at0 - Rs) / 1000) }); });
@@ -4090,12 +4081,21 @@ const pmTlTally = s => (s && s.cur ? (s.tlT != null ? s.tlT : s.cur.dur) : 0);  
 const pmTlOver = s => pmRules.d > 0 && !!s && !!s.cur && pmTlTally(s) >= pmRules.d * 6e4;   // the tally has reached the self-set deadline
 const pmTlAddedTxt = s => s && s.cur && s.cur.tlA > 0 ? ' (' + pmLen(s.cur.tlA) + ' added' + (s.cur.tlPen ? ' \u26a0' : '') + ')' : '';   // the warning sign: part of that was credited at the overtime rate
 const pmTlOk = s => (s.full || 0) >= 1 || (s.part || 0) >= 1 || !!s.carried;   // time can only be added once the session's first pomodoro has been completed
+// once the session's time tally has been taken from, the length beside "Pomodoro # of #" is underlined, until time is added back or the next timer starts
+function pmUl(el, s) {
+  if (!s || !s.tlDn) return;
+  const t = el.lastChild; if (!t || t.nodeType !== 3) return;
+  const m = /( of \d+\D*?\u00b7 )(~?\d.*?)(?= \(| \u00b7| \+|$)/.exec(t.data); if (!m) return;
+  const a = m.index + m[1].length, b = a + m[2].length, box = document.createElement('span'), u = document.createElement('span');
+  u.className = 'pmtldn'; u.textContent = t.data.slice(a, b); u.style.cssText = 'text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px';
+  box.append(t.data.slice(0, a), u, t.data.slice(b)); t.replaceWith(box);
+}
 function pmTlChange(sign) {   // adds the running pomodoro's allotted time to its tally once (sign > 0), or takes that back (sign < 0); the buttons and the shortcuts both come here
   const s = pm.session; if (!s || !s.cur || s.cur.brk) return false; const d = s.cur.dur, on = s.cur.tlA > 0; let ch = false, fl = d;
   if (sign > 0 && !on && pmTlOk(s)) { const base = pmTlTally(s); s.cur.tlAp = s.tlApprox ? 1 : 0; s.tlApprox = !!s.tlAct; const dl = pmRules.d * 6e4; let credit = d; s.cur.tlPen = 0;
     if (dl > 0) { const full = Math.min(d, Math.max(0, dl - base)); credit = Math.max(1, Math.round(full + (d - full) * pmRules.r / 100)); if (d - full > 0) s.cur.tlPen = 1; }   // up to the deadline an add counts in full; whatever goes past it is credited at the overtime rate
     if (s.cur.tlCut) { s.n++; delete s.cur.tlCut; } s.cur.tlA = credit; s.tlAdd = pmTlAdded(s) + credit; s.tlT = base + credit; fl = credit; ch = true; } else if (sign < 0 && on) { s.tlT = Math.max(0, pmTlTally(s) - s.cur.tlA); s.tlAdd = Math.max(0, pmTlAdded(s) - s.cur.tlA); if (s.cur.tlAp) s.tlApprox = true; fl = s.cur.tlA; delete s.cur.tlA; delete s.cur.tlAp; delete s.cur.tlPen; delete s.cur.tlAuto; if (s.n > 0) { s.n--; s.cur.tlCut = 1; } ch = true; }   // the tally belongs to the session; only what was added in this pomodoro can be taken back
-  if (!ch) return false; savePm();
+  if (!ch) return false; if (sign < 0) s.tlDn = 1; else delete s.tlDn; savePm();
   try { pmRender(); pmTick(Date.now()); } catch (e) {}   // (this may rebuild the full-screen / small-window layout, so the note is played after it)
   for (let i = pmTlHooks.length - 1; i >= 0; i--) { const k = pmTlHooks[i]; if (!k.head.isConnected) { pmTlHooks.splice(i, 1); continue; } try { k.float(sign, fl); k.tick(); } catch (e) {} }
   return true;
@@ -4181,7 +4181,7 @@ function pmEndCur(kind, endMs) {
     (s.pomos = s.pomos || []).push({ n: s.n, kind, brk: 1, start: c.start, end: endMs, worked: secs, plan });
     return;
   }
-  let tlKept = false;
+  let tlKept = false; const tlWas = s.tlT;
   if (c.tlA > 0) {   // time was added to the tally during this pomodoro
     const base = pmTlTally(s), slip = kind === 'discard' || (kind !== 'full' && secs < PM_SLIP);
     tlKept = !slip;   /* a green check mark by the heading: time was added to the tally and kept */
@@ -4189,6 +4189,7 @@ function pmEndCur(kind, endMs) {
     else if (kind === 'early' || (kind === 'quit' && c.tlAuto)) { s.tlApprox = true; const keep = Math.round(c.tlA * Math.min(1, done / plan)); s.tlT = Math.max(0, base - c.tlA + keep); s.tlAdd = Math.max(0, pmTlAdded(s) - c.tlA + keep); }   // done early: only the part of the added time you actually worked is kept
   }
   if ((kind === 'early' || (kind === 'quit' && (c.tlAuto || (s.n === 1 && !s.carried && !c.tlCut)))) && secs >= PM_SLIP) { s.tlApprox = true; if (s.n === 1 && !s.carried && !c.tlCut && s.tlT === c.dur) { s.tlT = done * 1000; s.tlAct = 1; } }   /* finished early (not a slip): the tally from here on is marked with a ~, and the first pomodoro counts as the time actually worked (12m 38s of 25m), so adding the next 25 minutes gives about 37 minutes, not 50 */
+  if (s.tlT < tlWas) s.tlDn = 1;
   if (s.pk && s.pauseAt) { pmPSettle(s, endMs); s.pk = 0; s.pauseAt = endMs; }   // ended during a keep-running pause: credit the pause so far; from here on it is an ordinary pause
   s.cur = null; s.lastBrk = false; s.lastTl = tlKept; s.lastKind = kind; s.endedAt = endMs; s.lastDur = c.dur; s.extra = 0; s.ot1 = 0; s.ot2 = 0; s.mark = pmKeep && !s.pauseAt ? endMs : null;
   if (kind === 'discard' || (kind !== 'full' && secs < PM_SLIP)) {                 // a slip or a discard: not recorded and it does not use up one of the 7
@@ -4241,7 +4242,7 @@ function pmStart(minutes, isBreak = false) {
   if (s.pauseAt) { s.pausedTotal = (s.pausedTotal || 0) + (now - s.pauseAt); s.pauseAt = null; s.pk = 0; }   // starting the next one ends a pause
   s.worked += pmSettle(s, now); s.extra = 0; s.mark = null; s.endedAt = null; s.lastBrk = false;   // (a finishing sound keeps playing until Silence)
   const autoTl = !isBreak && s.tlT != null;   // a carried tally, or an earlier pomodoro, is there to add to
-  pm.last = null; if (!isBreak) s.n++; s.cur = { start: now, dur: ms, day: pmDay(now), shift: 0, brk: isBreak === true }; if (!isBreak && s.tlT == null) s.tlT = ms;   // the first pomodoro sets the tally
+  delete s.tlDn; pm.last = null; if (!isBreak) s.n++; s.cur = { start: now, dur: ms, day: pmDay(now), shift: 0, brk: isBreak === true }; if (!isBreak && s.tlT == null) s.tlT = ms;   // the first pomodoro sets the tally
   if (!isBreak) try { GM_setValue('pmLen', Math.round(ms / 6e4)); } catch (e) {}
   savePm(); pmRender(); pmTick(now);
   if (autoTl) { s.cur.tlAuto = 1; pmTlChange(1); }   // choosing work over a break adds this pomodoro to the time tally; the − button still takes it back
@@ -4831,6 +4832,7 @@ function pmRender() {                                  // layout: which parts ar
   pmRunBox.style.display = s ? 'block' : 'none';
   pmHeadTxt.textContent = !s ? '' : running && s.cur.brk ? 'Break · ' + pmLen(s.cur.dur) : !running && s.lastBrk ? 'Break' + (s.lastKind === 'quit' ? ' stopped early' : s.lastKind === 'discard' ? ' discarded' : ' complete') : 'Pomodoro ' + s.n + ' of ' + PM_MAX + (running ? ' · ' + pmLen(s.cur.dur) : (s.lastKind === 'quit' ? ' stopped early' : s.lastKind === 'discard' ? ' · the last one was discarded' : ' complete') + (s.lastDur ? ' · ' + pmLen(s.lastDur) : '') + pmWorkedNote(s));
   if (s && !running && s.lastTl && s.lastKind !== 'discard') { const ok = h('span', 'pmtlok', '✔'); ok.setAttribute('aria-label', 'Time was added to the tally'); ok.title = 'You added time to the tally in this pomodoro'; pmHeadTxt.prepend(ok); }   // the planned length shows while it runs and after it ends
+  pmUl(pmHeadTxt, s);
   pmBar.style.display = running ? '' : 'none';
   { const added = running && s.cur.tlA > 0; /* only what you added in THIS pomodoro */ pmTlLine.style.display = running && !s.cur.brk ? '' : 'none'; if (running && !s.cur.brk) { pmTlLine.textContent = 'Time tally: ' + (s.tlApprox ? '~' : '') + pmTlLen(pmTlTally(s), s.tlApprox) + pmTlAddedTxt(s); pmTlLine.classList.toggle('pmtly', pmTlOver(s)); pmTlLine.title = 'Add / take back: see Keyboard shortcuts (also by clicking the heading in the small window)'; } }   // only the normal card shows this line
   pmKeepBox.style.display = between && !s.lastBrk ? '' : 'none';                       // only after a pomodoro has finished
@@ -4987,7 +4989,7 @@ function tick() {
     let d = tS(t) - sx; if (d < 0) d += 86400;
     const since = (86400 - d) % 86400, os = nowS - since;          // when this clock time last came round, in whole seconds
     const wrapped = !fz && !isNaN(r.last) && d > r.last + 5;
-    if (wrapped) { elAuto(r); noteOff('row', t); beep(2); notify('Time reached', (t.title ? tLabel(t) + ' · ' : '') + hl(Math.floor(t.v / 60), t.v % 60), { kind: 'row', t, id: t.kan ? t.id : null }); if (!miniStay && !alarmRinging() && !sndActive('pomo')) notifyGo({ kind: 'row', t, id: t.kan ? t.id : null }); }
+    if (wrapped) { elAuto(r); noteOff('row', t); beep(2); notify('Time reached', (t.title ? tLabel(t) + ' · ' : '') + hl(Math.floor(t.v / 60), t.v % 60), { kind: 'row', t, id: t.kan ? t.id : null }); if (miniOn && !miniStay && !alarmRinging() && !sndActive('pomo')) notifyGo({ kind: 'row', t, id: t.kan ? t.id : null }); }
     if (!t.armed) { t.armed = n; saveSlot(t); }
     if (!t.span) { t.span = Math.max(d, 1); t.dur0 = t.span; saveSlot(t); }
     else if (wrapped || d > t.span) { if (!t.dur0) t.dur0 = t.span; t.span = 86400; saveSlot(t); }
