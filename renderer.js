@@ -3348,7 +3348,7 @@ let miniOn = false, miniSel = null, miniView = 'time', miniIdxLast = 0, miniRefs
 try { const v = GM_getValue('miniPins', {}); if (v && typeof v === 'object' && !Array.isArray(v)) miniPinned = v; } catch (e) {}
 const savePins = () => { try { GM_setValue('miniPins', { ...miniPinned }); } catch (e) {} };
 let miniStay = false; try { miniStay = !!GM_getValue('miniStay', false); } catch (e) {}   // "Stay put": a finished pomodoro does not take you out of the small window (an alarm still does)
-const mnStay = mkSw('Stay put', true); mnStay.i.checked = miniStay; mnStay.lab.title = 'Stops Time until countdowns from jumping away (alarms and pomodoros still take over). Turn this off while one is still sounding to go to it';
+const mnStay = mkSw('Stay put', true); mnStay.i.checked = miniStay; mnStay.lab.title = 'Stops Time until countdowns from jumping away (a finished alarm or pomodoro still leaves the small window to show itself). Turn this off while one is still sounding to go to it';
 mnStay.i.onchange = () => { miniStay = mnStay.i.checked; try { GM_setValue('miniStay', miniStay); } catch (e) {} if (!miniStay) goSounding(); };
 // a countdown that is still sounding: turning "Stay put" off takes you to it
 const wentOff = {};   // the last countdown to set off each sound
@@ -3514,7 +3514,7 @@ function miniTick() {
       const cls = pmTime.className;
       const otTxt = pmOt.style.display === 'none' ? '' : pmOt.textContent, post = !s.cur && !!otTxt;   // post: the countdown has finished and the penalty system has begun
       const note = pmWorkedNote(s), headTxt = pmTlText(pmHeadTxt.textContent.endsWith(note) ? pmHeadTxt.textContent.slice(0, pmHeadTxt.textContent.length - note.length) : pmHeadTxt.textContent, s) + pmTlAddedTxt(s);   // the small window also says how much was added, only while the pomodoro is still running   // the small window keeps its short heading (the full window shows the worked-so-far note)
-      const ovrOn = pmHeadSup.style.display !== 'none', stopTxt = pmKeep && !s.cur && !s.lastBrk && s.lastDur && s.endedAt ? (() => { const rw = pmRawC(s, Date.now()), cp = pmCap(s); return rw >= cp ? 'Counting stopped' : 'Stops: ' + clockFmt(Math.ceil(cp - rw)); })() : ''; x.head.textContent = stopTxt ? (s.tlDn ? headTxt : headTxt.replace(/ · [^·]*$/, '')) + ' · ' + stopTxt : headTxt + (ovrOn ? ' ' + pmHeadSup.textContent : ''); pmUl(x.head, s); x.head.style.whiteSpace = stopTxt && s.tlDn ? 'normal' : '';  mnPsSet(x.endEl, pmEnd.textContent + (post ? ' ⚠' : ''));   // all the small window shows of the penalty system is the caution symbol (the full text is its tooltip), so it never changes size
+      const ovrOn = pmHeadSup.style.display !== 'none', stopTxt = pmKeep && !s.cur && !s.lastBrk && s.lastDur && s.endedAt ? (() => { const rw = pmRawC(s, Date.now()), cp = pmCap(s); return rw >= cp ? 'Counting stopped' : 'Stops: ' + clockFmt(Math.ceil(cp - rw)); })() : ''; x.head.textContent = stopTxt ? headTxt + ' · ' + stopTxt : headTxt + (ovrOn ? ' ' + pmHeadSup.textContent : ''); pmUl(x.head, s); x.head.style.whiteSpace = stopTxt ? 'normal' : '';  mnPsSet(x.endEl, pmEnd.textContent + (post ? ' ⚠' : ''));   // all the small window shows of the penalty system is the caution symbol (the full text is its tooltip), so it never changes size
       x.head.classList.toggle('pmtly', pmTlOver(s));
       x.cdM.textContent = pmTMain.textContent; x.cdM.classList.toggle('mnps', pmTMain.textContent === 'Stopped'); const supOn = pmTSup.style.display !== 'none'; x.cdS.textContent = supOn ? pmTSup.textContent : '\u00a0'; x.cdS.style.display = ''; x.cdS.style.visibility = supOn ? '' : 'hidden';   // the small line under the countdown keeps its place even when empty, so the pomodoro card never changes height
       x.cd.className = 'mncd' + (cls.includes('lapc') ? ' lap' + (cls.includes('over') ? ' over' : '') : cls.includes('ring') ? ' ring' : '');
@@ -3552,9 +3552,9 @@ function miniEnter(t) {   // t: a Time until timer, or 'alarm' / 'pomo'
   requestAnimationFrame(() => { miniFit(true); setTimeout(() => miniFit(true), 200); });   // sized once now, and once more after fonts and layout have settled
 }
 let miniAlertSeq = 0;
-function miniAlert(target) {   // an alarm or pomodoro just finished: the small window jumps to it; the normal window is never moved
-  const kind = target === alBox ? 'alarm' : 'pomo';
-  if (miniOn && (kind === 'alarm' || pm.session)) notifyGo({ kind });
+function miniAlert(target) {   // an alarm or pomodoro just finished: leave the small window ("Stay put" does not hold these) and jump to it; the full window scrolls to it
+  if (miniOn) miniExit(false);
+  notifyGo({ kind: target === alBox ? 'alarm' : 'pomo' });
 }
 function miniJump() {   // clicking the mini card: back to the normal window, scrolled to whatever the card was showing (and highlighted)
   const en = miniList()[miniIdx()], kanView = !!(en && en.kind === 'row' && en.r.t.kan && miniView === 'card'), t = en && en.kind === 'row' ? en.r.t : null;
@@ -4189,7 +4189,7 @@ function pmEndCur(kind, endMs) {
     else if (kind === 'early' || (kind === 'quit' && c.tlAuto)) { s.tlApprox = true; const keep = Math.round(c.tlA * Math.min(1, done / plan)); s.tlT = Math.max(0, base - c.tlA + keep); s.tlAdd = Math.max(0, pmTlAdded(s) - c.tlA + keep); }   // done early: only the part of the added time you actually worked is kept
   }
   if ((kind === 'early' || (kind === 'quit' && (c.tlAuto || (s.n === 1 && !s.carried && !c.tlCut)))) && secs >= PM_SLIP) { s.tlApprox = true; if (s.n === 1 && !s.carried && !c.tlCut && s.tlT === c.dur) { s.tlT = done * 1000; s.tlAct = 1; } }   /* finished early (not a slip): the tally from here on is marked with a ~, and the first pomodoro counts as the time actually worked (12m 38s of 25m), so adding the next 25 minutes gives about 37 minutes, not 50 */
-  if (s.tlT < tlWas) s.tlDn = 1;
+  
   if (s.pk && s.pauseAt) { pmPSettle(s, endMs); s.pk = 0; s.pauseAt = endMs; }   // ended during a keep-running pause: credit the pause so far; from here on it is an ordinary pause
   s.cur = null; s.lastBrk = false; s.lastTl = tlKept; s.lastKind = kind; s.endedAt = endMs; s.lastDur = c.dur; s.extra = 0; s.ot1 = 0; s.ot2 = 0; s.mark = pmKeep && !s.pauseAt ? endMs : null;
   if (kind === 'discard' || (kind !== 'full' && secs < PM_SLIP)) {                 // a slip or a discard: not recorded and it does not use up one of the 7
