@@ -1543,7 +1543,7 @@ try { locCard.open = GM_getValue('locOpen', false) === true; } catch (e) {}
 locCard.addEventListener('toggle', () => { try { GM_setValue('locOpen', locCard.open); } catch (e) {} });
 // ---------- sync between devices: a code made on one device is pasted into the site on another ----------
 // (a static site has no server or account, so the code carries the data itself. Per-device things stay put: location, running alarm/pomodoro, window state.)
-const SYNC_KEYS = ['fx', 'sleep', 'kanban', 'times', 'mode', 'wake', 'wakeEnd', 'zone', 'autoReset', 'alEl', 'pmKeep', 'pmShow', 'pmLen', 'pmOtRules', 'sndCfg', 'pomo', 'uMute', 'apptitle'];
+const SYNC_KEYS = ['fx', 'sleep', 'kanban', 'times', 'mode', 'wake', 'wakeEnd', 'zone', 'autoReset', 'alEl', 'pmKeep', 'pmShow', 'pmLen', 'pmOtRules', 'sndCfg', 'pomo', 'elDay', 'uMute', 'apptitle'];
 const synBox = h('textarea', 'synct'); synBox.rows = 4; synBox.spellcheck = false; synBox.setAttribute('autocapitalize', 'off'); synBox.setAttribute('autocorrect', 'off');
 synBox.setAttribute('aria-label', 'Sync code'); synBox.placeholder = 'Your sync code appears here, or paste a code from another device';
 const synGet = h('button', 'add sm2', 'Get code from this device'), synUse = h('button', 'add sm2', 'Use this code here');
@@ -1589,6 +1589,7 @@ const synRead = () => {   // returns the clean data from the pasted code, or nul
     const out = {};
     SYNC_KEYS.forEach(k => { const raw = obj.d[k]; if (typeof raw === 'string' && raw.length < 2e6) { try { JSON.parse(raw); out[k] = raw; } catch (e) {} } });
     if (!Object.keys(out).length) throw 0;
+    if (!out.elDay && +obj.t > 0) out.elDay = JSON.stringify(kdayStr(+obj.t));   // older code fallback so yesterday's Elapsed switches reset
     const a = obj.a, al = a && typeof a === 'object' && !a.done && +a.end > 0 && +a.dur >= 1000 ? { end: Math.round(+a.end), dur: Math.min(Math.round(+a.dur), 48 * 36e5), done: false, cap: typeof a.cap === 'string' ? a.cap.slice(0, 200) : '' } : null;   // the alarm that was running on the other device (older codes have none)
     Object.defineProperty(out, '$alarm', { value: al, enumerable: false });
     return out;
@@ -1613,7 +1614,7 @@ synYes.onclick = () => {
 // ---------- sky extras: toggles under Day and night (all worked out from your latitude and longitude, no network) ----------
 const SYN = 29.530588853, H0M = 0.133, EPS = R * 23.4397, SVGNS = 'http://www.w3.org/2000/svg';
 let fx = { sun: false, gold: false, blue: false, moon: false }, fxLast = 0, moonCache = { key: '', ev: [] };
-try { const v = JSON.parse(GM_getValue('fx', 'null')); if (v) Object.keys(fx).forEach(k => { fx[k] = !!v[k]; }); } catch (e) {}
+const fxRead = () => { try { const v = JSON.parse(GM_getValue('fx', 'null')); if (v) Object.keys(fx).forEach(k => { fx[k] = !!v[k]; }); } catch (e) {} }; fxRead();
 const baseOf = (d, o) => { const q = ymd.formatToParts(d), g = t => +q.find(x => x.type === t).value; return Date.UTC(g('year'), g('month') - 1, g('day'), 16) + o * 864e5; };
 const dj = ms => ms / 864e5 + 2440587.5 - 2451545;
 function sunPos(ms) {                                  // altitude and compass bearing of the sun right now
@@ -1746,7 +1747,7 @@ const RISE_AT = ['near sunrise', 'mid-morning', 'around noon', 'in the afternoon
 const cyRise = h('div', 'fxcn');
 cyStrip.setAttribute('role', 'img');
 let slp = { b: 1320, w: 360 };   // bedtime and wake time, minutes after midnight
-try { const v = JSON.parse(GM_getValue('sleep', 'null')); if (v && v.b >= 0 && v.b < 1440 && v.w >= 0 && v.w < 1440) slp = { b: +v.b, w: +v.w }; } catch (e) {}
+const sleepRead = () => { try { const v = JSON.parse(GM_getValue('sleep', 'null')); if (v && v.b >= 0 && v.b < 1440 && v.w >= 0 && v.w < 1440) slp = { b: +v.b, w: +v.w }; } catch (e) {} }; sleepRead();
 let slGoal = 0; try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if (v && +v.s > 0) slGoal = Math.min(1440, Math.round(+v.s)); } catch (e) {}   // the sleep goal in minutes (set under ⚙ Overtime rules), 0 = off
 const tmStr = m => p2(Math.floor(m / 60)) + ':' + p2(m % 60);
 const slBed = h('input'), slWake = h('input'); [slBed, slWake].forEach((i, k) => { i.type = 'time'; i.setAttribute('aria-label', k ? 'Wake-up time' : 'Bedtime'); });
@@ -1885,11 +1886,13 @@ function fxTick(n, force) {
 }
 const fxDefs = [['sun', '☀️ Sun now', pSun], ['gold', '🌇 Golden hour', pGold], ['blue', '🔵 Blue hour', pBlue], ['moon', '🌙 Moon', pMoon]];
 const fxRow = h('div', 'fxrow'); fxRow.setAttribute('role', 'group'); fxRow.setAttribute('aria-label', 'Sky extras for your location');
+const fxRemote = [];   // sets each sky panel switch from the saved choice (used when another device changes it)
 fxDefs.forEach(([k, label, pn]) => {
   const sw = mkSw(label, true), nm = label.replace(/^\S+\s/, ''), inSw = mkSw('', true);   // the same switch twice: once in the top row and once inside the box itself
   inSw.lab.querySelector('.sl').remove(); inSw.lab.title = 'Turn ' + nm + ' off'; inSw.i.setAttribute('aria-label', 'Turn ' + nm + ' off');
   const apply = v => { fx[k] = !!v; if (!fx[k]) fxBackDrop(k); setSw(sw.i, fx[k]); setSw(inSw.i, fx[k]); pn.box.style.display = fx[k] ? '' : 'none'; try { GM_setValue('fx', JSON.stringify(fx)); } catch (e) {} fxTick(Date.now(), true); };
   setSw(sw.i, fx[k]); setSw(inSw.i, fx[k]); pn.box.style.display = fx[k] ? '' : 'none';
+  fxRemote.push(() => apply(fx[k]));
   sw.i.onchange = () => apply(sw.i.checked); inSw.i.onchange = () => apply(inSw.i.checked); pn.apply = apply;
   pn.box.querySelector('.fxh').prepend(inSw.lab);
   fxRow.append(sw.lab);
@@ -1972,7 +1975,7 @@ const kclean = c => ({ id: String(c.id), tu: !!c.tu, title: String(c.title || ''
   items: (Array.isArray(c.items) ? c.items : []).map(i => ({ id: String(i.id || kid()), text: String(i.text || '').slice(0, 200), time: kok(i.time, KT) ? i.time : '', date: kok(i.date, KD) ? i.date : '', cap: String(i.cap || '').slice(0, 160), done: !!i.done, dat: Math.max(0, +i.dat || 0), tal: kTalClean(i.tal) })) });
 const kArchClean = a => (Array.isArray(a) ? a : []).filter(x => x && x.id).slice(0, 200).map(x => ({ id: String(x.id), name: String(x.name || 'Album').slice(0, 60), cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && c.id).map(c => { const k = kclean(c), ad = Math.floor(+c.ad); if (ad > 0 && ad < 8.64e15) k.ad = ad; return k; }), at: Math.max(0, +x.at || 0) }));
 let kan = { cards: [], inc: false, rem: false, side: 'time', sp: {}, dsd: false, iss: false, arch: [] };   // dsd / iss: show the days since the due date (Done cards) / since the start date (interval cards); arch: the archive's albums   // sp: the saved progress-bar spans of Kanban times on the Time until side, kept with the cards
-try { const v = JSON.parse(GM_getValue('kanban', 'null')); if (v && Array.isArray(v.cards)) kan = { cards: v.cards.filter(c => c && c.id).map(kclean), inc: !!v.inc, rem: !!v.rem, dsd: !!v.dsd, iss: !!v.iss, arch: kArchClean(v.arch), side: v.side === 'kanban' ? 'kanban' : 'time', sp: v.sp && typeof v.sp === 'object' && !Array.isArray(v.sp) ? v.sp : {} }; } catch (e) {}
+const kanRead = () => { try { const v = JSON.parse(GM_getValue('kanban', 'null')); if (v && Array.isArray(v.cards)) kan = { cards: v.cards.filter(c => c && c.id).map(kclean), inc: !!v.inc, rem: !!v.rem, dsd: !!v.dsd, iss: !!v.iss, arch: kArchClean(v.arch), side: v.side === 'kanban' ? 'kanban' : 'time', sp: v.sp && typeof v.sp === 'object' && !Array.isArray(v.sp) ? v.sp : {} }; } catch (e) {} }; kanRead();
 const saveKan = () => { try { GM_setValue('kanban', JSON.stringify(kan, (k, v) => (k[0] === '_' ? undefined : v))); } catch (e) {} };
 // a date and a clock time in the chosen time zone, as a moment (cached on the card)
 let kzf = null, kzt = '';
@@ -3345,17 +3348,19 @@ let miniOn = false, miniSel = null, miniView = 'time', miniIdxLast = 0, miniRefs
 try { const v = GM_getValue('miniPins', {}); if (v && typeof v === 'object' && !Array.isArray(v)) miniPinned = v; } catch (e) {}
 const savePins = () => { try { GM_setValue('miniPins', { ...miniPinned }); } catch (e) {} };
 let miniStay = false; try { miniStay = !!GM_getValue('miniStay', false); } catch (e) {}   // "Stay put": a finished pomodoro does not take you out of the small window (an alarm still does)
-const mnStay = mkSw('Stay put', true); mnStay.i.checked = miniStay; mnStay.lab.title = 'When another countdown finishes, stay on this one (alarms still take over). Turn this off while one is still sounding to go to it';
+const mnStay = mkSw('Stay put', true); mnStay.i.checked = miniStay; mnStay.lab.title = 'Stops Time until countdowns from jumping away (alarms and pomodoros still take over). Turn this off while one is still sounding to go to it';
 mnStay.i.onchange = () => { miniStay = mnStay.i.checked; try { GM_setValue('miniStay', miniStay); } catch (e) {} if (!miniStay) goSounding(); };
 // a countdown that is still sounding: turning "Stay put" off takes you to it
 const wentOff = {};   // the last countdown to set off each sound
 const wentTag = k => (k === 'row' ? 'until' : k);
 const noteOff = (kind, t) => { wentOff[kind] = { kind, t, id: t && t.kan ? t.id : null, at: Date.now() }; };
 setInterval(() => { for (const k in wentOff) if (Date.now() - wentOff[k].at > 5000 && !sndActive(wentTag(k))) delete wentOff[k]; }, 400);   // quiet again (finished or silenced): forget it, so a later sound preview does not count
-function goSounding() {   // the newest one still sounding that is not already on screen: go there, the same way as clicking its notification
+const alarmRinging = () => !!(alarm && alarm.done && sndActive('alarm'));
+function goSounding() {   // turning Stay put off jumps to the highest-priority sounding countdown (alarm > pomodoro > Time until)
   const here = w => !!miniSel && miniSel.kind === w.kind && (w.kind !== 'row' || miniSel.t === w.t || (!!w.id && miniSel.id === w.id));
-  const w = Object.values(wentOff).filter(w => sndActive(wentTag(w.kind)) && !here(w)).sort((a, b) => b.at - a.at)[0];
-  if (w) notifyGo(w);
+  const alOn = alarmRinging(), pmOn = sndActive('pomo');
+  const w = Object.values(wentOff).filter(w => sndActive(wentTag(w.kind)) && (w.kind === 'alarm' || (!alOn && (w.kind === 'pomo' || !pmOn)))).sort((a, b) => b.at - a.at)[0];
+  if (w && !here(w)) notifyGo(w);
 }
 const mnPk = h('div', 'mnpk t'), mnPkB = h('div', 'mnpk b'), mnBody = h('div', 'mnbody');
 const mnBack = h('div', 'mnback'); mnBack.setAttribute('role', 'button'); mnBack.tabIndex = 0; mnBack.title = 'Go back to the countdown you were on before the notification took you here (Backspace)';
@@ -3366,8 +3371,8 @@ mnBack.onclick = e => { e.stopPropagation(); miniReturn(); }; mnBack.onkeydown =
 mnPk.onclick = e => { e.stopPropagation(); miniGo(-1); }; mnPkB.onclick = e => { e.stopPropagation(); miniGo(1); };   // clicking a banner moves to that timer
 shell.append(mini);
 const miniList = () => [...rows.map(r => ({ kind: 'row', r })), ...(alarm ? [{ kind: 'alarm' }] : []), ...(pm.session ? [{ kind: 'pomo' }] : [])];   // everything the small window can show: the Time until rows, then the alarm, then the pomodoro
-const miniIdx = () => { if (!miniSel) return -1; const L = miniList(); if (miniSel.kind && miniSel.kind !== 'row') return L.findIndex(e => e.kind === miniSel.kind); return L.findIndex(e => e.kind === 'row' && (e.r.t === miniSel.t || (miniSel.id && e.r.t.kan && e.r.t.id === miniSel.id))); };
-const miniSet = t => { miniSel = { kind: 'row', t, id: t.kan ? t.id : null }; };
+const miniIdx = () => { if (!miniSel) return -1; const L = miniList(); if (miniSel.kind && miniSel.kind !== 'row') return L.findIndex(e => e.kind === miniSel.kind); const i = L.findIndex(e => e.kind === 'row' && (e.r.t === miniSel.t || (miniSel.id && e.r.t.kan && e.r.t.id === miniSel.id))); if (i >= 0 || miniSel.id) return i; return L.findIndex(e => e.kind === 'row' && !e.r.t.kan && e.r.t.v === miniSel.v && (e.r.t.title || '') === miniSel.title); };   // a sync brings the list back as new objects: the same timer is found by its time and title
+const miniSet = t => { miniSel = { kind: 'row', t, id: t.kan ? t.id : null, v: t.v, title: t.title || '' }; };
 const miniSetEntry = en => { if (en.kind === 'row') miniSet(en.r.t); else miniSel = { kind: en.kind }; };
 const miniLine = (en, a) => {
   if (en.kind === 'alarm') return a + ' ⏰ Alarm · ' + (alLap.style.display !== 'none' ? alLapMain.textContent : alTime.textContent);
@@ -3405,12 +3410,14 @@ function miniPeek(t, b, hold) {   // no animation: the lines simply appear and d
 }
 mini.addEventListener('mousemove', e => { if (!miniOn || miniPeekT) return; const r = mini.getBoundingClientRect(); miniPeek(e.clientY - r.top < 30, r.bottom - e.clientY < 30 && !e.target.closest('.mnfoot label, .xsil'), false); });   // (not over a footer switch: the line would cover it)
 mini.addEventListener('mouseleave', () => { if (!miniPeekT) miniPeek(false, false, false); });
+let miniListAt = null;   // how far the small window's checklist is scrolled: { cid, y }
 function miniRender() {
   if (!miniOn) return;
+  { const was = mnBody.querySelector('.mnlist'); if (was && was.offsetParent) miniListAt = { cid: was.dataset.cid, y: was.scrollTop }; }
   const L = miniList(), n = L.length;
   let i = miniIdx();
   if (i < 0 && n) { i = Math.min(miniIdxLast, n - 1); miniSetEntry(L[i]); }   // the chosen timer was removed or finished: land on its neighbour
-  if (i >= 0) miniIdxLast = i;
+  if (i >= 0) { miniIdxLast = i; miniSetEntry(L[i]); }
   const en = L[i], r = en && en.kind === 'row' ? en.r : null;
   miniRefs = { en, r, prev: n > 1 ? L[(i - 1 + n) % n] : null, next: n > 1 ? L[(i + 1) % n] : null, t: null, c: null, a: null, ip: null, items: [] };
   if (!en) { mnBody.replaceChildren(h('p', 'mnnote', 'No timers yet. Click here to go back, then add a time under Time until.')); return; }
@@ -3438,6 +3445,7 @@ function miniRender() {
   const cl = h('div', 'mncl'), dtl = h('div', 'mncl', null, ...kdtNodes(c)), head = h('div', 'mnch', null, (() => { const e = h('div', 'mnct md'); e.replaceChildren(...(r.t.kno ? [kpill(r.t)] : []), ...mdParse(c.title || 'Untitled')); return e; })(), arr); head.style.setProperty('--mc', kcat(c.cat).color);   // dtl: the card's due date / interval
   miniRefs.c = c; miniRefs.cl = cl; miniRefs.dt = dtl;
   const list = h('div', 'mnlist'), shown = coll ? c.items.filter(x => (x.time || x.date) && pins.has(x.id)) : c.items;
+  list.dataset.cid = cid;
   list.onclick = e => kItemTap(e, c.id, () => miniExit(false));
   shown.forEach(it => {
     const body = h('div', 'mnib', null, mdSet(h('div', 'mnix md'), it.text), ...(it.cap ? [mdSet(h('div', 'mncap md'), it.cap)] : [])), row = h('div', 'mnit' + (it.done ? ' done' : '')); row.dataset.iid = it.id;
@@ -3461,6 +3469,7 @@ function miniRender() {
   });
   if (!shown.length && !coll) list.append(h('p', 'mnnote', 'No checklist items yet.'));
   mnBody.replaceChildren(head, cl, dtl, ipb, h('div', 'mnprog', null, mnSeg, pt), ...(coll && !shown.length ? [] : [list]), h('div', 'mnfoot', null, mnStay.lab));
+  if (miniListAt && miniListAt.cid === cid) list.scrollTop = miniListAt.y;
 }
 function miniTimerRender(kind) {   // the alarm and the pomodoro share one small layout: end time top left, countdown top right, bar, length bottom left, Elapsed switch bottom right
   const al = kind === 'alarm';
@@ -3542,10 +3551,13 @@ function miniEnter(t) {   // t: a Time until timer, or 'alarm' / 'pomo'
   miniRender(); miniTick();
   requestAnimationFrame(() => { miniFit(true); setTimeout(() => miniFit(true), 200); });   // sized once now, and once more after fonts and layout have settled
 }
+let miniAlertSeq = 0;
 function miniAlert(target, canStay) {   // an alarm or pomodoro just finished: leave the small window if it is open, then scroll the full window to it if it is not already in view
   if (miniOn && miniStay && canStay) { miniRender(); miniTick(); return; }   // "Stay put" is on and the small window was showing something else: stay on it
+  const seq = ++miniAlertSeq;
   if (miniOn) miniExit(false);
   const go = () => {
+    if (seq !== miniAlertSeq) return;
     try {
       const wr = wrap.getBoundingClientRect(), tr = target.getBoundingClientRect();
       if (tr.height && (tr.top < wr.top || tr.bottom > wr.bottom)) target.scrollIntoView({ block: 'center', behavior: 'auto' });
@@ -3647,7 +3659,7 @@ function build() {
     };
     // per-timer switch: count up after it goes off (also for a time that already went off before you switched it on)
     const sw = mkSw('Elapsed', true); setSw(sw.i, !!t.el); sw.lab.title = 'Show how long ago it went off';
-    sw.i.onchange = () => { t.el = sw.i.checked; sw.i.setAttribute('aria-checked', String(t.el)); if (t.el) { delete t.ack; delete t.elOff; } else t.elOff = kdayStr(Date.now()); save(); };   // turning it off yourself is remembered for today, so it is not switched back on
+    sw.i.onchange = () => { t.el = sw.i.checked; sw.i.setAttribute('aria-checked', String(t.el)); if (t.el) { delete t.ack; delete t.elOff; t.elOn = kdayStr(Date.now()); } else t.elOff = kdayStr(Date.now()); save(); };   // turning it off yourself is remembered for today, so it is not switched back on
     const mkChip = (cls, label, tip) => { const pName = { sun: 'Sun now', gold: 'Golden hour', blue: 'Blue hour' }[cls], live = h('span', 'trl', '● LIVE'); live.style.display = 'none'; const box = h('span', 'trk dot ' + cls, null, h('span', 'trn', label), live); box.setAttribute('aria-label', label); box.style.display = 'none'; tipOn(box, () => tip + ' ● LIVE means that window is happening right now.' + (box.classList.contains('go') ? '\n\nClick or tap to scroll up to the ' + pName + ' panel.' : '') + (box.classList.contains('past') ? '\n\nDashed ring: this time already passed today, so this shows tomorrow’s window.' : '')); const go = e => { if (!box.classList.contains('go')) return; e.preventDefault(); e.stopPropagation(); if (e.type === 'click' && e.detail) box.blur(); fxGoto(cls, t, !(e.type === 'click' && e.detail)); }; box.addEventListener('click', go); box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(e); }); return { box, live, label }; };
     const chips = [mkChip('sun', '☀️ Daylight', 'Your chosen time falls between sunrise and sunset, so there is still daylight then.'), mkChip('gold', '🌇 Golden hour', 'Your chosen time falls inside a golden-hour window: low sun and soft, warm light.'), mkChip('blue', '🔵 Blue hour', 'Your chosen time falls inside a blue-hour window: deep twilight just before sunrise or after sunset.')];
     const chipRow = h('div', 'trkr', null, ...chips.map(c => c.box)); chipRow.style.display = 'none'; tr1.append(chipRow);
@@ -3844,7 +3856,8 @@ function notifyGo(tg) {   // you clicked a notification (not its close button): 
   const find = () => tg.kind === 'alarm' ? alBox : tg.kind === 'pomo' ? (pm.session ? pmRunBox : pmSum) : (rows.find(z => z.t === t || (tg.id && z.t.kan && z.t.id === tg.id)) || {}).row;
   if (tg.kind === 'row' && kan.side !== 'time') { if (row.t.kan) { kanGoto(String(row.t.id).split(':')[0]); return; } flipTo('time', true); }   // on the Kanban side: a card goes to its card, anything else flips back to the Time until side
   const hl2 = el => { el.classList.remove('khl'); void el.offsetWidth; el.classList.add('khl'); setTimeout(() => el.classList.remove('khl'), 3200); };
-  const go = mark => { const el = find(); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'auto' }); if (mark) hl2(el); };
+  const seq = ++miniAlertSeq;
+  const go = mark => { if (seq !== miniAlertSeq) return; const el = find(); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'auto' }); if (mark) hl2(el); };
   go(false); setTimeout(() => go(false), 150); setTimeout(() => go(true), 500);   // again once the window has settled
 }
 let AC = null;   // one shared audio context, unlocked by a tap/click (phones and browsers block sound until then)
@@ -3923,7 +3936,7 @@ const sndFileId = id => id === 'custom' || sndSmpOk(id) || /^up:(mb|mg|eg|eb)$/.
 const sndIsFile = k => sndFileId(sndEffId(k));   // an uploaded file or a built-in sample
 const sndHasUp = {};   // the file name you uploaded for each sound (saved on this device)
 let sndCfg = { alarm: 'classic', test: 'same', pomo: 'classic', until: 'classic', vol: 100, tod: Object.fromEntries(['alarm', 'test', 'pomo', 'until'].map(k => [k, { on: false, mb: '', mg: '', eg: '', eb: '' }])), cyc: Object.fromEntries(['alarm', 'test', 'pomo', 'until'].map(k => [k, { on: false, l: { main: ['', '', ''], mb: ['', '', ''], mg: ['', '', ''], eg: ['', '', ''], eb: ['', '', ''] }, pos: {}, rnd: true, nxt: {} }])) };   // tod: per sound, the time-of-day switch and the pick for each period ('' = same as the main sound)
-try { const v = JSON.parse(GM_getValue('sndCfg', 'null')); if (v) { ['alarm', 'test', 'pomo', 'until'].forEach(k => { if (typeof v[k] === 'string' && (SOUNDS[v[k]] || v[k] === 'custom' || sndSmpOk(v[k]) || (k === 'test' && v[k] === 'same'))) sndCfg[k] = v[k]; }); sndCfg.vol = Math.min(100, Math.max(10, +v.vol || 100)); sndCycLoad(v); if (v.tod && typeof v.tod === 'object') ['alarm', 'test', 'pomo', 'until'].forEach(k => { const t = v.tod[k]; if (!t || typeof t !== 'object') return; sndCfg.tod[k].on = t.on === true; SND_PERIODS.forEach(p => { const x = t[p.id]; if (typeof x === 'string' && (x === '' || SOUNDS[x] || x === 'custom' || sndSmpOk(x) || /^up:(mb|mg|eg|eb)$/.test(x))) sndCfg.tod[k][p.id] = x; }); }); } } catch (e) {}
+const sndCfgRead = () => { try { const v = JSON.parse(GM_getValue('sndCfg', 'null')); if (v) { ['alarm', 'test', 'pomo', 'until'].forEach(k => { if (typeof v[k] === 'string' && (SOUNDS[v[k]] || v[k] === 'custom' || sndSmpOk(v[k]) || (k === 'test' && v[k] === 'same'))) sndCfg[k] = v[k]; }); sndCfg.vol = Math.min(100, Math.max(10, +v.vol || 100)); sndCycLoad(v); if (v.tod && typeof v.tod === 'object') ['alarm', 'test', 'pomo', 'until'].forEach(k => { const t = v.tod[k]; if (!t || typeof t !== 'object') return; sndCfg.tod[k].on = t.on === true; SND_PERIODS.forEach(p => { const x = t[p.id]; if (typeof x === 'string' && (x === '' || SOUNDS[x] || x === 'custom' || sndSmpOk(x) || /^up:(mb|mg|eg|eb)$/.test(x))) sndCfg.tod[k][p.id] = x; }); }); } } catch (e) {} }; sndCfgRead();
 const sndOf = k => SOUNDS[sndEffId(k)] || SOUNDS.classic;
 const sndSave = () => { try { GM_setValue('sndCfg', JSON.stringify(sndCfg)); } catch (e) {} };
 const sndRetrying = {};
@@ -4040,6 +4053,7 @@ async function sndLoad(k) {   // at start-up: note the saved file's name. The fi
 }
 let ringTimer = 0, ringUntil = 0;
 function ringOff() { clearInterval(ringTimer); ringTimer = 0; }
+window.__wwRinging = () => !!ringTimer;
 function ringOn() {
   ringOff();
   try { if (+GM_getValue('ringFor', 0) === alarm.end) return; GM_setValue('ringFor', alarm.end); } catch (e) {}   // one ring per alarm
@@ -4060,7 +4074,7 @@ const PM_SLIP = 15;                                    // seconds: stopping soon
 const pmDay = ms => { const q = ymd.formatToParts(new Date(ms)), g = t => +q.find(x => x.type === t).value; return g('year') + '-' + p2(g('month')) + '-' + p2(g('day')); };
 const pmEmpty = () => ({ fc: 0, fs: 0, pc: 0, ps: 0, pn: 0, pp: 0, pf: 0, ss: 0, bc: 0, bs: 0 });
 let pm = { days: {}, session: null, last: null, log: [] };
-try { const v = JSON.parse(GM_getValue('pomo', 'null')); if (v && v.days) pm = { days: v.days, session: v.session || null, last: v.last || null, log: Array.isArray(v.log) ? v.log : [], carry: v.carry || null, inc: v.inc }; } catch (e) {}
+const pomoRead = () => { try { const v = JSON.parse(GM_getValue('pomo', 'null')); if (v && v.days) pm = { days: v.days, session: v.session || null, last: v.last || null, log: Array.isArray(v.log) ? v.log : [], carry: v.carry || null, inc: v.inc }; } catch (e) {} }; pomoRead();
 function savePm() {
   const ks = Object.keys(pm.days).sort(); while (ks.length > 120) delete pm.days[ks.shift()];   // about four months of days
   if (ks.length) { const oldest = ks[0]; pm.log = (pm.log || []).filter(e => e.day >= oldest).slice(-400); }   // the session log follows the same four months
@@ -4112,7 +4126,7 @@ const pmEff = (s, n) => s.pauseAt || n;                                    // wh
 const pmElapsed = (s, n) => Math.max(0, Math.min(s.cur.dur, pmEff(s, n) - s.cur.start - (s.cur.shift || 0)));   // ms of the running pomodoro, paused time left out
 let pmRules = { g: 5, w: 12, r: 25, p: 25, d: 0, s: 0, c: '#ffb347' };   // overtime rules (Overtime rules panel): g = minutes of full credit after a pomodoro ends, w = minutes of overtime before counting stops, r = percent credited in overtime, p = percent credited for paused time when "Pause keeps session running" is on
 const pmNum = (x, d) => (x === null || x === '' || x === undefined || !Number.isFinite(+x)) ? d : +x;
-try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if (v) pmRules = { g: Math.max(0, pmNum(v.g, 5)), w: Math.max(0, pmNum(v.w, 12)), r: Math.min(100, Math.max(0, pmNum(v.r, 25))), p: Math.min(100, Math.max(0, pmNum(v.p, 25))), d: Math.max(0, pmNum(v.d, 0)), s: Math.min(1440, Math.max(0, pmNum(v.s, 0))), c: /^#[0-9a-f]{6}$/i.test(v.c) ? v.c : '#ffb347' }; } catch (e) {}
+const pmRulesRead = () => { try { const v = JSON.parse(GM_getValue('pmOtRules', 'null')); if (v) pmRules = { g: Math.max(0, pmNum(v.g, 5)), w: Math.max(0, pmNum(v.w, 12)), r: Math.min(100, Math.max(0, pmNum(v.r, 25))), p: Math.min(100, Math.max(0, pmNum(v.p, 25))), d: Math.max(0, pmNum(v.d, 0)), s: Math.min(1440, Math.max(0, pmNum(v.s, 0))), c: /^#[0-9a-f]{6}$/i.test(v.c) ? v.c : '#ffb347' }; } catch (e) {} }; pmRulesRead();
 const pmPsApply = () => shell.style.setProperty('--pmc', pmRules.c); pmPsApply();   /* the colour of the pulsing 'stopped' / 'paused' text in the small window */
 const pmRateTxt = () => pmRules.r === 0 ? 'no longer counts' : 'now counts at ' + pmRules.r + '%';
 const pmRaw = (s, n) => (s.extra || 0) + (s.mark ? Math.max(0, pmEff(s, n) - s.mark) / 1000 : 0);   // seconds really elapsed since the last pomodoro ended
@@ -4854,13 +4868,12 @@ function pmTick(n) {                                   // every tick: finish a p
   if (s && s.cur && !s.pauseAt) {
     const endAt = s.cur.start + s.cur.dur + (s.cur.shift || 0);
     if (n >= endAt) {
-      const onPomo = !!(miniSel && miniSel.kind === 'pomo');   // noted first: a finished session leaves the small window's list
       const wasBrk = !!s.cur.brk; pmEndCur('full', endAt);
       const done = !wasBrk && s.n >= PM_MAX;
       notify(wasBrk ? 'Break complete' : done ? 'Pomodoro session complete' : 'Pomodoro ' + s.n + ' complete', wasBrk ? 'Ready for the next pomodoro.' : 'Worked ' + fmt(Math.round(s.worked)) + ' so far.', { kind: 'pomo' });
       pmChime();
       if (done) pmEndSession(endAt);
-      savePm(); pmRender(); s = pm.session; noteOff('pomo'); miniAlert(done ? pmSum : pmRunBox, !onPomo);
+      savePm(); pmRender(); s = pm.session; noteOff('pomo'); if (!alarmRinging()) miniAlert(done ? pmSum : pmRunBox);
     }
   } else if (s && !s.cur && pmDay(n) !== s.day) {      // a session left open overnight is closed (counting stops at midnight)
     pmEndSession(Math.min(n, eodOf(s.endedAt || s.startAt))); savePm(); pmRender(); s = null;
@@ -4974,7 +4987,7 @@ function tick() {
     let d = tS(t) - sx; if (d < 0) d += 86400;
     const since = (86400 - d) % 86400, os = nowS - since;          // when this clock time last came round, in whole seconds
     const wrapped = !fz && !isNaN(r.last) && d > r.last + 5;
-    if (wrapped) { elAuto(r); noteOff('row', t); beep(2); notify('Time reached', (t.title ? tLabel(t) + ' · ' : '') + hl(Math.floor(t.v / 60), t.v % 60), { kind: 'row', t, id: t.kan ? t.id : null }); }
+    if (wrapped) { elAuto(r); noteOff('row', t); beep(2); notify('Time reached', (t.title ? tLabel(t) + ' · ' : '') + hl(Math.floor(t.v / 60), t.v % 60), { kind: 'row', t, id: t.kan ? t.id : null }); if (!miniStay && !alarmRinging() && !sndActive('pomo')) notifyGo({ kind: 'row', t, id: t.kan ? t.id : null }); }
     if (!t.armed) { t.armed = n; saveSlot(t); }
     if (!t.span) { t.span = Math.max(d, 1); t.dur0 = t.span; saveSlot(t); }
     else if (wrapped || d > t.span) { if (!t.dur0) t.dur0 = t.span; t.span = 86400; saveSlot(t); }
@@ -5147,4 +5160,217 @@ pmRender(); renderZone(); build(); applyMode(mode, false); place(); kanInit(); a
 (document.body || document.documentElement).appendChild(panel);
 unlockAudio(true); setInterval(tick, 250);
 setInterval(() => { if (!panel.isConnected) (document.body || document.documentElement).appendChild(panel); }, 2000);
+
+/* ---------- cloud sync: Firebase sign-in, end-to-end encrypted, merged item by item ---------- */
+;(() => {
+const FB_KEY = 'AIzaSyA93rF06TE6Co3sEKRZsw91lfBzNco77C8', FB_DB = 'https://worldwidewatchfl-default-rtdb.firebaseio.com/';
+const P = 'skyclock:', LS = localStorage, KEYS = SYNC_KEYS.filter(k => k !== 'elDay' && k !== 'uMute');   // those two stay per device
+const get = k => { try { return JSON.parse(LS.getItem(k)); } catch (e) { return null; } };
+const put = (k, v) => LS.setItem(k, JSON.stringify(v));
+const u8 = s => new TextEncoder().encode(s);
+const b64 = a => { a = new Uint8Array(a); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s); };
+const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+/* data: { dashboard title: { key: value } } */
+const dec = raw => { const v = JSON.parse(raw); return typeof v === 'string' && /^[[{]/.test(v) ? { $s: JSON.parse(v) } : v; };
+const enc = v => JSON.stringify(v && v.$s !== undefined ? JSON.stringify(v.$s) : v);
+const unpack = d => { const o = {}; KEYS.forEach(k => { if (typeof d[k] === 'string') try { o[k] = dec(d[k]); } catch (e) {} }); if (o.pomo && o.pomo.$s) { delete o.pomo.$s.session; delete o.pomo.$s.last; } return o; };
+const title = () => String(get(P + 'apptitle') || '').trim().slice(0, 60);
+const liveRaw = () => { const d = {}; KEYS.forEach(k => { const r = LS.getItem(P + k); if (r !== null) d[k] = r; }); return d; };
+const readLocal = () => {
+  const all = {};
+  Object.entries(get(P + 'instances') || {}).forEach(([t, e]) => { try { all[t] = unpack(JSON.parse(new TextDecoder().decode(un64(e.code.slice(5)))).d); } catch (er) {} });
+  all[title()] = unpack(liveRaw());
+  return all;
+};
+const writeLocal = (m, was) => {
+  const inst = get(P + 'instances') || {}, cur = title();
+  Object.keys(inst).forEach(t => { if (!(t in m)) delete inst[t]; });
+  Object.entries(m).forEach(([t, o]) => {
+    if (same(o, was[t])) return;
+    const d = {}; try { const m0 = JSON.parse(new TextDecoder().decode(un64(inst[t].code.slice(5)))).d.uMute; if (m0) d.uMute = m0; } catch (e) {}
+    Object.keys(o).forEach(k => { d[k] = enc(o[k]); });
+    if (t === cur) {
+      if (o.pomo && o.pomo.$s) { let old = {}; try { old = dec(LS.getItem(P + 'pomo')).$s; } catch (e) {} d.pomo = enc({ $s: { ...o.pomo.$s, session: old.session || null, last: old.last || null } }); }
+      KEYS.forEach(k => { if (k in d) LS.setItem(P + k, d[k]); else LS.removeItem(P + k); });
+    }
+    if (t) inst[t] = { code: 'WWW1:' + b64(u8(JSON.stringify({ v: 1, t: Date.now(), d }))), t: Date.now() };
+  });
+  put(P + 'instances', inst);
+};
+
+/* three-way merge: base = what both sides last agreed on */
+const norm = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x);
+const same = (a, b) => norm(a) === norm(b);
+const noSide = all => Object.fromEntries(Object.entries(all || {}).map(([t, d]) => [t, d && d.kanban && d.kanban.$s ? { ...d, kanban: { $s: { ...d.kanban.$s, side: 0 } } } : d]));   // the data without which side each device is looking at
+const core = v => JSON.stringify(v, (k, x) => /^(el|elOn|elOff|ack|armed|span|dur0)$/.test(k) ? undefined : x);   // automatic fields do not count as an edit
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const idOf = x => x && x.id !== undefined ? 'i' + x.id : x && x.v !== undefined ? norm([x.v, x.title]) : norm(x);
+const index = a => { const n = {}, m = new Map(); (Array.isArray(a) ? a : []).forEach(x => { const k = idOf(x); n[k] = (n[k] || 0) + 1; m.set(k + '#' + n[k], x); }); return m; };
+const merge = (b, l, r, sum) => {
+  if (same(l, r)) return l;
+  if (same(b, l)) return r;
+  if (same(b, r)) return l;
+  if (l === undefined) return b !== undefined && core(r) === core(b) ? undefined : r;   // deleted here: stays deleted unless it was edited there
+  if (r === undefined) return b !== undefined && core(l) === core(b) ? undefined : l;
+  if (Array.isArray(l) && Array.isArray(r)) { const B = index(b), L = index(l), R = index(r); return [...new Set([...L.keys(), ...R.keys()])].map(k => merge(B.get(k), L.get(k), R.get(k), sum)).filter(x => x !== undefined); }
+  if (isObj(l) && isObj(r)) { const o = {}; new Set([...Object.keys(l), ...Object.keys(r)]).forEach(k => { const v = merge(isObj(b) ? b[k] : undefined, l[k], r[k], sum || (k === 'days' && isObj(l[k]) && Object.keys(l[k]).some(x => /^\d{4}-/.test(x)))); if (v !== undefined) o[k] = v; }); return o; }
+  if (sum && typeof l === 'number' && typeof r === 'number') return b === undefined ? Math.max(l, r) : l + r - b;   // pomodoro counts add up
+  return b === undefined ? r : l;   // same field changed twice: first sync takes the cloud, later the device syncing now
+};
+
+/* account and network */
+let ses = get('wwsync:s'), tok = '', exp = 0, running = false;
+const call = async (url, opt) => { const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, ...opt }), j = await res.json(); if (!res.ok) throw new Error((j.error && (j.error.message || j.error)) || res.status); return j; };
+const derive = async (pass, email) => {   // Google gets one half, the other half (the encryption key) never leaves the device
+  const k = await crypto.subtle.importKey('raw', u8(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: u8('wwwatch|' + email), iterations: 600000 }, k, 512));
+  return { auth: b64(bits.slice(0, 32)), key: b64(bits.slice(32)) };
+};
+const signIn = async (email, pass, create) => {
+  email = email.trim().toLowerCase();
+  if (create && pass.length < 12) throw new Error('Use at least 12 characters.');
+  const d = await derive(pass, email);
+  const j = await call('https://identitytoolkit.googleapis.com/v1/accounts:' + (create ? 'signUp' : 'signInWithPassword') + '?key=' + FB_KEY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: d.auth, returnSecureToken: true }) });
+  LS.removeItem('wwsync:base');
+  ses = { uid: j.localId, rt: j.refreshToken, key: d.key, email }; put('wwsync:s', ses); tok = j.idToken; exp = Date.now() + 3000000;
+};
+const token = async () => {
+  if (Date.now() < exp) return tok;
+  const j = await call('https://securetoken.googleapis.com/v1/token?key=' + FB_KEY, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: ses.rt }) });
+  ses.rt = j.refresh_token; put('wwsync:s', ses); exp = Date.now() + 3000000; return (tok = j.id_token);
+};
+const aes = () => crypto.subtle.importKey('raw', un64(ses.key), 'AES-GCM', false, ['encrypt', 'decrypt']);
+const busy = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+  return !document.hidden && (!!document.fullscreenElement || (document.hasFocus() && a && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/checkbox|radio|button|range/.test(a.type))))) || !!(window.__wwRinging && window.__wwRinging()) || !!shell.querySelector('.kmod') || shell.classList.contains('fson'); };   // never reload over an open card, the archive or full screen
+
+/* where you were, for the rare case that the page does have to reload */
+const mark = get('wwsync:y'), keepPlace = s => put('wwsync:y', { y: wrap.scrollTop, t: Date.now(), s });
+let bySync = false;
+
+/* what changed on another device is drawn where it is, without reloading the page, so you stay where you were */
+const LIVE = {   // saved entry -> read it again and redraw just that part (settings first, then the lists)
+  fx: () => { fxRead(); fxRemote.forEach(f => f()); },
+  mode: () => applyMode(GM_getValue('mode', 'sky') === 'grain' ? 'grain' : 'sky', false),
+  zone: () => { const z = JSON.parse(GM_getValue('zone', 'null')) || {}; setZone(z.id || '', !!z.on, false); },
+  wake: () => { const v = +GM_getValue('wake', -1); setWake(v >= 0 && v < 1440 ? v : null, false); },
+  wakeEnd: () => LIVE.wake(),
+  autoReset: () => { autoReset = GM_getValue('autoReset', true) !== false; autoCb.checked = autoReset; tick(); },
+  alEl: () => { alEl = GM_getValue('alEl', true) !== false; setSw(alElSw.i, alEl); tick(); },
+  pmKeep: () => { pmKeep = GM_getValue('pmKeep', true) !== false; setSw(pmKeepSw.i, pmKeep); pmRender(); pmTick(Date.now()); },
+  pmShow: () => { pmShow = GM_getValue('pmShow', true) !== false; setSw(pmShowSw.i, pmShow); pmRender(); pmTick(Date.now()); },
+  pmLen: () => { const len = +GM_getValue('pmLen', 25) || 25; pmH.value = len >= 60 ? String(Math.floor(len / 60)) : ''; pmMin.value = String(len % 60); },
+  pmOtRules: () => { pmRulesRead(); slGoal = pmRules.s; pmRuleShow(); pmPsApply(); slDurShow(); pmTick(Date.now()); },
+  sndCfg: () => { sndCfgRead(); sndUiSync(); },
+  sleep: () => { sleepRead(); slBed.value = tmStr(slp.b); slWake.value = tmStr(slp.w); fxTick(Date.now(), true); bedSync(); slDurShow(); },
+  alarm: () => { alarm = loadAlarm(); alarmTick(Date.now()); },
+  pomo: () => { const mineNow = pm.session, last = pm.last; pomoRead(); pm.session = mineNow; pm.last = last; savePm(); pmDayKey = ''; pmRender(); pmTick(Date.now()); },   // the session running here stays
+  times: () => { tracked = load(); build(); },
+  kanban: () => { const side = kan.side; kanRead(); kan.side = side; kanRender(); build(); },   // you stay on the side you are looking at
+};
+const holdPlace = () => {   // remember where you are: every scrolled box, and the card or countdown at the top of the screen (so something added above it does not push it away)
+  const moved = [document.scrollingElement, wrap, ...shell.querySelectorAll('*')].filter(e => e && (e.scrollTop || e.scrollLeft)).map(e => [e, e.scrollTop, e.scrollLeft]);
+  const items = () => kan.side === 'kanban' ? [...wrap.querySelectorAll('.kcard[data-kid]')].map(e => ['k' + e.dataset.kid, e]) : rows.filter(r => r.row && r.t).map(r => ['t' + (r.t.id || r.t.v + '|' + (r.t.title || '')), r.row]);
+  const at = e => { let y = 0; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };   // where it is laid out (a card still gliding into place does not count)
+  const spot = e => at(e) - at(wrap) - wrap.scrollTop;
+  let anchor = null;
+  if (wrap.scrollTop > 0) {   // the one starting near the top of the screen; failing that, the one you are part-way through
+    const vis = items().filter(([, e]) => e.offsetHeight && spot(e) + e.offsetHeight > 40 && spot(e) < wrap.clientHeight), hit = vis.find(([, e]) => spot(e) >= -8 && spot(e) < wrap.clientHeight / 2) || vis[0];
+    if (hit) anchor = [hit[0], spot(hit[1])];
+  }
+  return () => {
+    const back = () => {
+      moved.forEach(([e, y, x]) => { if (e.isConnected) { e.scrollTop = y; e.scrollLeft = x; } });
+      if (anchor) { const hit = items().find(([k]) => k === anchor[0]); if (hit) { const d = spot(hit[1]) - anchor[1]; if (Math.abs(d) >= 1) wrap.scrollTop += d; } }
+    };
+    let touched = false; const stop = () => { touched = true; }; ['wheel', 'pointerdown', 'touchstart', 'keydown'].forEach(ev => wrap.addEventListener(ev, stop, { once: true, passive: true }));
+    back(); [60, 350].forEach(ms => setTimeout(() => { if (!touched) back(); }, ms));   // and once more as the layout settles, unless you have started scrolling
+  };
+};
+const applyLive = keys => {   // false: something here cannot be redrawn in place
+  if (keys.some(k => !LIVE[k])) return false;
+  try { const back = holdPlace(); Object.keys(LIVE).forEach(k => { if (keys.includes(k)) LIVE[k](); }); if (miniOn) { miniRender(); miniTick(); } back(); return true; }
+  catch (e) { console.warn('live update', e); return false; }
+};
+const seen = keys => { if (typeof WW_SEEN !== 'undefined') keys.forEach(k => { WW_SEEN[k] = LS.getItem(P + k); }); };   // what this tab has now taken in
+window.__wwLive = keys => { if (!keys.length || keys.some(k => !LIVE[k])) return 'reload'; if (busy()) return 'wait'; seen(keys); return applyLive(keys) ? 'done' : 'reload'; };   // changes saved by another tab of this app are drawn the same way
+
+const sync = async () => {
+  if (!ses || running) return;
+  if (window.__wwSync) return say('Close and reopen to finish syncing.');
+  running = true; say('Syncing…');
+  try {
+    const url = FB_DB.replace(/\/$/, '') + '/users/' + ses.uid, auth = '.json?auth=' + await token();
+    let saved = get('wwsync:base'), rev = (await call(url + '/rev' + auth)) || 0, base = saved && saved.data, remote = base;
+    if (!saved || rev !== saved.rev) {
+      if (saved && rev < saved.rev) base = undefined;   // cloud was reset: never treat that as deletions
+      if (rev) { const c = await call(url + auth); rev = c.rev; remote = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un64(c.iv) }, await aes(), un64(c.ct)))); }
+      else { base = undefined; remote = {}; }
+    }
+    const local = readLocal(), cur = title();
+    if (cur && local[''] === undefined && remote[''] !== undefined) local[''] = remote[''];   // leave an unnamed dashboard alone online, or two devices reload forever
+    const merged = merge(base, local, remote), here = noSide(merged)[cur], mineNow = noSide(local)[cur] || {};
+    const keys = here === undefined ? [] : KEYS.filter(k => !same(here[k], mineNow[k]));   // what another device changed here
+    { const a = merged[cur] && merged[cur].kanban, b = (local[cur] || {}).kanban; if (a && a.$s && b && b.$s) a.$s.side = b.$s.side; }   // which side you are looking at belongs to this device
+    if (keys.length) {
+      if (busy()) return say('New changes are waiting until you finish.');
+      if (!LS.getItem('wwsync:backup')) put('wwsync:backup', local);
+    }
+    if (!same(noSide(merged), noSide(local))) writeLocal(merged, local);
+    if (keys.length) {
+      seen(KEYS);
+      if (!applyLive(keys.includes('apptitle') ? ['apptitle'] : keys)) {   // only a renamed copy of the app still needs a fresh start
+        window.__wwSync = true; bySync = true;
+        if (miniOn) { const m = miniSel || {}, ml = mnBody.querySelector('.mnlist'); put('wwsync:mini', { t: Date.now(), list: ml ? { cid: ml.dataset.cid, y: ml.scrollTop } : null, y: miniScroll, view: miniView, coll: miniColl, sel: { kind: m.kind, id: m.id, v: m.v, title: m.title } }); miniExit(); }   // remembered for after the reload; left first so the desktop window is back to its full size
+        keepPlace(true); put('wwsync:base', { rev, data: merged });
+        if (window.skyclock && window.skyclock.reload) window.skyclock.reload(); else location.reload();
+        setTimeout(() => say('Close and reopen to finish syncing.'), 5000); return;
+      }
+    }
+    if (!rev || !same(noSide(merged), noSide(remote))) {   // switching sides alone is never uploaded
+      const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(), u8(JSON.stringify(merged)));
+      await call(url + auth, { method: 'PUT', body: JSON.stringify({ rev: rev + 1, iv: b64(iv), ct: b64(ct) }) });   // the database refuses this if another device got there first
+      rev++;
+    }
+    put('wwsync:base', { rev, data: merged });
+    say('Synced ' + new Date().toLocaleTimeString());
+  } catch (e) { say('Not synced, will retry: ' + (e.message || e.name)); }
+  finally { running = false; }
+};
+
+/* panel */
+const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' });
+host.style.cssText = 'display:block;flex:none;align-self:flex-start;width:auto;max-width:none;margin:auto 0 -16px -10px';   // last item on the page, bottom left corner
+root.innerHTML = '<style>*{font:14px system-ui,sans-serif}button,input{padding:7px 10px;border-radius:8px;border:1px solid #666;background:#222;color:#eee}form{display:none;flex-direction:column;gap:6px;width:240px;margin-bottom:6px;padding:12px;border-radius:12px;background:#181818;color:#eee}</style><form><input type="email" placeholder="Email" autocomplete="username"><input type="password" placeholder="Password" autocomplete="current-password"><button>Sign in</button><button type="button">Create account</button><button type="button">Sign out</button><span></span></form><button type="button">☁ Sync</button>';
+const form = root.querySelector('form'), [email, pass] = form.querySelectorAll('input'), [inBtn, newBtn, outBtn] = form.querySelectorAll('button'), msg = form.querySelector('span');
+const say = t => { msg.textContent = t; };
+const show = () => { email.hidden = pass.hidden = inBtn.hidden = newBtn.hidden = !!ses; outBtn.hidden = !ses; if (ses) say('Signed in as ' + ses.email); };
+const go = async create => { if (FB_KEY.startsWith('PASTE')) return say('Add your Firebase key and URL in the file first.'); say('Working…'); try { await signIn(email.value, pass.value, create); pass.value = ''; show(); await sync(); } catch (e) { say(e.message); } };
+form.onsubmit = e => { e.preventDefault(); go(false); };
+newBtn.onclick = () => go(true);
+const up = () => requestAnimationFrame(() => wrap.scrollTo({ top: wrap.scrollHeight, behavior: 'smooth' }));   // push the page up so the whole panel shows
+const sure = document.createElement('div'); sure.hidden = true;
+sure.innerHTML = '<p>Sign out on this device? Syncing will stop, and you will need your email and password to sign back in. Your data stays here.</p><button type="button">Stay signed in</button> <button type="button">Yes, sign out</button>';
+outBtn.after(sure);
+const [noBtn, yesBtn] = sure.querySelectorAll('button');
+const ask = on => { sure.hidden = !on; outBtn.hidden = on || !ses; up(); };
+outBtn.onclick = () => ask(true);
+noBtn.onclick = () => ask(false);
+yesBtn.onclick = () => { sure.hidden = true; ses = null; exp = 0; ['s', 'base', 'backup'].forEach(k => LS.removeItem('wwsync:' + k)); show(); say('Signed out. Data stays on this device.'); up(); };
+root.lastChild.onclick = () => { form.style.display = form.style.display === 'flex' ? 'none' : 'flex'; ask(false); sync(); };
+host.addEventListener('keydown', e => e.stopPropagation());
+wrap.appendChild(host); show();
+if (mark && mark.y > 0 && Date.now() - mark.t < 20000) {   // after a reload, go back to where you were
+  let moved = false; ['wheel', 'pointerdown', 'touchstart', 'keydown'].forEach(ev => wrap.addEventListener(ev, () => { moved = true; }, { once: true, passive: true }));
+  [0, 100, 300, 700, 1500].forEach(ms => setTimeout(() => { if (!moved) wrap.scrollTop = mark.y; }, ms));
+}
+const wasMini = get('wwsync:mini'); LS.removeItem('wwsync:mini');
+if (wasMini && Date.now() - wasMini.t < 20000) {   // mini mode was open when a sync reloaded the page: open it again on the same card
+  miniSel = wasMini.sel.kind ? wasMini.sel : null; miniView = wasMini.view; Object.assign(miniColl, wasMini.coll); miniListAt = wasMini.list;
+  miniEnter(); miniScroll = wasMini.y;
+}
+addEventListener('pagehide', () => keepPlace(bySync));
+setInterval(sync, 15000); setTimeout(sync, 2000);
+addEventListener('online', sync); document.addEventListener('visibilitychange', sync);
+})();
 })();
